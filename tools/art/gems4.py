@@ -107,6 +107,7 @@ def render(out, only):
     for name in SHAPES:
         if only and name not in only:
             continue
+        rig.STUDIO = 'plain'  # this script builds its own studio below
         s = rig.reset(1, 1, px=512, samples=160)
         # A studio of soft boxes: a big one top left, a rim from behind
         # right, a low fill; and a sky that is bright above, dark below, so

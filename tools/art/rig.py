@@ -7,6 +7,36 @@ import bpy, bmesh, math, os, sys
 from mathutils import Vector
 
 
+# STUDIO: 'gem' (the default since v30, 28 Nov. 2026) shoots every picture in
+# the gems' studio (tools/art/gems4.py): a sky bright above and dark below, so
+# shiny faces show strong light and dark; soft boxes with a rim light from
+# behind; a clear glossy coat on every painted surface; more samples.
+# 'plain' is the older, flatter studio. Pick one with the environment
+# variable PP_STUDIO (e.g. set PP_STUDIO=plain before running Blender).
+STUDIO = os.environ.get('PP_STUDIO', 'gem')
+GEM_SAMPLES = 160   # render samples in the gem studio (plain: 96)
+GEM_COAT = .6       # the least clear coat any painted surface gets
+GEM_COAT_ROUGH = .03
+GEM_MATTE = .4      # surfaces this rough or rougher (wood, cloth) stay matte
+
+
+def gem_sky(wd):
+    w = wd.node_tree
+    bg = w.nodes['Background']
+    tc = w.nodes.new('ShaderNodeTexCoord')
+    sep = w.nodes.new('ShaderNodeSeparateXYZ')
+    ramp = w.nodes.new('ShaderNodeValToRGB')
+    el = ramp.color_ramp.elements
+    el[0].position, el[0].color = .45, (.04, .03, .08, 1)
+    el[1].position, el[1].color = .6, (2.4, 2.4, 2.6, 1)
+    e = el.new(.8); e.color = (1.6, 1.6, 1.8, 1)
+    e = el.new(.93); e.color = (.05, .04, .1, 1)
+    w.links.new(tc.outputs['Generated'], sep.inputs[0])
+    w.links.new(sep.outputs['Z'], ramp.inputs['Fac'])
+    w.links.new(ramp.outputs['Color'], bg.inputs[0])
+    bg.inputs[1].default_value = .9
+
+
 def args():
     a = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
     return (a[0] if a else '.'), set(a[1:])
@@ -23,7 +53,7 @@ def reset(w=1, h=1, px=256, samples=96):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     s = bpy.context.scene
     s.render.engine = 'CYCLES'
-    s.cycles.samples = samples
+    s.cycles.samples = max(samples, GEM_SAMPLES) if STUDIO == 'gem' else samples
     s.cycles.use_denoising = True
     try:
         p = bpy.context.preferences.addons['cycles'].preferences
@@ -60,6 +90,12 @@ def reset(w=1, h=1, px=256, samples=96):
         wd.use_nodes = True
     except Exception:
         pass
+    if STUDIO == 'gem':
+        gem_sky(wd)
+        area((-2.6, 3.0, 4.5), 2.2, 400)   # big soft box, top left
+        area((3.2, 2.6, -.5), 1.4, 260)    # rim from behind, right
+        area((0, -4, 3), 3, 50)            # low fill so shadows keep detail
+        return s
     bg = wd.node_tree.nodes.get('Background')
     bg.inputs[0].default_value = (.75, .82, 1, 1)
     bg.inputs[1].default_value = .55
@@ -93,6 +129,9 @@ def mat(color, rough=.35, metal=0, coat=0, trans=0, ior=1.45, emit=0, alpha=1):
     i['Roughness'].default_value = rough
     i['Metallic'].default_value = metal
     i['IOR'].default_value = ior
+    if STUDIO == 'gem' and rough < GEM_MATTE and metal < .9 and trans < .5:
+        coat = max(coat, GEM_COAT)
+        i['Coat Roughness'].default_value = GEM_COAT_ROUGH
     i['Coat Weight'].default_value = coat
     i['Transmission Weight'].default_value = trans
     i['Emission Color'].default_value = (*c, 1)

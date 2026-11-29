@@ -334,6 +334,8 @@ def keg_splat():
 def S(fn, *a, rim='#2a1a33', px=4, fit=None, dx=0, dy=0): return (fn, a, rim, px, fit, dx, dy)
 PIX = {}                                 # name: (cells across, layers bottom to top)
 PIX['ivy'] = (1, (S(ivy_back, rim='#04431c'), S(ivy_front, rim='#04431c', px=3), S(ivy_bud, rim='#6a0440', fit=.25, dx=3, dy=3)))
+# (v30: the mouse alone is shot in the plain studio, PP_STUDIO=plain; the
+# gem studio's gloss makes its eyes look milky.)
 PIX['mouse'] = (1, (S(mouse_ears, rim='#2a2c44', px=5), S(mouse_body, rim='#2a2c44', px=5), S(mouse_head, rim='#2a2c44', px=5), S(bowtie, rim='#5a0414', fit=.3, dy=-32)))
 B1, B2 = (.5, -.5, .43), (-.2, -.26, .64)
 PIX['fuse'] = (1, (S(hazard, rim='#3a0410', px=1.5),
