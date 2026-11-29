@@ -21,8 +21,8 @@ def glow(c, e=1.0): return mat(c, rough=.3, emit=e)
 
 # The gem colors (tools/art/gems4.py, v29 bold primaries), for the Paint Cans
 # and Curtains that match a gem. Before v30: orange, pink-red, sky blue ...
-GEMS = ['#ff9a00', '#6a0008', '#0030b8', '#008a48', '#7018da']   # the gems' body colours (gems4.py)
-DEEP = ['#b04000', '#300002', '#000c50', '#00331a', '#33007a']   # the same, dark
+GEMS = ['#cccc03', '#8e0115', '#02558b', '#008800', '#580dcc']   # the gems' body colours (gems4.py)
+DEEP = ['#4e4e01', '#360008', '#012035', '#003400', '#21054e']   # the same, dark
 
 # ---- Outlines (lists of x, y) ----------------------------------------------
 # Round off every corner of an outline; closed=False leaves the two ends alone.

@@ -23,11 +23,11 @@ export const theme = {
   pieces: [
     // These are strong colors on purpose: each one must stand out clearly
     // against a white cell. A pale color (light yellow, say) would not.
-    { name: 'Topaz',    color: '#e88a00', shape: 'topaz' },    // yellow (v27)
-    { name: 'Ruby',     color: '#8c0010', shape: 'ruby' },     // deep red (v32)
-    { name: 'Sapphire', color: '#0634c8', shape: 'sapphire' }, // deep blue (v32)
-    { name: 'Emerald',  color: '#00904c', shape: 'emerald' },  // emerald (v32)
-    { name: 'Amethyst', color: '#6c16d4', shape: 'amethyst' }, // purple
+    { name: 'Topaz',    color: '#ffff17', shape: 'topaz' },    // yellow (v33)
+    { name: 'Ruby',     color: '#e60932', shape: 'ruby' },     // red (v33)
+    { name: 'Sapphire', color: '#178ae3', shape: 'sapphire' }, // blue (v33)
+    { name: 'Emerald',  color: '#06d60d', shape: 'emerald' },  // green (v33)
+    { name: 'Amethyst', color: '#8f17ff', shape: 'amethyst' }, // purple (v33)
   ],
 
   // The power-ups. The short ids on the left ('spot-h' and so on) are what
@@ -199,7 +199,7 @@ export const theme = {
     cell: '#ffffff',       // white squares elsewhere on the page (not the board)
     // The board. Only the cells you can play on get the tray; a spot where
     // gems never go (a "hole") shows the page background instead.
-    board: '#8497bd',      // the tray under the playable cells
+    board: '#c8d2e5',      // the tray under the playable cells; shows as the grid lines between cells (faint since v33; was #8497bd)
     boardEdge: '#2b3654',  // the dark line around the tray, and around every hole
     boardCell: '#dde5f3',  // the lighter square inside each playable cell
     text: '#1b2030',       // main text

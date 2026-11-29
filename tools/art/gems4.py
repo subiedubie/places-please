@@ -11,19 +11,20 @@ TAU = math.tau
 
 # Darkest -> palest per stone: [side and shade, body, table glow]
 COLORS = {
-    # His picks (28 Nov. 2026): yellow from the first set (v27), purple from
-    # v29; red, blue and green from the numbered options sheet (v32: red and
-    # blue deeper, green back to emerald). Options: match-game folder.
-    'gem0': ('#b04000', '#ff9a00', '#fff09a'),   # topaz: yellow (v27)
-    'gem1': ('#300002', '#6a0008', '#d04848'),   # ruby: deep red (v32, R3)
-    'gem2': ('#000c50', '#0030b8', '#6c90f0'),   # sapphire: deep blue (v32, B4)
-    'gem3': ('#00331a', '#008a48', '#80e8b0'),   # emerald: emerald green (v32, G4)
-    'gem4': ('#33007a', '#7018da', '#d0a8ff'),   # amethyst: purple (v29)
+    # His own picks from the palette (v33, 28 Nov. 2026). He chose the colour
+    # the finished gem should SHOW (the hex in each comment); the studio's
+    # reflections brighten a body colour, so each body was calibrated down
+    # until the middle of the finished gem measured as his hex.
+    'gem0': ('#4e4e01', '#cccc03', '#e8e88e'),   # topaz: yellow, shows as #ffff17
+    'gem1': ('#360008', '#8e0115', '#cc8d96'),   # ruby: red, shows as #e60932
+    'gem2': ('#012035', '#02558b', '#8db2cb'),   # sapphire: blue, shows as #178ae3
+    'gem3': ('#003400', '#008800', '#8cc98c'),   # emerald: green, shows as #06d60d
+    'gem4': ('#21054e', '#580dcc', '#b492e8'),   # amethyst: purple, shows as #8f17ff
 }
-# How much each stone glows from inside, and how much the colour is pushed
-# afterwards; the yellow and red keep the settings of the set they came from.
-GLOW = {'gem0': .18, 'gem1': 0}          # others .04
-SATURATION = {'gem0': 1.18}              # others 1.3
+# How much a stone glows from inside, and how much its colour is pushed
+# afterwards, where it differs from the usual .04 and 1.3.
+GLOW = {}
+SATURATION = {}
 
 
 def rounded(pts, r, seg=4):
