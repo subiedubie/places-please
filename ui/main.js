@@ -141,6 +141,15 @@ window.addEventListener('resize', refit);
 //   { result, levelN, coinsBefore, before }   (see endLevel below)
 // and Home then shows what the level earned: the banner, the coins counting
 // up, and a "+3" on each side-game badge that gained something.
+// A new version is waiting (see the service worker at the end of this file).
+let newVersionReady = false;
+function reloadIfIdle() {
+  if (!newVersionReady || onLevel || busy) return;
+  if (ui.$('screen-home').hidden) return;
+  if (document.querySelector('.overlay:not([hidden]), .help-card:not([hidden])')) return;
+  location.reload();
+}
+
 function goHome(round) {
   onLevel = false;
   if (stage) stage.show(false);
@@ -461,6 +470,7 @@ $('home-play').onclick = () => {
   if (session.lives && !session.lives.canPlay(Date.now())) { eventUi.openLives(); return; }
   const next = session.peekLevel();
   ui.prelevel(next, session.save, next.bonus ? null : session.market.tierReward(next.tier), eventUi.renderReward);
+  eventUi.playCardBoosts($('pre-timed')); // timed boosts: each free power-up with its time left
 };
 $('pre-play').onclick = () => { $('prelevel').hidden = true; startLevel(); };
 $('pre-x').onclick = () => { $('prelevel').hidden = true; };
@@ -552,4 +562,22 @@ goHome();
 // Offline support. Skipped on this PC (localhost) so that edits show up at once
 // while developing; on the phone it is always on.
 const onDevPc = ['localhost', '127.0.0.1'].includes(location.hostname) && !location.search.includes('sw=1');
-if ('serviceWorker' in navigator && !onDevPc) navigator.serviceWorker.register('./sw.js').catch(() => {});
+if ('serviceWorker' in navigator && !onDevPc) {
+  // updateViaCache 'none': always ask the server for sw.js itself, never an
+  // HTTP-cached copy, so a new version is noticed at once.
+  navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((reg) => {
+    // An iPhone keeps a home-screen app paused instead of restarting it, so
+    // "close and reopen" may never look for a new version. Look each time
+    // the app comes back on screen.
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+  }).catch(() => {});
+  // A new version has taken over: reload into it, but only on Home with no
+  // card open, never in the middle of a level.
+  let hadVersion = Boolean(navigator.serviceWorker.controller);
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadVersion) { hadVersion = true; return; } // the very first install: nothing old is showing
+    newVersionReady = true;
+    reloadIfIdle();
+  });
+  setInterval(reloadIfIdle, 2000);
+}

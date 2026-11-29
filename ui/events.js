@@ -1557,9 +1557,30 @@ export function createEvents(session, onChange) {
 
   // The Level screen is being shown: fill the boost banner. Call this BEFORE
   // the board is measured, because the banner takes a little height.
+  // (Since v37 the Level screen shows no boost banner: it took height from
+  // the board. The time left is shown on the Play card instead; see
+  // playCardBoosts below.)
   function level() {
     closeSheet();
-    drawBoosts($('level-boost'), true);
+    const m = $('level-boost');
+    if (m) { m.textContent = ''; m.hidden = true; }
+  }
+
+  // The Play card (#pre-timed): every free power-up a running timed boost
+  // will put on the board, each with its own time left under it.
+  function playCardBoosts(mount) {
+    if (!mount) return;
+    const row = mount.querySelector('.timed-icons') || mount;
+    row.textContent = '';
+    const boosts = getActive(now());
+    mount.hidden = boosts.length === 0;
+    for (const b of boosts) {
+      for (const kind of list(b.powers)) {
+        const tile = h('span', 'timed-tile');
+        tile.append(kindIcon(kind, 36), countdown(b.endsAt, '', 'timed-time'));
+        row.appendChild(tile);
+      }
+    }
   }
 
   // The Results screen is being shown. `result` is what session.finish() or
@@ -1626,5 +1647,5 @@ export function createEvents(session, onChange) {
     mount.append(seg, h('p', 'note', TEXT.rivalsNote));
   }
 
-  return { home, snapshot, openRound, level, results, resultsInto, settings, openTray, openAlbum, openDetail, openLives, openTeam, closeSheet, renderReward, openSheet, refreshSheet: () => drawSheet(false) };
+  return { home, snapshot, openRound, level, playCardBoosts, results, resultsInto, settings, openTray, openAlbum, openDetail, openLives, openTeam, closeSheet, renderReward, openSheet, refreshSheet: () => drawSheet(false) };
 }

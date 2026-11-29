@@ -174,6 +174,12 @@
         <div id="home-gift-icons" class="gift-icons"></div>
         <div id="home-gift-super" class="gift-super" hidden>Super Magic Ball active</div>
       </div>
+      <!-- Free power-ups from timed boosts that are running, each with its time
+           left (filled by ui/events.js, playCardBoosts). -->
+      <div id="pre-timed" class="card gift" hidden>
+        <div class="label">Free from your rewards</div>
+        <div class="timed-icons"></div>
+      </div>
       <!-- Pre-level boosters to switch on for the next level (filled by ui/boosters.js). -->
       <div id="home-boosters" class="card gift" hidden></div>
       <button id="pre-play" class="go-btn" type="button">Play</button>
