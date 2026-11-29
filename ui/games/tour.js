@@ -7,6 +7,8 @@
 // a REVEAL GRID: twelve face-down tiles; tap them one by one until three
 // coin bags of one kind show. That kind's prize is yours.
 //   api.act({ flip: tile })  turns one tile
+// When the wagon has a trip to show since the last look, a "Tap to drive!"
+// ring waits on it first; the player's tap (or a moment) sets it rolling.
 import { addPicture } from '../eventicons.js';
 import {
   openGame, panel, bigText, ribbon, chest, burst, sparks, floaters, rays, backdrop, rr,
@@ -123,6 +125,11 @@ export function openTour(api) {
   let backTrip = before && v.game.falls !== undefined && v.game.falls > (before.falls || 0);
   let wait = 0.6;
   let placed = false;
+  // The trip waits for the player's tap when there is one to show; until
+  // then the wagon sits where it was seen last time.
+  let started = !(backTrip || shown !== placeOf(v.game));
+  let asked = false;   // the "Tap to drive!" ring has been put up
+  let told = false;    // g.showDone has been called
   // the grid
   const flips = new Map(); // tile -> { age, tier }
   let won = null; // { tier, tiles, age, reward }
@@ -185,6 +192,8 @@ export function openTour(api) {
         api.changed();
         if (out.allDone) { g.close(); return; }
         refresh();
+        // the last grid is won: the screen's moment is over
+        if (!v.game.grid && !told) { told = true; g.showDone(); }
       }, 1900);
     }
   };
@@ -273,7 +282,8 @@ export function openTour(api) {
     const X = Math.round((g.w - W) / 2);
     backdrop(ctx, g.w, g.h, '#4a2a6e', '#1a0a2a');
     // ---- the wagon's trip since the last look ----
-    if (wait > 0) wait -= dt;
+    if (!started) { /* held until the tap: the wagon stays put */ }
+    else if (wait > 0) wait -= dt;
     else if (backTrip) {
       // the loss first: back to where the rules sent it
       target = G.restart === 'start' ? 0 : G.stages.slice(0, G.stage).reduce((a, b) => a + b, 0);
@@ -297,6 +307,12 @@ export function openTour(api) {
     sc.max = Math.max(0, contentH - viewH);
     const here = pointAt(Math.min(shown, n), W, X, contentH);
     if (!placed) { placed = true; sc.to(here.y - viewH * 0.55); }
+    if (!started && !asked) {
+      // the ring goes on the wagon (where it stands after the scroll above);
+      // the frame loop keeps drawing while it waits
+      asked = true;
+      g.waitTap(here.x, here.y - 30 - sc.y + top, 'Tap to drive!').then(() => { started = true; });
+    }
     if (!sc.held && Math.abs(shown - target) > 0.01) sc.to(sc.y + (here.y - viewH * 0.55 - sc.y) * Math.min(1, dt * 3));
     sc.step(dt);
     if (Math.floor(shown) !== Math.floor(prev) && shown > prev) {
@@ -376,6 +392,9 @@ export function openTour(api) {
       words.push({ text: 'Prize grid!', x: g.w / 2, y: g.h * 0.4, age: 0, size: 34, life: 1.2 });
     }
     if (!G.grid) gridIn = -1;
+    // the trip is over and no grid is waiting to be turned: moment over
+    // (with a grid, it waits until the last grid's prize card is closed)
+    if (!told && started && wait <= 0 && !backTrip && Math.abs(shown - target) < 0.01 && !G.grid) { told = true; g.showDone(); }
     if (G.grid && gridIn >= 0) {
       gridIn += dt;
       const k = ease.outBack(clamp01(gridIn / 0.35));

@@ -7,6 +7,8 @@
 //   bracket        you against this round's opponent, the three rounds
 // An event on offer (sprint, bracket) shows what it is and a Start button.
 // Since the last look: your score counts up and a climb in places is called.
+// When there is something new, a "Tap to count!" ring waits on your own
+// card first; the player's tap (or a moment) sets the count off.
 import {
   openGame, panel, bigText, ribbon, chest, burst, sparks, floaters, rays, backdrop, rr,
   ease, clamp01, lerp, TAU, GAME_FONT,
@@ -111,8 +113,19 @@ export function openBoard(api) {
   refresh(true);
 
   // Since the last look: count your score up and call a climb in places.
-  if (before && you()) {
+  // All of it waits for the player's tap (see g.draw); until then your
+  // score shows what it showed last time.
+  const me0 = you();
+  let started = !(before && me0 && (myScore.v !== me0.score || (before.place && me0.place !== before.place)));
+  let asked = false;   // the "Tap to count!" ring has been put up
+  let told = false;    // g.showDone has been called
+  let callDue = false; // the climb (or fall) in places has yet to be called
+  if (!started) callDue = true;
+  function go() {
+    started = true;
+    if (!(before && you())) { callDue = false; return; }
     const me = you();
+    setTimeout(() => { callDue = false; }, 900);
     if (before.place && me.place < before.place) {
       setTimeout(() => {
         words.push({ text: `▲ ${before.place - me.place} place${before.place - me.place === 1 ? '' : 's'}!`, x: g.w / 2, y: L.cardY || 300, age: 0, size: 30, color: '#7affa0', stroke: '#063a1a', life: 1.8 });
@@ -214,8 +227,9 @@ export function openBoard(api) {
     ctx.translate(-(L.x + W / 2), -(y + h / 2));
     panel(ctx, L.x + 14, y, W - 28, h, 18, me.prize ? ['#2ec070', '#0a6a34'] : ['#5b24b8', '#2a0b6e']);
     token(ctx, youFace(v.game.avatar), L.x + 52, y + 40, 26, true, 0.3);
+    L.tapAt = { x: L.x + 52, y: y + 40 - sc.y }; // (on screen: the page is scrolled)
     bigText(ctx, ordinal(me.place), L.x + 52, y + 84, 22, '#ffe070', '#3a1000');
-    myScore.step(1 / 60);
+    if (started) myScore.step(1 / 60);
     bigText(ctx, num(myScore.shown), L.x + 96, y + 30, 32, '#fff', '#06301a', 'left');
     const unit = v.game.mode === 'race' ? 'points' : v.game.mode === 'sprint' ? 'fired' : 'this round';
     ctx.save();
@@ -353,7 +367,8 @@ export function openBoard(api) {
     token(ctx, faceOf(them ? them.name : '?'), L.x + (W * 3) / 4 - 2, cy - 22, 34 * (lead < 0 ? pulse : 1), false);
     bigText(ctx, 'You', L.x + W / 4 + 2, cy + 26, 17, '#7affa0');
     bigText(ctx, them ? them.name : '', L.x + (W * 3) / 4 - 2, cy + 26, 17);
-    myScore.step(1 / 60);
+    L.tapAt = { x: L.x + W / 4 + 2, y: cy - 22 - sc.y };
+    if (started) myScore.step(1 / 60);
     bigText(ctx, num(myScore.shown), L.x + W / 4 + 2, cy + 70, 44);
     bigText(ctx, num(them ? them.score : 0), L.x + (W * 3) / 4 - 2, cy + 70, 44);
     // the VS medallion
@@ -444,6 +459,14 @@ export function openBoard(api) {
     sc.clamp();
     if (sc.max > 0 && sc.y < 4) bigText(ctx, '▼ drag for the full board', g.w / 2, g.h - 12, 12, 'rgba(255,240,200,.75)');
     if (showPrizes) prizeLadder(ctx);
+    // before the tap: the ring on your card (the frame loop keeps going)
+    if (!started && !asked) {
+      asked = true;
+      const at = L.tapAt || { x: g.w / 2, y: g.h / 2 };
+      g.waitTap(at.x, at.y, 'Tap to count!').then(go);
+    }
+    // the count is up and the places called: moment over
+    if (!told && started && !callDue && myScore.v === myScore.to) { told = true; g.showDone(); }
   };
   return g;
 }

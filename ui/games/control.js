@@ -4,6 +4,8 @@
 // rise with the cues, feeding the big chest in the middle. A cue finished
 // since you last looked is stamped DONE, its light runs down to the chest,
 // and when all four are lit the chest bursts open.
+// Before that replay, a "Tap to push the faders!" ring waits on the first
+// new cue's fader; the player's tap (or a moment) runs the cues.
 import {
   openGame, panel, bigText, ribbon, chest, coin, burst, sparks, floaters, rays, backdrop, rr,
   ease, clamp01, lerp, TAU,
@@ -123,6 +125,14 @@ export function openControl(api) {
     busy = true;
     await wait(500);
     const fresh = v.game.tasks.map((tk, i) => (tk.fresh ? i : -1)).filter((i) => i >= 0);
+    // the ring on the first new cue's fader knob (as drawn in g.draw)
+    if (g.closed) return;
+    const fi = fresh.length ? fresh[0] : 0;
+    const fTop = L.deskY + 24;
+    const fBot = L.deskY + L.deskH - 26;
+    const knobX = g.w * [0.1, 0.22, 0.78, 0.9][fi];
+    const knobY = lerp(fBot - 8, fTop + 8, anim[fi] ? anim[fi].fader : 0);
+    await g.waitTap(knobX, knobY, 'Tap to push the faders!');
     for (const i of fresh) {
       if (g.closed) return;
       anim[i].stamp = 0;
@@ -149,8 +159,10 @@ export function openControl(api) {
     refresh();
     api.changed();
     busy = false;
+    if (!g.closed) g.showDone(); // the cues are run (and any prize card closed)
   }
   if (v.game.tasks.some((tk) => tk.fresh) || v.game.grandFresh) celebrate();
+  else g.showDone(); // nothing new since the last look
 
   g.onTap = (x, y) => {
     if (busy) return;

@@ -1,12 +1,21 @@
 // UNDER THE STAGE: the dig's own play screen (rules in meta/events/dig.js).
-// A gate of stone blocks; tap a block to break it with a hammer. The gems
-// to find are shown at the top in their real shapes, so once a corner of
-// one shows you can work out where the rest of it lies.
+// A gate of stone blocks; tap a block to break it with a hammer, or slide a
+// finger across several to crush them one after another (one hammer each).
+// The gems to find are shown at the top in their real shapes, so once a
+// corner of one shows you can work out where the rest of it lies.
+// On opening, the hammers won since the last look fly into the counter, and
+// a pulsing ring points at a good block to start on.
 import { drawArt, hasArt } from '../art.js';
 import {
   openGame, panel, bigText, ribbon, chest, hammer, burst, sparks, floaters, rays, backdrop, rr,
-  ease, clamp01, lerp, TAU,
+  ease, clamp01, lerp, TAU, drawPrompt,
 } from './kit.js';
+import { seenNote } from './showkit.js';
+
+// ---- Feel (tunable) ----
+const SWING_S = 0.2;      // the hammer's swing, seconds
+const CHAIN_GAP_S = 0.06; // a slide: the next swing starts this long after a hit
+const CHUNK_LIFE_S = 0.9; // how long the broken pieces tumble
 
 const GEM_TINT = ['#ffb21a', '#ff3a5a', '#3a7bff', '#18c060', '#a64bff'];
 
@@ -26,6 +35,7 @@ function gemPic(ctx, color, cx, cy, w, h) {
 // A buried gem of w x h cells: a cut jewel set in a gold mount, as big as
 // its shape, so a 3 x 1 one reads as a bar and a 2 x 2 as a big stone.
 function bigGem(ctx, color, x, y, w, h, glow = 0) {
+  if (!(w > 0 && h > 0)) return; // (a screen with no size yet)
   ctx.save();
   if (glow > 0) {
     const g = ctx.createRadialGradient(x + w / 2, y + h / 2, 0, x + w / 2, y + h / 2, Math.max(w, h));
@@ -135,7 +145,12 @@ export function openDig(api) {
   let busy = false;
   let dropIn = 0; // blocks dropping in for a new gate (0..1)
   let gateOpen = -1; // chest animation age
-  let shake = 0;
+  const chunks = [];  // broken quarters of blocks tumbling away
+  const rings = [];   // the white flash where a hammer lands: { x, y, age }
+  const queue = [];   // blocks a slide has lined up to crush
+  let hint = null;    // the "Tap to crush!" ring on a good block
+  let flyIn = [];     // hammers won since the last look, flying to the counter
+  let dragOn = false; // a finger is sliding across the blocks
 
   const L = {};
   function layout() {
@@ -188,14 +203,74 @@ export function openDig(api) {
     return cy * G.cols + cx;
   }
 
-  g.onTap = (x, y) => {
-    if (busy || gateOpen >= 0) return;
-    const c = cellAt(x, y);
-    if (c < 0 || v.game.cells[c].dug) return;
-    if (v.game.tools < 1) { g.toast('No hammers left. Win levels to earn more.'); shake = 0.3; return; }
+  // Line a block up to be crushed (a tap, or a slide passing over it).
+  function want(c) {
+    if (c < 0 || gateOpen >= 0 || v.game.cells[c].dug) return false;
+    if ((swing && swing.cell === c) || queue.includes(c)) return false;
+    // never line up more blocks than there are hammers
+    if (v.game.tools - queue.length - (swing && !swing.hit ? 1 : 0) < 1) {
+      if (!queue.length && !swing) g.toast('No hammers left. Win levels to earn more.');
+      return false;
+    }
+    queue.push(c);
+    hint = null;
+    g.stay();
+    nextSwing();
+    return true;
+  }
+  function nextSwing() {
+    if (swing || busy || !queue.length) return;
     busy = true;
-    swing = { cell: c, age: 0 };
+    swing = { cell: queue.shift(), age: 0 };
+  }
+
+  g.onTap = (x, y) => { if (!dragOn) want(cellAt(x, y)); };
+  g.onDrag = {
+    start(x, y) { dragOn = false; this.first = cellAt(x, y); this.x = x; this.y = y; },
+    move(x, y) {
+      const c = cellAt(x, y);
+      if (!dragOn && c !== this.first && this.first >= 0) { dragOn = true; want(this.first); }
+      if (dragOn) {
+        // every block the finger passed over since the last report, in order
+        const steps = Math.max(1, Math.ceil(Math.hypot(x - this.x, y - this.y) / (L.s / 4)));
+        for (let i = 1; i <= steps; i++) want(cellAt(lerp(this.x, x, i / steps), lerp(this.y, y, i / steps)));
+      }
+      this.x = x;
+      this.y = y;
+    },
+    end() { setTimeout(() => { dragOn = false; }, 0); },
+    cancel() { dragOn = false; },
   };
+
+  // A good block to start on: next to a gem already showing, otherwise the
+  // middle of the gate.
+  function goodBlock() {
+    const G = v.game;
+    const open = (c) => c >= 0 && c < G.cells.length && !G.cells[c].dug;
+    for (let c = 0; c < G.cells.length; c++) {
+      const cell = G.cells[c];
+      if (!cell.dug || cell.gem < 0 || G.gems[cell.gem].found) continue;
+      const x = c % G.cols;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx;
+        const ny = Math.floor(c / G.cols) + dy;
+        if (nx >= 0 && nx < G.cols && ny >= 0 && ny < G.rows && open(ny * G.cols + nx)) return ny * G.cols + nx;
+      }
+    }
+    let best = -1;
+    let bd = Infinity;
+    for (let c = 0; c < G.cells.length; c++) {
+      if (!open(c)) continue;
+      const d = Math.hypot(c % G.cols - (G.cols - 1) / 2, Math.floor(c / G.cols) - (G.rows - 1) / 2);
+      if (d < bd) { bd = d; best = c; }
+    }
+    return best;
+  }
+  function showHint() {
+    const c = v.game.tools > 0 ? goodBlock() : -1;
+    if (c < 0) { hint = null; return; }
+    hint = { cell: c, x: L.gx + (c % v.game.cols + 0.5) * L.s, y: L.gy + (Math.floor(c / v.game.cols) + 0.5) * L.s, text: 'Tap to crush!', age: 0 };
+  }
 
   // The hammer lands: ask the rules what was under the block.
   function strike(c) {
@@ -206,9 +281,20 @@ export function openDig(api) {
     const x = L.gx + (c % G.cols) * L.s + L.s / 2;
     const y = L.gy + Math.floor(c / G.cols) * L.s + L.s / 2;
     breaking.set(c, 0);
-    burst(fx, x, y, { n: 14, colors: ['#e8c090', '#b07840', '#7a4a20'], speed: 260, size: L.s * 0.1, kind: 'chip', life: 0.7 });
-    burst(fx, x, y, { n: 6, colors: ['#fff6d0'], speed: 140, size: 3, gravity: 0, life: 0.35 });
-    shake = 0.12;
+    // the block splits in four and the quarters tumble away
+    for (let q = 0; q < 4; q++) {
+      const qx = q % 2;
+      const qy = q >> 1;
+      chunks.push({
+        c, seed: c + G.gate * 97, qx, qy,
+        x: L.gx + (c % G.cols) * L.s, y: L.gy + Math.floor(c / G.cols) * L.s,
+        vx: (qx ? 1 : -1) * (60 + Math.random() * 90), vy: -120 - Math.random() * 120 - (1 - qy) * 60,
+        spin: (qx ? 1 : -1) * (3 + Math.random() * 5), a: 0, age: 0,
+      });
+    }
+    rings.push({ x, y, age: 0 });
+    burst(fx, x, y, { n: 12, colors: ['#e8c090', '#b07840', '#7a4a20'], speed: 240, size: L.s * 0.08, kind: 'chip', life: 0.7 });
+    burst(fx, x, y + L.s * 0.2, { n: 8, colors: ['#d8c0a0', '#b8a080'], speed: 70, size: L.s * 0.16, gravity: -40, life: 0.6 });
     if (out.under === 'cache') {
       words.push({ text: `+${out.cache} hammers`, x, y, age: 0, size: 22 });
       burst(fx, x, y, { n: 18, colors: ['#ffe070', '#fff'], speed: 200, size: 6, kind: 'star', life: 1 });
@@ -242,9 +328,14 @@ export function openDig(api) {
       refresh();
       api.changed();
       busy = false;
+      if (v.game.tools < 1) g.nudgeNext();
     };
-    if (out.gemDone || out.gateDone) setTimeout(finish, 750);
-    else { setTimeout(() => { refresh(); api.changed(); busy = false; }, 260); }
+    if (out.gemDone || out.gateDone) { queue.length = 0; setTimeout(finish, 750); }
+    else {
+      busy = false; // (a slide's next block swings at once)
+      if (queue.length) setTimeout(nextSwing, CHAIN_GAP_S * 1000);
+      else setTimeout(() => { if (!busy) { refresh(); api.changed(); } }, 260);
+    }
     // show the hole at once for plain blocks
     v = out.gateDone ? v : api.view();
     if (!out.gateDone) g.chip(String(v.game.tools), paintHammerChip);
@@ -255,11 +346,7 @@ export function openDig(api) {
   g.draw = (ctx, dt, t) => {
     const G = v.game;
     backdrop(ctx, g.w, g.h, '#4a1a6e', '#1a0622');
-    let ox = 0;
-    let oy = 0;
-    if (shake > 0) { shake -= dt; ox = (Math.random() - 0.5) * 6; oy = (Math.random() - 0.5) * 6; }
     ctx.save();
-    ctx.translate(ox, oy);
 
     // ---- the tray of gems to find ----
     panel(ctx, 12, L.trayY, g.w - 24, L.trayH, 16, ['#2a0f5c', '#16063a']);
@@ -364,12 +451,71 @@ export function openDig(api) {
       const c = swing.cell;
       const x = L.gx + (c % G.cols) * L.s + L.s * 0.75;
       const y = L.gy + Math.floor(c / G.cols) * L.s + L.s * 0.2;
-      const k = clamp01(swing.age / 0.2);
+      const k = clamp01(swing.age / SWING_S);
       const a = lerp(-1.6, 0.2, ease.in(k));
       hammer(ctx, x, y, L.s * 1.1, a);
-      if (swing.age >= 0.2 && !swing.hit) { swing.hit = true; strike(c); }
-      if (swing.age >= 0.34) swing = null;
+      if (swing.age >= SWING_S && !swing.hit) { swing.hit = true; strike(c); }
+      if (swing.age >= SWING_S + 0.14 || (swing.hit && queue.length && !busy)) {
+        swing = null;
+        nextSwing();
+      }
     }
+
+    // ---- the broken quarters tumbling off, and the flash of each hit ----
+    for (let i = chunks.length - 1; i >= 0; i--) {
+      const p = chunks[i];
+      p.age += dt;
+      if (p.age > CHUNK_LIFE_S) { chunks.splice(i, 1); continue; }
+      p.vy += 900 * dt;
+      p.a += p.spin * dt;
+      p.ox = (p.ox || 0) + p.vx * dt;
+      p.oy = (p.oy || 0) + p.vy * dt;
+      const ox = p.ox;
+      const oy = p.oy;
+      const half = L.s / 2;
+      ctx.save();
+      ctx.globalAlpha = 1 - clamp01((p.age - CHUNK_LIFE_S * 0.6) / (CHUNK_LIFE_S * 0.4));
+      const cx = p.x + half * p.qx + half / 2 + ox;
+      const cy = p.y + half * p.qy + half / 2 + oy;
+      ctx.translate(cx, cy);
+      ctx.rotate(p.a);
+      ctx.scale(1 - p.age * 0.3, 1 - p.age * 0.3);
+      ctx.beginPath();
+      ctx.rect(-half / 2, -half / 2, half, half);
+      ctx.clip();
+      stone(ctx, -half / 2 - half * p.qx, -half / 2 - half * p.qy, L.s, p.seed, 1);
+      ctx.restore();
+    }
+    for (let i = rings.length - 1; i >= 0; i--) {
+      const r = rings[i];
+      r.age += dt;
+      if (r.age > 0.3) { rings.splice(i, 1); continue; }
+      const k = r.age / 0.3;
+      ctx.strokeStyle = `rgba(255,250,220,${1 - k})`;
+      ctx.lineWidth = 6 * (1 - k) + 1;
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, L.s * (0.2 + k * 0.6), 0, TAU);
+      ctx.stroke();
+    }
+
+    // ---- hammers won since the last look, flying to the counter ----
+    for (let i = flyIn.length - 1; i >= 0; i--) {
+      const f = flyIn[i];
+      f.age += dt;
+      const k = clamp01((f.age - f.delay) / 0.6);
+      if (k <= 0) continue;
+      const e = ease.inOut(k);
+      const x = lerp(f.x0, f.x1, e);
+      const y = lerp(f.y0, f.y1, e) - Math.sin(k * Math.PI) * 80;
+      hammer(ctx, x, y, 34 * (1 - k * 0.4), -0.7 + k * 6);
+      if (k >= 1) {
+        flyIn.splice(i, 1);
+        f.onArrive();
+      }
+    }
+
+    // ---- where to start ----
+    if (hint && !swing && !queue.length && gateOpen < 0) drawPrompt(ctx, hint, dt);
 
     // ---- gems flying up to their slot ----
     for (let i = flying.length - 1; i >= 0; i--) {
@@ -419,5 +565,39 @@ export function openDig(api) {
     floaters(ctx, words, dt);
     ctx.restore();
   };
+  // ---- Opening: the hammers won since the last look fly in ----
+  {
+    const seen = seenNote(api, { id: v.id, game: null });
+    const was = seen.get();
+    const before = was && Number.isFinite(was.tools) ? was.tools : v.game.tools;
+    const earned = Math.max(0, v.game.tools - before);
+    seen.set({ tools: v.game.tools });
+    if (earned > 0) {
+      let shownTools = before;
+      g.chip(String(shownTools), paintHammerChip);
+      const n = Math.min(earned, 8);
+      const chip = g.head.querySelector('.mg-chip');
+      const cr = chip ? chip.getBoundingClientRect() : null;
+      const br = g.canvas.getBoundingClientRect();
+      const x1 = cr ? cr.left + cr.width * 0.3 - br.left : g.w - 40;
+      const y1 = cr ? cr.top + cr.height / 2 - br.top : -20;
+      for (let i = 0; i < n; i++) {
+        flyIn.push({
+          x0: g.w / 2 + (i - (n - 1) / 2) * 26, y0: g.h * 0.62, x1, y1, age: 0, delay: 0.35 + i * 0.12,
+          onArrive: () => {
+            shownTools = i === n - 1 ? v.game.tools : shownTools + 1;
+            g.chip(String(shownTools), paintHammerChip);
+            if (i === n - 1) showHint();
+          },
+        });
+      }
+      words.push({ text: `+${earned} ${earned === 1 ? 'hammer' : 'hammers'}!`, x: g.w / 2, y: g.h * 0.55, age: 0, size: 34, life: 1.6 });
+    } else showHint();
+    if (v.game.tools < 1) g.nudgeNext();
+  }
+  // Every dig and every hammer count is kept for the next look.
+  const keepSeen = () => { try { seenNote(api, { id: v.id, game: null }).set({ tools: (api.view() || v).game.tools }); } catch { /* fine */ } };
+  const closeWas = g.close;
+  g.close = (reason) => { keepSeen(); closeWas(reason); };
   return g;
 }

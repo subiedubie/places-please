@@ -30,6 +30,7 @@ import { drawBoard, drawPiece } from '../render.js';
 import { playEvents, playSwap } from '../anim.js';
 import { gestureToAction, EARLY_COMMIT } from '../input.js';
 import { fx } from '../fx.js';
+import { loadRescueArt, drawViolinist, drawProp, drawPropAt, drawStage } from './rescueart.js';
 import {
   openGame, panel, bigText, ribbon, coin, burst, sparks, floaters, rays, backdrop, rr, ease, clamp01, lerp, TAU, GAME_FONT,
 } from './kit.js';
@@ -67,6 +68,7 @@ export function maybeOfferRescue(api, cfg = RESCUE) {
 // ---- The screen ----
 
 export function openRescue(api, cfg = RESCUE) {
+  loadRescueArt();
   const save0 = api.getSave();
   const T = cfg.text;
   // Mark it offered straight away: skipping it now means it is gone.
@@ -486,26 +488,28 @@ export function openRescue(api, cfg = RESCUE) {
   // ===== SCENE 1: THE ORCHESTRA PIT FLOODING =====
   function flood(ctx, S) {
     const { R, u, floorY, herX, t } = S;
-    // The pit's back wall: dark wood panels, with the stage lip and its
-    // footlights along the top.
-    const wall = ctx.createLinearGradient(0, R.y, 0, floorY);
-    wall.addColorStop(0, '#3a1a10');
-    wall.addColorStop(1, '#1e0c08');
-    ctx.fillStyle = wall;
-    ctx.fillRect(R.x, R.y, R.w, floorY - R.y);
-    ctx.strokeStyle = 'rgba(255,200,140,.08)';
-    ctx.lineWidth = 2;
-    for (let x = R.x + 30 * u; x < R.x + R.w; x += 46 * u) { ctx.beginPath(); ctx.moveTo(x, R.y + 52 * u); ctx.lineTo(x, floorY); ctx.stroke(); }
-    ctx.fillStyle = '#5a2a14';
-    ctx.fillRect(R.x, R.y + 40 * u, R.w, 12 * u);
-    for (let x = R.x + 16 * u; x < R.x + R.w; x += 34 * u) {
-      const gl = ctx.createRadialGradient(x, R.y + 46 * u, 0, x, R.y + 46 * u, 16 * u);
-      gl.addColorStop(0, 'rgba(255,230,150,.9)');
-      gl.addColorStop(1, 'rgba(255,230,150,0)');
-      ctx.fillStyle = gl;
-      ctx.fillRect(x - 16 * u, R.y + 30 * u, 32 * u, 32 * u);
+    if (!drawStage(ctx, 'stage-flood', R, floorY)) { // the rendered backdrop (ui/games/rescueart.js)
+      // The pit's back wall: dark wood panels, with the stage lip and its
+      // footlights along the top.
+      const wall = ctx.createLinearGradient(0, R.y, 0, floorY);
+      wall.addColorStop(0, '#3a1a10');
+      wall.addColorStop(1, '#1e0c08');
+      ctx.fillStyle = wall;
+      ctx.fillRect(R.x, R.y, R.w, floorY - R.y);
+      ctx.strokeStyle = 'rgba(255,200,140,.08)';
+      ctx.lineWidth = 2;
+      for (let x = R.x + 30 * u; x < R.x + R.w; x += 46 * u) { ctx.beginPath(); ctx.moveTo(x, R.y + 52 * u); ctx.lineTo(x, floorY); ctx.stroke(); }
+      ctx.fillStyle = '#5a2a14';
+      ctx.fillRect(R.x, R.y + 40 * u, R.w, 12 * u);
+      for (let x = R.x + 16 * u; x < R.x + R.w; x += 34 * u) {
+        const gl = ctx.createRadialGradient(x, R.y + 46 * u, 0, x, R.y + 46 * u, 16 * u);
+        gl.addColorStop(0, 'rgba(255,230,150,.9)');
+        gl.addColorStop(1, 'rgba(255,230,150,0)');
+        ctx.fillStyle = gl;
+        ctx.fillRect(x - 16 * u, R.y + 30 * u, 32 * u, 32 * u);
+      }
+      floorBoards(ctx, R, floorY, u, '#4a2a18');
     }
-    floorBoards(ctx, R, floorY, u, '#4a2a18');
     // A music stand beside her.
     musicStand(ctx, herX - 52 * u, floorY, u, t);
 
@@ -565,33 +569,40 @@ export function openRescue(api, cfg = RESCUE) {
   // ===== SCENE 2: THE CURTAIN ON FIRE =====
   function fire(ctx, S) {
     const { R, u, floorY, herX, t } = S;
-    // A soft back wall and the floor.
-    const wall = ctx.createLinearGradient(0, R.y, 0, floorY);
-    wall.addColorStop(0, '#2a0a30');
-    wall.addColorStop(1, '#14041a');
-    ctx.fillStyle = wall;
-    ctx.fillRect(R.x, R.y, R.w, floorY - R.y);
-    floorBoards(ctx, R, floorY, u, '#5a3420');
-    spotlight(ctx, herX, R.y, floorY, u);
+    const fireArt = drawStage(ctx, 'stage-fire', R, floorY); // the rendered backdrop (ui/games/rescueart.js)
+    if (!fireArt) {
+      // A soft back wall and the floor.
+      const wall = ctx.createLinearGradient(0, R.y, 0, floorY);
+      wall.addColorStop(0, '#2a0a30');
+      wall.addColorStop(1, '#14041a');
+      ctx.fillStyle = wall;
+      ctx.fillRect(R.x, R.y, R.w, floorY - R.y);
+      floorBoards(ctx, R, floorY, u, '#5a3420');
+      spotlight(ctx, herX, R.y, floorY, u);
+    }
     // The drapes and the valance across the top.
     const dw = Math.max(30 * u, R.w * 0.18);
-    drape(ctx, R.x, R.y, dw, floorY - R.y, 1, t);
-    drape(ctx, R.x + R.w - dw, R.y, dw, floorY - R.y, -1, t);
+    if (!fireArt) {
+      drape(ctx, R.x, R.y, dw, floorY - R.y, 1, t);
+      drape(ctx, R.x + R.w - dw, R.y, dw, floorY - R.y, -1, t);
+    }
     const vH = 30 * u, vY = R.y + 44 + 14 * u; // (below the title ribbon)
-    ctx.fillStyle = '#a0122c';
-    ctx.fillRect(R.x, R.y, R.w, vY - R.y);
-    ctx.beginPath();
-    ctx.moveTo(R.x, vY);
-    for (let x = R.x; x <= R.x + R.w; x += 24 * u) ctx.quadraticCurveTo(x + 12 * u, vY + vH * 0.5, x + 24 * u, vY);
-    ctx.lineTo(R.x + R.w, R.y);
-    ctx.lineTo(R.x, R.y);
-    ctx.fill();
-    ctx.strokeStyle = '#ffc21a';
-    ctx.lineWidth = 2.5 * u;
-    ctx.beginPath();
-    ctx.moveTo(R.x, vY);
-    for (let x = R.x; x <= R.x + R.w; x += 24 * u) ctx.quadraticCurveTo(x + 12 * u, vY + vH * 0.5, x + 24 * u, vY);
-    ctx.stroke();
+    if (!fireArt) {
+      ctx.fillStyle = '#a0122c';
+      ctx.fillRect(R.x, R.y, R.w, vY - R.y);
+      ctx.beginPath();
+      ctx.moveTo(R.x, vY);
+      for (let x = R.x; x <= R.x + R.w; x += 24 * u) ctx.quadraticCurveTo(x + 12 * u, vY + vH * 0.5, x + 24 * u, vY);
+      ctx.lineTo(R.x + R.w, R.y);
+      ctx.lineTo(R.x, R.y);
+      ctx.fill();
+      ctx.strokeStyle = '#ffc21a';
+      ctx.lineWidth = 2.5 * u;
+      ctx.beginPath();
+      ctx.moveTo(R.x, vY);
+      for (let x = R.x; x <= R.x + R.w; x += 24 * u) ctx.quadraticCurveTo(x + 12 * u, vY + vH * 0.5, x + 24 * u, vY);
+      ctx.stroke();
+    }
     // A tassel cord hanging over her head.
     const cordTop = vY + 6 * u, cordEnd = floorY - 136 * u;
     ctx.strokeStyle = '#ffc21a';
@@ -646,21 +657,23 @@ export function openRescue(api, cfg = RESCUE) {
   // ===== SCENE 3: THE SANDBAG RIG =====
   function sandbags(ctx, S) {
     const { R, u, floorY, herX, t } = S;
-    // A brick wall backstage.
-    ctx.fillStyle = '#5a1e1a';
-    ctx.fillRect(R.x, R.y, R.w, floorY - R.y);
-    ctx.strokeStyle = 'rgba(0,0,0,.25)';
-    ctx.lineWidth = 1.5;
-    const bh = 12 * u;
-    for (let y = R.y, row = 0; y < floorY; y += bh, row++) {
-      ctx.beginPath();
-      ctx.moveTo(R.x, y);
-      ctx.lineTo(R.x + R.w, y);
-      for (let x = R.x + (row % 2 ? 13 * u : 0); x < R.x + R.w; x += 26 * u) { ctx.moveTo(x, y); ctx.lineTo(x, y + bh); }
-      ctx.stroke();
+    if (!drawStage(ctx, 'stage-sandbags', R, floorY)) { // the rendered backdrop (ui/games/rescueart.js)
+      // A brick wall backstage.
+      ctx.fillStyle = '#5a1e1a';
+      ctx.fillRect(R.x, R.y, R.w, floorY - R.y);
+      ctx.strokeStyle = 'rgba(0,0,0,.25)';
+      ctx.lineWidth = 1.5;
+      const bh = 12 * u;
+      for (let y = R.y, row = 0; y < floorY; y += bh, row++) {
+        ctx.beginPath();
+        ctx.moveTo(R.x, y);
+        ctx.lineTo(R.x + R.w, y);
+        for (let x = R.x + (row % 2 ? 13 * u : 0); x < R.x + R.w; x += 26 * u) { ctx.moveTo(x, y); ctx.lineTo(x, y + bh); }
+        ctx.stroke();
+      }
+      floorBoards(ctx, R, floorY, u, '#4a2a18');
+      spotlight(ctx, herX, R.y, floorY, u);
     }
-    floorBoards(ctx, R, floorY, u, '#4a2a18');
-    spotlight(ctx, herX, R.y, floorY, u);
     // The batten (a pipe) the ropes hang from.
     const by = R.y + 46; // (just below the title ribbon)
     const pipe = ctx.createLinearGradient(0, by - 4 * u, 0, by + 4 * u);
@@ -738,21 +751,23 @@ export function openRescue(api, cfg = RESCUE) {
   // ===== SCENE 4: THE TRAPDOOR =====
   function trapdoor(ctx, S) {
     const { R, u, floorY, herX, t } = S;
-    const wall = ctx.createLinearGradient(0, R.y, 0, floorY);
-    wall.addColorStop(0, '#1a2a5a');
-    wall.addColorStop(1, '#0a1230');
-    ctx.fillStyle = wall;
-    ctx.fillRect(R.x, R.y, R.w, floorY - R.y);
-    // Painted stars on the backcloth.
-    ctx.fillStyle = 'rgba(255,240,180,.5)';
-    for (let i = 0; i < 14; i++) {
-      const sx = R.x + R.w * ((i * 0.618) % 1), sy = R.y + (floorY - R.y) * ((i * 0.37) % 0.7) + 10;
-      ctx.beginPath();
-      ctx.arc(sx, sy, (1 + (i % 3) * 0.6) * u * (0.8 + 0.2 * Math.sin(t * 2 + i)), 0, TAU);
-      ctx.fill();
+    if (!drawStage(ctx, 'stage-trapdoor', R, floorY)) { // the rendered backdrop (ui/games/rescueart.js)
+      const wall = ctx.createLinearGradient(0, R.y, 0, floorY);
+      wall.addColorStop(0, '#1a2a5a');
+      wall.addColorStop(1, '#0a1230');
+      ctx.fillStyle = wall;
+      ctx.fillRect(R.x, R.y, R.w, floorY - R.y);
+      // Painted stars on the backcloth.
+      ctx.fillStyle = 'rgba(255,240,180,.5)';
+      for (let i = 0; i < 14; i++) {
+        const sx = R.x + R.w * ((i * 0.618) % 1), sy = R.y + (floorY - R.y) * ((i * 0.37) % 0.7) + 10;
+        ctx.beginPath();
+        ctx.arc(sx, sy, (1 + (i % 3) * 0.6) * u * (0.8 + 0.2 * Math.sin(t * 2 + i)), 0, TAU);
+        ctx.fill();
+      }
+      spotlight(ctx, herX, R.y, floorY, u);
+      floorBoards(ctx, R, floorY, u, '#5a3a20');
     }
-    spotlight(ctx, herX, R.y, floorY, u);
-    floorBoards(ctx, R, floorY, u, '#5a3a20');
     // The crank at the side: it turns when gems are cleared.
     crank(ctx, R.x + R.w - 30 * u, floorY - 30 * u, u, -shownHave * 0.35);
 
@@ -820,6 +835,7 @@ export function openRescue(api, cfg = RESCUE) {
   //   'happy' | 'soggy' | 'soot' | 'dizzy'   hair 'bun' | 'wet' | 'frizz'
   //   bow 0..1  shake  wobble  squash  hop  still (no bow stroke)
   function violinist(ctx, cx, floorY, u, t, pose) {
+    if (drawViolinist(ctx, cx, floorY, u, t, pose)) return; // the rendered pictures (ui/games/rescueart.js)
     const sit = pose.sit ?? 1;
     const shake = pose.shake ? Math.sin(t * 40) * pose.shake * u : 0;
     ctx.save();
@@ -1091,6 +1107,7 @@ export function openRescue(api, cfg = RESCUE) {
     ctx.fill();
   }
   function musicStand(ctx, x, floorY, u, t) {
+    if (drawProp(ctx, 'stand', x, floorY, u, 0.95)) return;
     ctx.strokeStyle = '#1a1a22';
     ctx.lineWidth = 2.5 * u;
     ctx.beginPath();
@@ -1139,6 +1156,7 @@ export function openRescue(api, cfg = RESCUE) {
     ctx.fill();
   }
   function sandbag(ctx, x, y, u, rot) {
+    if (drawPropAt(ctx, 'sandbag', x, y + 2 * u, u, 1.5, rot)) return;
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(rot);
@@ -1207,6 +1225,7 @@ export function openRescue(api, cfg = RESCUE) {
     ctx.restore();
   }
   function duck(ctx, x, y, u, t) {
+    if (drawPropAt(ctx, 'duck', x, y - 5 * u, u, 0.4, Math.sin(t * 2) * 0.1)) return;
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(Math.sin(t * 2) * 0.1);
@@ -1222,6 +1241,7 @@ export function openRescue(api, cfg = RESCUE) {
     ctx.restore();
   }
   function rose(ctx, x, y, u, spin) {
+    if (drawPropAt(ctx, 'rose', x, y, u, 0.42, spin)) return;
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(spin);

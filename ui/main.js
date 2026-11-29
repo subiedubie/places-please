@@ -220,7 +220,13 @@ async function endLevel(settle) {
   onLevel = false; // (nothing can be moved from here on)
   if (result.status === 'won') await finale(game);
   await ui.finish(result, levelN, (box) => eventUi.resultsInto(box, result));
+  // THE AUTO-SHOW: the side games this level moved open one after another
+  // (the hop over the coals, hammers to crush blocks with ...), then Home.
+  if (stage) stage.show(false);
+  let after = 'done';
+  try { after = await eventUi.autoShow(result); } catch (err) { console.error(err); }
   goHome({ result, levelN, coinsBefore, before });
+  if (after === 'play') $('home-play').click(); // "Play a level" on one of them
   if (result.status === 'won') maybeOfferRescue({ getSave: () => session.save, persist: () => session.saveNow(), onChange: () => { if (!ui.$('screen-home').hidden) goHome(); } });
 }
 
@@ -523,6 +529,8 @@ $('level-quit').onclick = async () => {
 $('settings-update').onclick = () => updateNow();
 $('speed-normal').onclick = () => { session.setSetting('speed', 'normal'); ui.settings(session, ''); };
 $('speed-fast').onclick = () => { session.setSetting('speed', 'fast'); ui.settings(session, ''); };
+$('autoshow-on').onclick = () => { session.setSetting('autoShow', true); ui.settings(session, ''); };
+$('autoshow-off').onclick = () => { session.setSetting('autoShow', false); ui.settings(session, ''); };
 
 // Hand the player a file to keep.
 function downloadText(filename, text, type) {
@@ -593,6 +601,15 @@ goHome();
 // Offline support. Skipped on this PC (localhost) so that edits show up at once
 // while developing; on the phone it is always on.
 const onDevPc = ['localhost', '127.0.0.1'].includes(location.hostname) && !location.search.includes('sw=1');
+// On this PC only: a handle for testing in the browser (end a level on demand:
+// __pp.win() / __pp.lose() while a level is showing).
+if (onDevPc) {
+  window.__pp = {
+    session,
+    win: () => { session.game.status = 'won'; return endLevel(() => session.finish()); },
+    lose: () => endLevel(() => session.quit()),
+  };
+}
 if ('serviceWorker' in navigator && !onDevPc) {
   // updateViaCache 'none': always ask the server for sw.js itself, never an
   // HTTP-cached copy, so a new version is noticed at once.

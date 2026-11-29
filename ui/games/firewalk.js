@@ -333,6 +333,7 @@ export function openFirewalk(api) {
   let celebrate = 0;
   let soot = 0;
   let idleHop = 0;   // a little jump when the walker is tapped
+  let crouch = 0;    // > 0 while the walker waits for the tap to jump
   let endShown = false; // today's slip or finish has been played
 
   function layout() {
@@ -514,12 +515,14 @@ export function openFirewalk(api) {
     }
     G = (v = api.view()).game;
     for (let k = G.seen + 1; k <= G.stone; k++) {
+      await readyToJump();
       await hop(k, G.counts[k - 1] - G.counts[k], G.counts[k]);
       api.act({ seen: k });
       await wait(250);
     }
     G = (v = api.view()).game;
     if (!G.seenEnd && (G.state === 'won' || G.state === 'lost')) {
+      await readyToJump();
       if (G.state === 'won') await finish(G);
       else await slip();
       endShown = true;
@@ -528,6 +531,16 @@ export function openFirewalk(api) {
     api.changed();
     refresh();
     busy = false;
+    g.showDone(); // (the auto-show moves on in a moment)
+  }
+
+  // The walker crouches at the edge of its stone and waits for the
+  // player's tap (or jumps by itself after a moment).
+  async function readyToJump() {
+    const w = walkerAt(shownStone);
+    crouch = 0.0001;
+    await g.waitTap(w.x, w.y - w.s * 0.55, 'Tap to jump!');
+    crouch = 0;
   }
 
   // An animation that runs for `dur` seconds; draw(k, age) is called each frame.
@@ -821,6 +834,12 @@ export function openFirewalk(api) {
         ctx.globalAlpha = 1;
         done();
       }
+    } else if (crouch > 0) {
+      // ready, set ... : a low crouch that trembles, sparks at its feet
+      crouch += dt;
+      const k = clamp01(crouch / 0.3);
+      sx = 1 + 0.16 * k + 0.02 * Math.sin(t * 30); sy = 1 - 0.18 * k;
+      if (Math.random() < dt * 6) burst(fx, wx + (Math.random() - 0.5) * ws * 0.6, wy, { n: 1, colors: ['#ffe070', '#ff8a2a'], speed: 40, size: 3, gravity: -80, life: 0.5 });
     } else if (idleHop > 0) {
       idleHop += dt;
       const k = clamp01(idleHop / 0.5);
@@ -951,6 +970,7 @@ export function openFirewalk(api) {
     const base = G.seenStart ? G.counts[Math.min(shownStone, G.stone)] ?? G.players : G.players;
     leftShown = leftTo = G.state === 'offer' ? G.players : base;
     if (G.state !== 'offer') play();
+    else g.showDone();
   }
   return g;
 }

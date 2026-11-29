@@ -5,6 +5,8 @@
 // from where they were the last time you looked to where they are now.
 // The dash pays the first three home; a staged streak pays each stage
 // (and starts the stage again if a rival gets there first).
+// When there is a climb to show, a "Tap to climb!" ring waits on your own
+// token first; the player's tap (or a moment) sets everyone climbing.
 import {
   openGame, panel, bigText, ribbon, chest, burst, sparks, floaters, rays, backdrop, rr,
   ease, clamp01, lerp, TAU,
@@ -74,11 +76,23 @@ export function openLanes(api) {
       : `Stage ${G.stage + 1} of ${G.stages.length}: win ${G.stages[G.stage]} in a row. A loss, or a rival home first, starts it again.`);
   }
   refresh();
-  if (v.game.mode === 'streak' && before.tries !== undefined && v.game.tries > before.tries) {
-    setTimeout(() => g.toast('A rival got home first: the stage started again with new rivals.', 2800), 500);
-  }
-  if (v.game.mode === 'streak' && before.stage !== undefined && v.game.stage > before.stage) {
-    setTimeout(() => { chestOpen = 0; g.toast(`Stage ${before.stage + 1} cleared! Its prize is in your tray.`, 2600); }, CLIMB_SECONDS * 1000);
+  // Is there anything new since the last look? (a racer higher up, a
+  // stage started again, or a stage cleared)
+  const restarted = v.game.mode === 'streak' && before.tries !== undefined && v.game.tries > before.tries;
+  const cleared = v.game.mode === 'streak' && before.stage !== undefined && v.game.stage > before.stage;
+  const climbed = racers().some((r) => { const was = (before.pos || {})[r.you ? '@you' : r.name]; return Number.isFinite(was) && was < r.have; });
+  // The climb (and its toasts and chest) waits for the player's tap.
+  let started = !(restarted || cleared || climbed);
+  let asked = false;     // the "Tap to climb!" ring has been put up
+  let told = false;      // g.showDone has been called
+  let chestDue = false;  // the cleared stage's chest has yet to open
+  function go() {
+    started = true;
+    if (restarted) setTimeout(() => g.toast('A rival got home first: the stage started again with new rivals.', 2800), 500);
+    if (cleared) {
+      chestDue = true;
+      setTimeout(() => { chestDue = false; chestOpen = 0; g.toast(`Stage ${before.stage + 1} cleared! Its prize is in your tray.`, 2600); }, CLIMB_SECONDS * 1000);
+    }
   }
   function remember() {
     const pos = {};
@@ -101,7 +115,9 @@ export function openLanes(api) {
     const W = Math.min(g.w, MAX_W);
     const X = Math.round((g.w - W) / 2);
     backdrop(ctx, g.w, g.h, '#2a0f5c', '#0e0428');
-    climb = Math.min(1, climb + dt / CLIMB_SECONDS);
+    if (started) climb = Math.min(1, climb + dt / CLIMB_SECONDS);
+    let settled = true; // every racer shown where they really are
+    let youAt = null;   // your token, for the "Tap to climb!" ring
     const list = ordered(racers());
     const n = Math.max(1, list.length);
     const need = list[0] ? list[0].need : 1;
@@ -189,6 +205,8 @@ export function openLanes(api) {
       const hop = shown < r.have - 0.01 ? Math.abs(Math.sin(t * 14)) * 5 : Math.sin(t * 2 + i) * 1.5;
       const tr = Math.min(22, lw * 0.36);
       token(ctx, r.you ? youFace(G.avatar) : faceOf(r.name), x, ty - tr - hop, tr, r.you, r.you ? 0.5 + 0.3 * Math.sin(t * 4) : 0);
+      if (Math.abs(shown - r.have) > 0.01) settled = false;
+      if (r.you) youAt = { x, y: ty - tr };
       if (r.place) {
         ctx.fillStyle = r.place === 1 ? '#ffd21a' : r.place === 2 ? '#d8dcea' : r.place === 3 ? '#e0904a' : '#9a8ab8';
         ctx.beginPath(); ctx.arc(x + tr * 0.8, ty - tr * 1.8 - hop, 10, 0, TAU); ctx.fill();
@@ -218,6 +236,15 @@ export function openLanes(api) {
       bigText(ctx, 'since the start', X + W - 14, laneTop - 24, 11, '#c8b8ff', '#2a0a5e', 'right');
     }
     if (v.endsAt && G.mode === 'streak') clockText(ctx, v.endsAt, X + W - 12, laneTop - 30, 13, 'right');
+
+    // before the tap: the ring on your token (the frame loop keeps going)
+    if (!started && !asked) {
+      asked = true;
+      const at = youAt || { x: g.w / 2, y: g.h / 2 };
+      g.waitTap(at.x, at.y, 'Tap to climb!').then(go);
+    }
+    // the climb is over (and any chest has opened and closed): moment over
+    if (!told && started && climb >= 1 && settled && !chestDue && chestOpen < 0) { told = true; g.showDone(); }
 
     sparks(ctx, fx, dt);
     floaters(ctx, words, dt);

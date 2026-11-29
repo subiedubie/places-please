@@ -6,6 +6,8 @@
 // glowing. What you gained since the last look flies in as orbs, the bar
 // counts up, and any step passed meanwhile bursts its chest.
 // Encore is one step for ever: a big chest that fills, ring by ring.
+// When something was gained, a "Tap to collect!" ring waits on the bar (or
+// the big chest) first; the player's tap (or a moment) lets the orbs fly.
 import {
   openGame, panel, bigText, ribbon, chest, burst, sparks, floaters, rays, backdrop, rr,
   ease, clamp01, lerp, TAU, GAME_FONT,
@@ -108,7 +110,28 @@ export function openClimb(api) {
       shownStep++;
     }
   }
-  setTimeout(playGain, 250);
+  // The opening: a beat, then (when something was gained) the "Tap to
+  // collect!" ring, then the orbs; the bar shows the old count until then.
+  const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+  async function intro() {
+    await pause(250); // (one frame or more drawn: L.orbTarget is known)
+    if (g.closed) return;
+    if (gained > 0) {
+      const at = L.orbTarget || { x: g.w / 2, y: 120 };
+      await g.waitTap(at.x, at.y, 'Tap to collect!');
+      if (g.closed) return;
+    }
+    playGain();
+    // wait for the orbs to land, the bar to settle and any chest to open
+    for (let k = 0; k < 120 && !g.closed; k++) {
+      if (!orbs.length && shownHave.v === shownHave.to && !popAt.has(0)) break;
+      if (v.game.mode !== 'chest' && !orbs.length && shownHave.v === shownHave.to) break;
+      await pause(100);
+    }
+    if (gained > 0) await pause(400); // (a passed step's chest opens)
+    if (!g.closed) g.showDone();
+  }
+  intro();
 
   g.onDrag = { start(x, y) { sc.start(y); }, move(x, y) { sc.move(y); }, end() { sc.end(); }, cancel() { sc.end(); } };
   g.onTap = (x, y) => burst(fx, x, y, { n: 8, colors: ['#fff', '#ffe070'], speed: 120, size: 3, gravity: 0, life: 0.4 });

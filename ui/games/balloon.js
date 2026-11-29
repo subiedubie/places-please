@@ -6,6 +6,8 @@
 // of the cloud it was climbing to, and a fresh bunch is tied on.
 // When the screen opens it replays what happened since the last look:
 // the pops (and any drop), then the climb, chests opening on passed clouds.
+// When there is something to replay, a "Tap to lift!" ring waits on the
+// basket first; the player's tap (or a moment) sets the replay off.
 import { addPicture } from '../eventicons.js';
 import {
   openGame, panel, bigText, ribbon, chest, burst, sparks, floaters, rays, rr,
@@ -112,6 +114,11 @@ export function openBalloon(api) {
   let poppedIdx = -1;
   const cloudOpen = new Map();
   let doneCheer = false;
+  // The replay waits for the player's tap when there is one; until then
+  // the basket and its balloons are as they were seen last time.
+  let started = !(popsLeft > 0 || pos !== posOf(G0) || held !== G0.balloons);
+  let asked = false; // the "Tap to lift!" ring has been put up
+  let told = false;  // g.showDone has been called
 
   function refresh() {
     v = api.view();
@@ -161,7 +168,7 @@ export function openBalloon(api) {
     const G = v.game;
     const W = Math.min(g.w, MAX_W);
     const X = Math.round((g.w - W) / 2);
-    script(dt);
+    if (started) script(dt);
     // climb toward the target
     if (pos < target) {
       const before2 = Math.floor(pos);
@@ -280,6 +287,14 @@ export function openBalloon(api) {
       if (r > 1) balloon(ctx, s.x, s.y, r, COLORS[i % 5], squash);
     }
     basket(ctx, bx, byy, 58, youFace(G.avatar));
+    // before the tap: the ring on the basket (the frame loop keeps going)
+    if (!started && !asked) {
+      asked = true;
+      g.waitTap(bx, byy - 10, 'Tap to lift!').then(() => { started = true; });
+    }
+    // the replay is over: moment over
+    if (!told && started && busy <= 0 && popping < 0 && popsLeft === 0 && inflate >= 1
+      && Math.abs(pos - target) < 1e-6 && Math.abs(target - posOf(G)) < 1e-6) { told = true; g.showDone(); }
 
     // ---- the status card at the bottom ----
     const cy = g.h - 74;

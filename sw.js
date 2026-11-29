@@ -4,7 +4,7 @@
 // To publish an update:
 //   1. run `node tools/update-sw-list.js` (rewrites the list below)
 //   2. raise the version number in CACHE (v1 -> v2 -> ...)
-const CACHE = 'places-please-v40';
+const CACHE = 'places-please-v41';
 
 // The list between the two markers is written by tools/update-sw-list.js.
 // Do not edit it by hand.
@@ -17,7 +17,10 @@ const FILES = [
   './art/fonts/lilita-one.woff2',
   './art/fonts/limelight-OFL.txt',
   './art/fonts/limelight.woff2',
+  './art/rescue.js',
+  './art/rescue.webp',
   './config/album.js',
+  './config/autoshow.js',
   './config/calendar.js',
   './config/curve.js',
   './config/economy.js',
@@ -53,6 +56,7 @@ const FILES = [
   './levels/twists.js',
   './manifest.webmanifest',
   './meta/album.js',
+  './meta/autoshow.js',
   './meta/economy.js',
   './meta/events/archery.js',
   './meta/events/battle.js',
@@ -100,6 +104,7 @@ const FILES = [
   './ui/fly.js',
   './ui/fx.js',
   './ui/games/archery.js',
+  './ui/games/autoshow.js',
   './ui/games/balloon.js',
   './ui/games/battle.js',
   './ui/games/board.js',
@@ -121,6 +126,7 @@ const FILES = [
   './ui/games/pot.js',
   './ui/games/pursuit.js',
   './ui/games/rescue.js',
+  './ui/games/rescueart.js',
   './ui/games/showkit.js',
   './ui/games/teamkit.js',
   './ui/games/tour.js',

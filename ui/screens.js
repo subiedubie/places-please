@@ -250,6 +250,9 @@ export function createScreens(theme) {
     const speed = (session.save.settings && session.save.settings.speed) || 'normal';
     $('speed-normal').classList.toggle('on', speed !== 'fast');
     $('speed-fast').classList.toggle('on', speed === 'fast');
+    const showOff = Boolean(session.save.settings && session.save.settings.autoShow === false);
+    $('autoshow-on').classList.toggle('on', !showOff);
+    $('autoshow-off').classList.toggle('on', showOff);
 
     const last = session.save.lastExport;
     $('settings-export-note').textContent = last

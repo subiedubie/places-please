@@ -3,6 +3,8 @@
 // three chests sitting at their totals (each bursts open when reached),
 // your own share, and everyone who put something in. Since the last look
 // the counter rolls up and any chest reached meanwhile opens.
+// When there is something new, a "Tap to count!" ring waits on the counter
+// first; the player's tap (or a moment) sets the roll off.
 import {
   openGame, panel, bigText, ribbon, chest, burst, sparks, floaters, rays, backdrop, rr,
   ease, clamp01, TAU,
@@ -63,13 +65,24 @@ export function openPot(api) {
   footer(g, api);
   g.note('Every level you win adds to the pot (harder levels add more). Teammates keep adding while you are away.');
   refresh();
-  if (before && v.total.have > (before.total ?? 0)) {
-    setTimeout(() => {
-      const gain = v.total.have - (before.total ?? 0);
-      words.push({ text: `+${num(gain)} while you were away`, x: g.w / 2, y: (L.counterY || 80) + 70, age: 0, size: 20, color: '#7affa0', stroke: '#063a1a', life: 2 });
-      launchOrbs(orbs, Math.min(18, Math.max(4, Math.round(gain / 3))), { x: g.w / 2, y: g.h, spread: g.w }, { x: g.w / 2, y: (L.counterY || 80) + 30 }, { delay: 0.2 });
-    }, 350);
+  // The roll (and its orbs) waits for the player's tap when there is
+  // something new; until then the counters show what they showed last time.
+  let started = total.v === total.to && mine.v === mine.to;
+  let told = false;     // g.showDone has been called
+  let orbsDue = false;  // the "while you were away" orbs have yet to fly
+  function go() {
+    started = true;
+    if (before && v.total.have > (before.total ?? 0)) {
+      orbsDue = true;
+      setTimeout(() => {
+        orbsDue = false;
+        const gain = v.total.have - (before.total ?? 0);
+        words.push({ text: `+${num(gain)} while you were away`, x: g.w / 2, y: (L.counterY || 80) + 70, age: 0, size: 20, color: '#7affa0', stroke: '#063a1a', life: 2 });
+        launchOrbs(orbs, Math.min(18, Math.max(4, Math.round(gain / 3))), { x: g.w / 2, y: g.h, spread: g.w }, { x: g.w / 2, y: (L.counterY || 80) + 30 }, { delay: 0.2 });
+      }, 350);
+    }
   }
+  if (!started) g.waitTap(g.w / 2, (L.counterY || 40) + 50, 'Tap to count!').then(go);
 
   g.onDrag = { start(x, y) { sc.start(y); }, move(x, y) { sc.move(y); }, end() { sc.end(); }, cancel() { sc.end(); } };
   g.onTap = (x, y) => burst(fx, x, y, { n: 8, colors: ['#fff', '#ffe070'], speed: 120, size: 3, gravity: 0, life: 0.4 });
@@ -89,7 +102,7 @@ export function openPot(api) {
     y += 30;
     // ---- the counter ----
     L.counterY = y;
-    const shown = total.step(dt);
+    const shown = started ? total.step(dt) : total.v;
     rays(ctx, X + W / 2, y + 50, 160, t, 'rgba(255,240,170,.12)', 16);
     marquee(ctx, X + 20, y, W - 40, 100, num(Math.round(shown)), t);
     bigText(ctx, 'the company total', X + W / 2, y + 116, 14, '#c8ffe0', '#06301a');
@@ -137,7 +150,7 @@ export function openPot(api) {
     const me = rows.find((r) => r.you);
     panel(ctx, X + 16, y, W - 32, 86, 18, me && me.place <= G.topPlaces ? ['#2ec070', '#0a6a34'] : ['#1a8a5a', '#0a3a2a']);
     token(ctx, youFace(G.avatar), X + 54, y + 43, 26, true, 0.3);
-    bigText(ctx, `You put in ${num(Math.round(mine.step(dt)))}`, X + 92, y + 26, 20, '#fff', '#06301a', 'left');
+    bigText(ctx, `You put in ${num(Math.round(started ? mine.step(dt) : mine.v))}`, X + 92, y + 26, 20, '#fff', '#06301a', 'left');
     if (me) {
       const inTop = me.place <= G.topPlaces;
       const cut = rows[G.topPlaces - 1];
@@ -167,6 +180,8 @@ export function openPot(api) {
     sc.max = Math.max(0, y - g.h);
     sc.clamp();
     drawOrbs(ctx, orbs, dt);
+    // the counters have rolled and the orbs landed: moment over
+    if (!told && started && !orbsDue && !orbs.length && total.v === total.to && mine.v === mine.to) { told = true; g.showDone(); }
   };
   return g;
 }

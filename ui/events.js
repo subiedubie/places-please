@@ -23,6 +23,8 @@ import { drawArt, hasArt } from './art.js';
 import { drawEventIcon, eventColors } from './eventicons.js'; // the round picture badges
 import { theme } from '../config/theme.js';
 import { GAMES, useRewardChips } from './games/index.js'; // the side games' own play screens
+import { runShows } from './games/autoshow.js'; // after a level: the side games that moved
+import { pickShows, autoShowOn } from '../meta/autoshow.js';
 import { openPacks, drawCard, SET_LOOK } from './games/packs.js'; // opening card packs
 
 // ---- Words and numbers you may want to change ----
@@ -849,20 +851,36 @@ export function createEvents(session, onChange) {
 
   // The Start button of an event that is on offer.
   // Open an event's own play screen (the dig, the pinball ...).
-  function playGame(id) {
+  // play: what the screen's own "Play a level" does (the auto-show passes
+  // its own, which ends the line-up first). Returns the screen, or null.
+  function playGame(id, play = null) {
     const ev = getDetail(id, now());
     const open = ev && ev.game && GAMES[ev.game.kind];
-    if (!open) return false;
+    if (!open) return null;
     closeSheet();
-    open({
+    return open({
       id,
       view: () => getDetail(id, now()),
       act: (action) => safe(() => session.events.act(id, action, now()), null),
-      play: () => { const b = document.getElementById('home-play'); if (b) b.click(); },
+      play: play || (() => { const b = document.getElementById('home-play'); if (b) b.click(); }),
       changed,
       session,
+    }) || null;
+  }
+
+  // THE AUTO-SHOW: after a level, open the screens of the side games it
+  // moved, one after another (meta/autoshow.js picks them). Resolves when
+  // the last one closes: 'play' if the player asked to play a level from
+  // one of them, otherwise 'done' or 'home'.
+  function autoShow(result) {
+    if (!autoShowOn(session.save)) return Promise.resolve('done');
+    const items = pickShows(result && result.eventLines, (id) => getDetail(id, now()), (kind) => Boolean(GAMES[kind]));
+    if (!items.length) return Promise.resolve('done');
+    return runShows(items, (item, stop) => {
+      let screen = null;
+      screen = playGame(item.id, () => { stop('play'); if (screen) screen.close('play'); });
+      return screen;
     });
-    return true;
   }
 
   function startButton(id) {
@@ -1637,5 +1655,5 @@ export function createEvents(session, onChange) {
     mount.append(seg, h('p', 'note', TEXT.rivalsNote));
   }
 
-  return { home, snapshot, openRound, level, results, resultsInto, settings, openTray, openAlbum, openDetail, openLives, openTeam, closeSheet, renderReward, openSheet, refreshSheet: () => drawSheet(false) };
+  return { home, snapshot, autoShow, openRound, level, results, resultsInto, settings, openTray, openAlbum, openDetail, openLives, openTeam, closeSheet, renderReward, openSheet, refreshSheet: () => drawSheet(false) };
 }

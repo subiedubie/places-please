@@ -124,3 +124,21 @@
 .watch-chip { display: inline-flex; align-items: center; gap: 3px; padding: 2px 9px 2px 3px; border-radius: 16px; background: linear-gradient(#fff6c0, #ffc21c); border: 2px solid #7a3c00; box-shadow: 0 2px 0 #7a3c00; color: #5a2a00; font: 16px/1 var(--game); }
 .watch-chip.bump { animation: mg-bump .35s ease-out; }
 .mg-chip:has(.mg-chip-num:empty) { display: none; }
+
+/* ---- The auto-show strip (ui/games/kit.js, ui/games/autoshow.js) ---- */
+.mg-seq { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 2px 12px 4px; }
+.mg-seq-dots { display: flex; gap: 6px; }
+.mg-seq-dots i { width: 9px; height: 9px; border-radius: 50%; background: rgba(255, 255, 255, .25); border: 1.5px solid rgba(255, 220, 140, .6); }
+.mg-seq-dots i.done { background: #ffc83d; }
+.mg-seq-dots i.on { background: #fff3c0; box-shadow: 0 0 0 3px rgba(255, 200, 60, .35); transform: scale(1.15); }
+.mg-seq-next {
+  position: relative; overflow: hidden; font: 16px/1 var(--game); color: #4a2000; padding: 7px 16px; border-radius: 14px; cursor: pointer;
+  background: linear-gradient(#fff6c0, #ffc21c); border: 2px solid #7a3c00; box-shadow: 0 3px 0 #7a3c00;
+}
+/* moving on by itself: the button fills from the left */
+.mg-seq-next::before { content: ''; position: absolute; inset: 0; transform-origin: left; transform: scaleX(0); background: rgba(255, 255, 255, .55); }
+.mg-seq-next.soon::before { animation: mg-soon var(--soon, 1.6s) linear forwards; }
+@keyframes mg-soon { to { transform: scaleX(1); } }
+.mg-seq-next.nudge { animation: mg-nudge 1s ease-in-out infinite; }
+@keyframes mg-nudge { 50% { transform: scale(1.12); box-shadow: 0 3px 0 #7a3c00, 0 0 0 5px rgba(255, 220, 100, .45); } }
+@media (prefers-reduced-motion: reduce) { .mg-seq-next.nudge { animation: none; } }

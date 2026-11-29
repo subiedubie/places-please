@@ -3,6 +3,8 @@
 // and the paid places marked; and your own company, every member's shields
 // with the top three marked. Your company's shield count rolls up from what
 // you last saw.
+// When there are new shields, a "Tap to count!" ring waits on your
+// company's shield first; the player's tap (or a moment) rolls the count.
 import {
   openGame, panel, bigText, ribbon, burst, sparks, floaters, rays, backdrop, rr,
   ease, clamp01, lerp, TAU,
@@ -116,6 +118,11 @@ export function openBattle(api) {
   g.buttons([{ text: 'Play a level', cls: 'primary', onClick: () => { g.close(); api.play(); } }]);
   refresh();
   scrollToMe();
+  // The roll waits for the player's tap when there is something new; until
+  // then the count shows what it showed last time.
+  let started = !(v.game.ours > v.game.seen);
+  let told = false; // g.showDone has been called
+  if (!started) g.waitTap(52, L.headY + 50, 'Tap to count!').then(() => { started = true; });
 
   g.onDrag = {
     start(x, y) { if (y > L.listY) lists[tab].start(y); },
@@ -140,7 +147,7 @@ export function openBattle(api) {
   function header(ctx, t, dt) {
     const G = v.game;
     const cx = g.w / 2;
-    const rolling = count.step(dt);
+    const rolling = started ? count.step(dt) : false;
     if (!rolling && Math.round(count.shown) > reported) {
       // the roll has landed: a pop of sparks off the shield
       burst(fx, 52, L.headY + 50, { n: 24, colors: ['#ffe070', '#fff', '#ff7a9a'], speed: 260, size: 5, kind: 'star', life: 0.9 });
@@ -237,6 +244,9 @@ export function openBattle(api) {
       bigText(ctx, `${G.needMore} more shield${G.needMore === 1 ? '' : 's'} to be paid`, 0, 1, 16);
       ctx.restore();
     }
+
+    // the count has rolled and landed: moment over
+    if (!told && started && count.shown === count.target) { told = true; g.showDone(); }
 
     sparks(ctx, fx, dt);
     floaters(ctx, words, dt);

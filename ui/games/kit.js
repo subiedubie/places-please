@@ -11,6 +11,14 @@
 //   g.chip('12', paintHammer);              // the counter at the top right
 //   await g.prize(reward, 'Gate 1 open!');  // the big prize card
 //   g.close();
+//
+// THE AUTO-SHOW (ui/games/autoshow.js) opens these screens one after another
+// after a level. A screen opened that way has `g.show` set and a strip with
+// "Next" under its header; the game may call
+//   await g.waitTap(x, y, 'Tap to jump!')  // a pulsing ring; resolves on a tap
+//                                          // (or by itself after a moment)
+//   g.showDone()                           // its moment is over
+//   g.stay()                               // the player is playing: no moving on
 export const TAU = Math.PI * 2;
 export const GAME_FONT = '"Lilita One", ui-rounded, system-ui, sans-serif';
 export const SHOW_FONT = 'Limelight, Georgia, serif';
@@ -32,10 +40,21 @@ function el(tag, cls, text) {
 }
 
 let renderRewardFn = null;
+
+// The auto-show hands the next screen its place in the line-up:
+//   { index, count, mode: 'play' | 'watch', holdMs, fallbackMs, tapWaitMs, onClose(reason) }
+let nextShow = null;
+export function showStep(info) { nextShow = info; }
+// (openGame takes it; exported for the tests)
+export function takeShowStep() { const s = nextShow; nextShow = null; return s; }
+// How long a "Tap to …" ring waits before the moment plays by itself when
+// the screen was opened by hand (the auto-show uses its own tapWaitMs).
+const TAP_WAIT_MS = 4000;
 // ui/events.js hands over its reward chips, so the kit need not import it.
 export function useRewardChips(fn) { renderRewardFn = fn; }
 
 export function openGame({ title, top = '#3a1078', bottom = '#12052e', onClose = null } = {}) {
+  const show = takeShowStep();
   const root = el('div', 'mg');
   root.style.setProperty('--mg-top', top);
   root.style.setProperty('--mg-bottom', bottom);
@@ -59,13 +78,26 @@ export function openGame({ title, top = '#3a1078', bottom = '#12052e', onClose =
   const foot = el('div', 'mg-foot');
   const toastEl = el('div', 'mg-toast');
   toastEl.setAttribute('role', 'status');
-  root.append(head, box, foot, toastEl);
+  // The auto-show strip: dots for the screens in the line-up, and Next.
+  let seq = null;
+  let nextBtn = null;
+  if (show) {
+    back.textContent = 'Home';
+    seq = el('div', 'mg-seq');
+    const dots = el('div', 'mg-seq-dots');
+    for (let i = 0; i < show.count; i++) dots.append(el('i', i < show.index ? 'done' : i === show.index ? 'on' : ''));
+    const last = show.index >= show.count - 1;
+    nextBtn = el('button', 'mg-seq-next', last ? 'Home' : 'Next ›');
+    nextBtn.type = 'button';
+    seq.append(dots, nextBtn);
+  }
+  root.append(head, ...(seq ? [seq] : []), box, foot, toastEl);
   (document.getElementById('app') || document.body).appendChild(root);
 
   const ctx = canvas.getContext('2d');
   const g = {
     root, canvas, ctx, foot, head, w: 0, h: 0, dpr: 1, t: 0,
-    draw: null, onTap: null, onDrag: null, closed: false,
+    draw: null, onTap: null, onDrag: null, closed: false, show,
   };
 
   function fit() {
@@ -94,6 +126,7 @@ export function openGame({ title, top = '#3a1078', bottom = '#12052e', onClose =
 
   let last = 0;
   let raf = 0;
+  let prompt = null; // the "Tap to …" ring showing now (see g.waitTap)
   function frame(ms) {
     if (g.closed) return;
     const dt = last ? Math.min(0.05, (ms - last) / 1000) : 0;
@@ -103,6 +136,9 @@ export function openGame({ title, top = '#3a1078', bottom = '#12052e', onClose =
     ctx.clearRect(0, 0, g.w, g.h);
     if (g.draw) {
       try { g.draw(ctx, dt, g.t); } catch (e) { console.error(e); }
+    }
+    if (prompt) {
+      try { drawPrompt(ctx, prompt, dt); } catch (e) { console.error(e); }
     }
     raf = requestAnimationFrame(frame);
   }
@@ -114,6 +150,10 @@ export function openGame({ title, top = '#3a1078', bottom = '#12052e', onClose =
   canvas.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     const [x, y] = at(e);
+    if (prompt) { // a "Tap to …" ring is up: this tap is its answer
+      prompt.done(true);
+      return;
+    }
     down = { x, y, moved: false };
     try { canvas.setPointerCapture(e.pointerId); } catch { /* fine */ }
     if (g.onDrag && g.onDrag.start) g.onDrag.start(x, y);
@@ -200,17 +240,108 @@ export function openGame({ title, top = '#3a1078', bottom = '#12052e', onClose =
     n.textContent = text;
   };
 
-  g.close = () => {
+  // ---- "Tap to …": a pulsing ring with words; the player's tap sets the
+  // moment off. Resolves true on a tap, false when it played by itself.
+  g.waitTap = (x, y, text, ms) => new Promise((done) => {
+    if (g.closed) { done(false); return; }
+    if (prompt) prompt.done(false);
+    const wait = ms ?? (show && show.tapWaitMs) ?? TAP_WAIT_MS;
+    let timer = 0;
+    const p = { x, y, text, age: 0, done: null };
+    p.done = (tapped) => { clearTimeout(timer); if (prompt === p) prompt = null; done(tapped); };
+    timer = setTimeout(() => p.done(false), wait);
+    prompt = p;
+  });
+
+  // ---- The auto-show's pacing ----
+  let staying = false;
+  let moveTimer = 0;
+  g.stay = () => {
+    staying = true;
+    clearTimeout(moveTimer);
+    moveTimer = 0;
+    if (nextBtn) nextBtn.classList.remove('soon');
+  };
+  // The moment is over: a 'watch' screen moves on by itself in a moment
+  // (the Next button fills up meanwhile), unless the player stayed.
+  g.showDone = () => {
+    if (!show || show.mode !== 'watch' || staying || g.closed || moveTimer) return;
+    const ms = show.holdMs ?? 1600;
+    if (nextBtn) { nextBtn.style.setProperty('--soon', ms + 'ms'); nextBtn.classList.add('soon'); }
+    moveTimer = setTimeout(() => g.close(show.index >= show.count - 1 ? 'home' : 'next'), ms);
+  };
+  if (show && show.mode === 'watch' && show.fallbackMs) {
+    // in case the game never says its moment is over
+    setTimeout(() => { if (!g.closed) g.showDone(); }, show.fallbackMs);
+  }
+  // A 'play' screen whose player has nothing left to spend: Next pulses.
+  g.nudgeNext = () => { if (nextBtn) nextBtn.classList.add('nudge'); };
+  // Touching the footer (a game's own buttons) means the player stays.
+  foot.addEventListener('pointerdown', () => g.stay());
+
+  // reason: 'next' (on to the next screen), 'home' (end the line-up),
+  // 'play' (a level is starting), or nothing (the game closed itself).
+  g.close = (reason) => {
     if (g.closed) return;
     g.closed = true;
     cancelAnimationFrame(raf);
+    clearTimeout(moveTimer);
+    if (prompt) prompt.done(false);
     window.removeEventListener('resize', onResize);
     if (ro) ro.disconnect();
     root.remove();
-    if (onClose) onClose();
+    if (onClose) onClose(reason);
+    if (show && show.onClose) show.onClose(typeof reason === 'string' ? reason : 'next');
   };
-  back.onclick = g.close;
+  back.onclick = () => g.close(show ? 'home' : undefined);
+  if (nextBtn) nextBtn.onclick = () => g.close(show.index >= show.count - 1 ? 'home' : 'next');
   return g;
+}
+
+// The "Tap to …" ring: two rings pulsing out from (x, y), a hand tapping,
+// and the words on a dark pill under it.
+export function drawPrompt(ctx, p, dt) {
+  p.age += dt;
+  const a = p.age;
+  ctx.save();
+  ctx.globalAlpha = clamp01(a / 0.25);
+  for (const off of [0, 0.5]) {
+    const k = (a + off) % 1;
+    ctx.strokeStyle = `rgba(255,236,150,${(1 - k) * 0.9})`;
+    ctx.lineWidth = 4 * (1 - k) + 1;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 14 + k * 30, 0, TAU);
+    ctx.stroke();
+  }
+  // the finger, tapping
+  const press = Math.max(0, Math.sin(a * TAU * 1.2));
+  ctx.save();
+  ctx.translate(p.x + 16, p.y + 18 - press * 7);
+  ctx.rotate(-0.45);
+  ctx.fillStyle = '#fff';
+  ctx.strokeStyle = '#3a1a4a';
+  ctx.lineWidth = 2;
+  ctx.lineJoin = 'round';
+  rr(ctx, -9, 2, 20, 18, 7); // the fist
+  ctx.fill();
+  ctx.stroke();
+  rr(ctx, -5, -18, 10, 26, 5); // the pointing finger
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+  if (p.text) {
+    ctx.font = `18px ${GAME_FONT}`;
+    const w = ctx.measureText(p.text).width + 28;
+    const ty = p.y + 56;
+    ctx.fillStyle = 'rgba(20,6,50,.85)';
+    rr(ctx, p.x - w / 2, ty - 16, w, 32, 16);
+    ctx.fill();
+    ctx.strokeStyle = '#ffc83d';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    bigText(ctx, p.text, p.x, ty + 1, 18, '#fff3c0', '#2a0a5e');
+  }
+  ctx.restore();
 }
 
 // ---- Drawing pieces ----

@@ -2,6 +2,9 @@
 // Three races, first to 3, 5 and 7 wins. Press Start, then win levels: your
 // runner moves one post per win; the six computer runners move by the
 // clock. Cross the finish line first to take the race's prize.
+// On opening, the runners wait on the start line under a "Tap to sprint!"
+// ring on your runner; the player's tap (or a moment) sends them off to
+// where they stand now (or plays the races won since the last look).
 import {
   openGame, panel, bigText, ribbon, burst, sparks, floaters, rays, backdrop,
   ease, clamp01, lerp, TAU,
@@ -43,8 +46,10 @@ export function openPursuit(api) {
   let busy = false;
   let since = 0;
   let count = -1; // start countdown age (-1 = none)
-  let shake = 0;
   let wasRunning = v.game.running;
+  // The opening sprint waits for the player's tap; until then every
+  // runner stands on the start line.
+  let started = true;
 
   function layout() {
     const W = g.w;
@@ -75,7 +80,9 @@ export function openPursuit(api) {
     const G = v.game;
     g.chip(G.over ? '★' : `${G.wins}/${G.target}`, (c, cx, cy, s) => emoji(c, '🏁', cx, cy, s * 0.8));
     if (wasRunning && !G.running && G.lost && G.lost.race === G.race) {
-      shake = 0.4;
+      // beaten to the line: a small puff on your runner (the screen itself
+      // never shakes)
+      burst(fx, L.x0, L.trackY + 3.5 * L.laneH, { n: 14, colors: ['#ff7ab0', '#fff', '#c0b0e0'], speed: 140, size: 4, gravity: 0, life: 0.6 });
       g.toast(`${G.lost.by} crossed first!`);
     }
     wasRunning = G.running;
@@ -120,7 +127,32 @@ export function openPursuit(api) {
     api.changed();
     busy = false;
   }
-  if (v.game.fresh && v.game.fresh.length) celebrate(v.game.fresh);
+
+  // ---- the opening: tap, then the sprint (or the races won) ----
+  async function intro() {
+    const G = v.game;
+    const fresh = G.fresh && G.fresh.length ? G.fresh : null;
+    const sprint = G.running && G.lanes.some((l) => l.have > 0);
+    if (!fresh && !sprint) { g.showDone(); return; } // nothing new to show
+    started = false;
+    if (fresh) busy = true; // (as before: no Start while the wins are played)
+    const me = Math.max(0, (G.running ? G.lanes : []).findIndex((l) => l && l.you));
+    const r = Math.min(L.laneH * 0.36, 20);
+    await g.waitTap(L.x0, L.trackY + ((G.running ? me : 3) + 0.5) * L.laneH - r * 0.4, 'Tap to sprint!');
+    started = true;
+    if (g.closed) return;
+    if (fresh) await celebrate(fresh);
+    else {
+      // let the runners reach their places (the frame loop eases them)
+      for (let k = 0; k < 50 && !g.closed; k++) {
+        const now = v.game.running ? v.game.lanes : [];
+        if (now.every((ln, i) => Math.abs((shown[i] || 0) - clamp01(ln.have / ln.need)) < 0.01)) break;
+        await wait(100);
+      }
+    }
+    if (!g.closed) g.showDone();
+  }
+  intro();
 
   g.onTap = (x, y) => {
     if (busy) return;
@@ -151,10 +183,6 @@ export function openPursuit(api) {
     since += dt;
     if (since > 2.5 && !busy) { since = 0; refresh(); }
     backdrop(ctx, g.w, g.h, '#5a1a2a', '#14060e', 'rgba(255,200,160,.14)');
-    let ox = 0;
-    if (shake > 0) { shake -= dt; ox = Math.sin(t * 60) * 5 * shake; }
-    ctx.save();
-    ctx.translate(ox, 0);
 
     // ---- the three races ----
     panel(ctx, 12, L.headY, g.w - 24, L.headH, 16, ['#3a1440', '#1a0820']);
@@ -228,8 +256,8 @@ export function openPursuit(api) {
       }
       const target = clamp01(ln.have / ln.need);
       const before = shown[i] || 0;
-      shown[i] = lerp(before, target, Math.min(1, dt * (ln.you ? 3 : 1.6)));
-      const moving = Math.abs(shown[i] - target) > 0.01;
+      if (started) shown[i] = lerp(before, target, Math.min(1, dt * (ln.you ? 3 : 1.6)));
+      const moving = started && Math.abs(shown[i] - target) > 0.01;
       const x = lerp(L.x0, L.x1 - r, shown[i]);
       const hop = moving ? Math.abs(Math.sin(t * 14 + i)) * 5 : Math.abs(Math.sin(t * 2 + i)) * 1.2;
       if (moving && Math.random() < 0.4) fx.push({ x: x - r, y: cy + r * 0.7, vx: -40 - Math.random() * 40, vy: -20 * Math.random(), g: 60, life: 0.4, age: 0, size: 3, color: 'rgba(255,220,180,.7)', kind: 'spark', spin: 0 });
@@ -286,7 +314,6 @@ export function openPursuit(api) {
 
     sparks(ctx, fx, dt);
     floaters(ctx, words, dt);
-    ctx.restore();
   };
   return g;
 }

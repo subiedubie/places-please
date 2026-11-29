@@ -3,6 +3,8 @@
 // last saw; the track under it fills toward three milestone chests (2,000,
 // 5,000, 8,000) that burst open as it passes them. Below: what you have put
 // in, what you still need to collect, and the top contributors.
+// When the company has won levels since the last look, a "Tap to count!"
+// ring waits on the counter first; the player's tap (or a moment) rolls it.
 import {
   openGame, panel, bigText, ribbon, chest, burst, sparks, floaters, rays, backdrop, rr,
   ease, clamp01, lerp, TAU,
@@ -82,6 +84,14 @@ export function openTournament(api) {
   g.buttons([{ text: 'Play a level', cls: 'primary', onClick: () => { g.close(); api.play(); } }]);
   refresh();
 
+  // The roll waits for the player's tap when there is something new; until
+  // then the counter shows what it showed last time.
+  let started = !(v.game.total > v.game.seen);
+  let told = false; // g.showDone has been called
+  if (!started) {
+    g.waitTap(g.w / 2, L.counterY + L.counterH / 2, 'Tap to count!').then(() => { started = true; });
+  }
+
   g.onDrag = {
     start(x, y) { if (y > L.listY) list.start(y); },
     move(x, y) { list.move(y); },
@@ -117,7 +127,7 @@ export function openTournament(api) {
     const G = v.game;
     since += dt;
     if (since > 5 && !busy) { since = 0; refresh(); }
-    const rolling = count.step(dt);
+    const rolling = started ? count.step(dt) : false;
     if (!rolling && Math.round(count.shown) > reported) { reported = Math.round(count.shown); api.act({ seen: reported }); }
     backdrop(ctx, g.w, g.h, '#12306a', '#060a22', 'rgba(160,200,255,.16)');
 
@@ -200,6 +210,10 @@ export function openTournament(api) {
       bigText(ctx, fmt(row.score), g.w - 28, y + L.rowH / 2 - 2, 16, '#fff', '#0a0a2a', 'right');
     });
     ctx.restore();
+
+    // the roll is over (its chests popped) and any prize card closed:
+    // moment over
+    if (!told && started && !rolling && !busy) { told = true; g.showDone(); }
 
     sparks(ctx, fx, dt);
     floaters(ctx, words, dt);
