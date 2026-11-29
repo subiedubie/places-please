@@ -37,6 +37,10 @@
 .ev-boost.compact { padding: 2px 10px; font-size: 13px; border-radius: 10px; }
 .ev-boost-icons { display: inline-flex; gap: 3px; }
 .ev-boost-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* (v38) All running timed boosts on one row: icon + time for each. */
+.ev-boost.one-row { flex-wrap: wrap; row-gap: 4px; }
+.ev-boost.one-row .ev-boost-text { flex: 0 0 auto; }
+.ev-boost-chip { display: inline-flex; align-items: center; gap: 3px; margin-right: 8px; }
 #level-boost { display: flex; flex-direction: column; gap: 4px; }
 
 /* ---- Home: the round picture badges down the two edges ----

@@ -141,6 +141,36 @@ window.addEventListener('resize', refit);
 //   { result, levelN, coinsBefore, before }   (see endLevel below)
 // and Home then shows what the level earned: the banner, the coins counting
 // up, and a "+3" on each side-game badge that gained something.
+// THE APP VERSION (Settings): the version is the name of the offline copy
+// the service worker keeps (places-please-vNN, set in sw.js).
+async function showVersion() {
+  const el = $('settings-version');
+  if (!el) return;
+  try {
+    const names = ('caches' in window) ? (await caches.keys()).filter((n) => n.startsWith('places-please-')) : [];
+    const v = names.map((n) => n.replace('places-please-', '')).sort().pop();
+    el.textContent = v ? 'This phone has ' + v + '.' : 'No offline copy yet.';
+  } catch { el.textContent = ''; }
+}
+// "Update now": ask for the newest sw.js; if a new version arrives, switch to
+// it at once (the button is only reachable from Settings, never mid-level).
+async function updateNow() {
+  const el = $('settings-version');
+  if (!('serviceWorker' in navigator)) { if (el) el.textContent = 'Updates are not available here.'; return; }
+  if (el) el.textContent = 'Checking…';
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    if (!reg) { location.reload(); return; }
+    await reg.update();
+    const incoming = reg.installing || reg.waiting;
+    if (!incoming) { await showVersion(); if (el) el.textContent += ' It is the newest.'; return; }
+    if (el) el.textContent = 'Downloading the new version…';
+    const done = () => location.reload();
+    navigator.serviceWorker.addEventListener('controllerchange', done, { once: true });
+    setTimeout(done, 20000); // in any case, reload after 20 s
+  } catch { if (el) el.textContent = 'Could not reach the server. Try again with a connection.'; }
+}
+
 // A new version is waiting (see the service worker at the end of this file).
 let newVersionReady = false;
 function reloadIfIdle() {
@@ -253,6 +283,7 @@ function goSettings(message) {
   onLevel = false;
   if (stage) stage.show(false);
   ui.settings(session, message);
+  showVersion();
   eventUi.settings();
   ui.show('settings');
 }
@@ -470,7 +501,6 @@ $('home-play').onclick = () => {
   if (session.lives && !session.lives.canPlay(Date.now())) { eventUi.openLives(); return; }
   const next = session.peekLevel();
   ui.prelevel(next, session.save, next.bonus ? null : session.market.tierReward(next.tier), eventUi.renderReward);
-  eventUi.playCardBoosts($('pre-timed')); // timed boosts: each free power-up with its time left
 };
 $('pre-play').onclick = () => { $('prelevel').hidden = true; startLevel(); };
 $('pre-x').onclick = () => { $('prelevel').hidden = true; };
@@ -490,6 +520,7 @@ $('level-quit').onclick = async () => {
   endLevel(() => session.quit()); // counts as a loss; straight back to Home
 };
 
+$('settings-update').onclick = () => updateNow();
 $('speed-normal').onclick = () => { session.setSetting('speed', 'normal'); ui.settings(session, ''); };
 $('speed-fast').onclick = () => { session.setSetting('speed', 'fast'); ui.settings(session, ''); };
 

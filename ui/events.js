@@ -38,6 +38,7 @@ const TEXT = {
   newRewards: 'New rewards in your tray',
   openTray: 'Open rewards',
   boost: 'Free starting power-ups',
+  boostShort: 'Free:',
   rivalsLabel: 'Rival toughness',
   rivalsNote: "Rivals' speed is fixed when an event starts and never reacts to how you play.",
   grand: 'Grand prize',
@@ -477,13 +478,19 @@ export function createEvents(session, onChange) {
     mount.textContent = '';
     const boosts = getActive(now());
     mount.hidden = boosts.length === 0;
+    // (v38) ONE row for all of them: each free power-up with its own time
+    // left, so a pile of rewards never pushes the rest of Home down.
+    if (!boosts.length) return;
+    const row = h('div', 'ev-boost one-row' + (compact ? ' compact' : ''));
+    row.appendChild(h('span', 'ev-boost-text', TEXT.boostShort || 'Free:'));
     for (const b of boosts) {
-      const row = h('div', 'ev-boost' + (compact ? ' compact' : ''));
-      const pics = h('span', 'ev-boost-icons');
-      for (const kind of list(b.powers)) pics.appendChild(kindIcon(kind, compact ? 20 : 26));
-      row.append(pics, h('span', 'ev-boost-text', TEXT.boost), countdown(b.endsAt, '', 'ev-time strong'));
-      mount.appendChild(row);
+      for (const kind of list(b.powers)) {
+        const chip = h('span', 'ev-boost-chip');
+        chip.append(kindIcon(kind, compact ? 20 : 24), countdown(b.endsAt, '', 'ev-time strong'));
+        row.appendChild(chip);
+      }
     }
+    mount.appendChild(row);
   }
 
   // ---- The round picture badges ----
@@ -1558,29 +1565,12 @@ export function createEvents(session, onChange) {
   // The Level screen is being shown: fill the boost banner. Call this BEFORE
   // the board is measured, because the banner takes a little height.
   // (Since v37 the Level screen shows no boost banner: it took height from
-  // the board. The time left is shown on the Play card instead; see
-  // playCardBoosts below.)
+  // the board. Since v38 the time left is on the power-up itself, in the
+  // Play card's "Start with" row: ui/boosters.js, clockTile.)
   function level() {
     closeSheet();
     const m = $('level-boost');
     if (m) { m.textContent = ''; m.hidden = true; }
-  }
-
-  // The Play card (#pre-timed): every free power-up a running timed boost
-  // will put on the board, each with its own time left under it.
-  function playCardBoosts(mount) {
-    if (!mount) return;
-    const row = mount.querySelector('.timed-icons') || mount;
-    row.textContent = '';
-    const boosts = getActive(now());
-    mount.hidden = boosts.length === 0;
-    for (const b of boosts) {
-      for (const kind of list(b.powers)) {
-        const tile = h('span', 'timed-tile');
-        tile.append(kindIcon(kind, 36), countdown(b.endsAt, '', 'timed-time'));
-        row.appendChild(tile);
-      }
-    }
   }
 
   // The Results screen is being shown. `result` is what session.finish() or
@@ -1647,5 +1637,5 @@ export function createEvents(session, onChange) {
     mount.append(seg, h('p', 'note', TEXT.rivalsNote));
   }
 
-  return { home, snapshot, openRound, level, playCardBoosts, results, resultsInto, settings, openTray, openAlbum, openDetail, openLives, openTeam, closeSheet, renderReward, openSheet, refreshSheet: () => drawSheet(false) };
+  return { home, snapshot, openRound, level, results, resultsInto, settings, openTray, openAlbum, openDetail, openLives, openTeam, closeSheet, renderReward, openSheet, refreshSheet: () => drawSheet(false) };
 }

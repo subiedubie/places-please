@@ -187,11 +187,9 @@ html, body {
 .gift { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .gift-icons { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; }
 .gift-icons canvas { width: 36px; height: 36px; display: block; }
-/* The Play card: free power-ups from timed boosts, each with its time left. */
-.timed-icons { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
-.timed-tile { display: flex; flex-direction: column; align-items: center; gap: 2px; }
-.timed-tile canvas { width: 36px; height: 36px; display: block; }
-.timed-time { font-size: 12px; font-weight: 700; color: var(--accent, #c62f2f); font-variant-numeric: tabular-nums; }
+/* Start with: a power-up free on a timed boost shows its time left in place
+   of the count (ui/boosters.js, clockTile). */
+.booster-count.booster-clock { min-width: auto; padding: 0 5px; font-variant-numeric: tabular-nums; }
 .gift-super { font-weight: 700; color: var(--accent); }
 
 /* ---- Level ---- */

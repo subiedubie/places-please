@@ -144,6 +144,13 @@
         <p class="note">The game started fresh, but the old data was kept. Download it so it is not lost.</p>
         <button id="settings-recovered-btn" class="btn">Download old data</button>
       </div>
+      <!-- Which version this phone is running, and a button to fetch the newest
+           one now (ui/main.js, "THE APP VERSION"). -->
+      <div class="card">
+        <div class="label">App version</div>
+        <p id="settings-version" class="note"></p>
+        <button id="settings-update" class="btn">Update now</button>
+      </div>
       <p id="settings-msg" class="note" role="status"></p>
     </div>
   </section>
@@ -173,12 +180,6 @@
         <div id="home-gift-label" class="label">Standing Ovation: starts with</div>
         <div id="home-gift-icons" class="gift-icons"></div>
         <div id="home-gift-super" class="gift-super" hidden>Super Magic Ball active</div>
-      </div>
-      <!-- Free power-ups from timed boosts that are running, each with its time
-           left (filled by ui/events.js, playCardBoosts). -->
-      <div id="pre-timed" class="card gift" hidden>
-        <div class="label">Free from your rewards</div>
-        <div class="timed-icons"></div>
       </div>
       <!-- Pre-level boosters to switch on for the next level (filled by ui/boosters.js). -->
       <div id="home-boosters" class="card gift" hidden></div>

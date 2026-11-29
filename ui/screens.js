@@ -276,10 +276,14 @@ export function createScreens(theme) {
       chip.append(iconCanvas(44, (ctx) => drawTargetIcon(ctx, t, 44, theme)), n);
       box.appendChild(chip);
     }
+    // What a Medium/Hard win pays is NOT listed on this card since v38 (his
+    // call: it took space from the card). The Medium/Hard tag stays. Set
+    // SHOW_WIN_PRIZE to true to bring the line back.
+    const SHOW_WIN_PRIZE = false;
     const win = $('pre-win');
     win.textContent = '';
-    win.hidden = !extra;
-    if (extra) {
+    win.hidden = !(extra && SHOW_WIN_PRIZE);
+    if (extra && SHOW_WIN_PRIZE) {
       const label = document.createElement('div');
       label.className = 'pre-win-label';
       label.textContent = `Win for ${level.tier + 1}x event points and`;

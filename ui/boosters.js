@@ -275,7 +275,23 @@ export function createBoosterUi({ session, theme, canvas, getLayout, isBusy, pla
     const note = document.createElement('div');
     note.className = 'note';
     note.id = 'booster-hint-home';
+    // Timed boosts running now (rewards tray): kind -> when its free one ends.
+    const timed = new Map();
+    for (const t of (session.rewards && session.rewards.active(Date.now())) || []) {
+      for (const p of t.powers) timed.set(p, t.endsAt);
+    }
+    stopClocks();
     for (const kind of PRE_LEVEL_BOOSTERS) {
+      const freeUntil = timed.get(PRE_BOOSTER_POWER[kind] || kind);
+      timed.delete(PRE_BOOSTER_POWER[kind] || kind);
+      if (freeUntil) {
+        // Free while its clock runs: the time left replaces the count, and
+        // there is nothing to choose (it is always on the board). One that
+        // was switched on before is switched off, so none is spent.
+        if (session.preBoosters.includes(kind)) session.setPreBoosters(session.preBoosters.filter((k) => k !== kind));
+        icons.appendChild(clockTile(kind, freeUntil));
+        continue;
+      }
       const b = button(kind);
       b.classList.toggle('armed', session.preBoosters.includes(kind));
       b.setAttribute('aria-pressed', String(session.preBoosters.includes(kind)));
@@ -297,7 +313,49 @@ export function createBoosterUi({ session, theme, canvas, getLayout, isBusy, pla
       };
       icons.appendChild(b);
     }
+    // A free power-up with no booster button of its own (the Understudy).
+    for (const [power, until] of timed) icons.appendChild(clockTile(power, until));
     row.append(label, icons, note);
+  }
+
+  // ---- Clocks on the free (timed) power-ups ----
+  let clocks = [];   // [{ el, endsAt }]
+  let clockTimer = null;
+  function stopClocks() { clocks = []; if (clockTimer) { clearInterval(clockTimer); clockTimer = null; } }
+  function timeText(ms) {
+    const t = Math.max(0, Math.ceil(ms / 1000));
+    const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = t % 60;
+    const two = (n) => String(n).padStart(2, '0');
+    return h > 0 ? `${h}:${two(m)}:${two(sec)}` : `${m}:${two(sec)}`;
+  }
+  function clockTile(kind, endsAt) {
+    const powers = theme.powers || theme.powerups || {};
+    const name = nameOf(kind) !== kind ? nameOf(kind) : (powers[kind] && powers[kind].name) || kind;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'booster armed timed';
+    b.setAttribute('aria-pressed', 'true');
+    b.appendChild(iconCanvas(kind, 34, theme));
+    const tag = document.createElement('span');
+    tag.className = 'booster-count booster-clock';
+    tag.textContent = timeText(endsAt - Date.now());
+    b.appendChild(tag);
+    b.setAttribute('aria-label', `${name}: free, ${tag.textContent} left`);
+    b.onclick = () => {
+      const n = $('booster-hint-home');
+      if (n) n.textContent = `${name} is free for ${timeText(endsAt - Date.now())} more: one on the board at the start of every level.`;
+    };
+    clocks.push({ el: tag, endsAt });
+    if (!clockTimer) {
+      clockTimer = setInterval(() => {
+        const now = Date.now();
+        clocks = clocks.filter((c) => c.el.isConnected);
+        if (!clocks.length) { stopClocks(); return; }
+        if (clocks.some((c) => c.endsAt <= now)) { refreshHome(false); return; } // one ran out
+        for (const c of clocks) c.el.textContent = timeText(c.endsAt - now);
+      }, 1000);
+    }
+    return b;
   }
 
   return { refreshBar, refreshHome, outOfMoves, disarm, armed: () => armed };

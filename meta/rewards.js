@@ -6,7 +6,8 @@
 //   - a timed boost left unclaimed disappears after 24 hours (config/events.js,
 //     REWARDS.trayHours); coins, boosters and packs wait for ever
 // Kept in the save as:
-//   save.rewards = { nextId, items: [RewardItem], active: [{ powers, endsAt }] }
+//   save.rewards = { nextId, items: [RewardItem], active: [{ powers: [kind], endsAt }] }
+//   (one entry per power-up kind since v38; times for a kind add up)
 //   save.inventory = { spot, show, prism, drill, stageleft, trapdoor, coinflip }
 import { REWARDS } from '../config/events.js';
 
@@ -41,8 +42,23 @@ export function createRewards(getSave, { openPack = null, lives = null } = {}) {
       item.expiresAt = null;
       return Object.keys(rest).length > 0;
     });
-    b.active = b.active.filter((boost) => now < boost.endsAt);
+    b.active = stackByKind(b.active, now);
     return b;
+  }
+
+  // Timed boosts run ONE free power-up of each kind, and times for the same
+  // kind add up (v38, his rule: "one for x:xx time"). Any list of running
+  // boosts, including saves from before v38 with several kinds per boost or
+  // overlapping boosts, becomes one entry per kind whose time left is the sum
+  // of every time left for that kind.
+  function stackByKind(active, now) {
+    const left = new Map(); // kind -> ms left, summed
+    for (const boost of active) {
+      const ms = (boost && boost.endsAt) - now;
+      if (!(ms > 0)) continue;
+      for (const kind of boost.powers || []) left.set(kind, (left.get(kind) || 0) + ms);
+    }
+    return [...left].map(([kind, ms]) => ({ powers: [kind], endsAt: now + ms }));
   }
 
   const api = {
@@ -88,8 +104,10 @@ export function createRewards(getSave, { openPack = null, lives = null } = {}) {
         save.inventory[kind] = (save.inventory[kind] || 0) + count;
       }
       if (reward.boost) {
-        // The clock starts now.
+        // The clock starts now; minutes for a kind already running are added
+        // on to its time (stackByKind).
         b.active.push({ powers: reward.boost.powers.slice(), endsAt: now + reward.boost.minutes * MINUTE });
+        b.active = stackByKind(b.active, now);
       }
       const cards = [];
       const packs = []; // each pack on its own, for the opening screen
@@ -105,7 +123,7 @@ export function createRewards(getSave, { openPack = null, lives = null } = {}) {
       return { cards, packs };
     },
 
-    // Timed boosts running now: [{ powers, endsAt }].
+    // Timed boosts running now: [{ powers: [kind], endsAt }], one per kind.
     active(now) {
       return prune(now).active.map((boost) => ({ powers: boost.powers.slice(), endsAt: boost.endsAt }));
     },

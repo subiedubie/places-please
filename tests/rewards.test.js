@@ -51,9 +51,9 @@ test('a claimed 30-minute boost is active for exactly 30 minutes', () => {
   assert.deepEqual(rewards.active(T0 + 23 * HOUR), []);
   const claimAt = T0 + 23 * HOUR;
   rewards.claim(item.id, claimAt);
-  assert.deepEqual(rewards.active(claimAt), [{ powers: ['prism', 'show'], endsAt: claimAt + 30 * MINUTE }]);
+  assert.deepEqual(rewards.active(claimAt), [{ powers: ['prism'], endsAt: claimAt + 30 * MINUTE }, { powers: ['show'], endsAt: claimAt + 30 * MINUTE }]);
   assert.deepEqual(rewards.startPowers(claimAt + MINUTE), ['prism', 'show']);
-  assert.equal(rewards.active(claimAt + 30 * MINUTE - 1).length, 1);
+  assert.equal(rewards.active(claimAt + 30 * MINUTE - 1).length, 2);
   assert.equal(rewards.active(claimAt + 30 * MINUTE).length, 0);
   assert.deepEqual(rewards.startPowers(claimAt + 30 * MINUTE), []);
 });
@@ -74,7 +74,7 @@ test('an active boost adds its power-ups to the start of a level', () => {
     reward: { boost: { powers: ['prism', 'show'], minutes: 30 } },
   });
   session.rewards.claim('test', clock);
-  assert.equal(session.rewards.active(clock).length, 1);
+  assert.equal(session.rewards.active(clock).length, 2); // one entry per kind
   const boosted = session.startLevel();
   assert.equal(countPowers(boosted), base + 2);
   session.quit();
@@ -92,4 +92,30 @@ test('packs are opened on claim and the cards are returned', () => {
   const { cards } = session.rewards.claim('p', clock);
   assert.ok(cards.length >= 6 && cards.length <= 12);
   assert.ok(session.album(clock).owned > 0);
+});
+
+// v38: one free power-up of each kind, and the times for a kind add up.
+test('timed boosts: one of each kind, and the times for a kind add up', () => {
+  const save = defaultSave();
+  const rewards = createRewards(() => save);
+  rewards.grant({ boost: { powers: ['prism', 'show'], minutes: 30 } }, T0);
+  rewards.grant({ boost: { powers: ['prism'], minutes: 15 } }, T0 + 10 * MINUTE);
+  const at = T0 + 10 * MINUTE;
+  const ends = Object.fromEntries(rewards.active(at).map((b) => [b.powers[0], b.endsAt]));
+  assert.equal(ends.prism, at + 20 * MINUTE + 15 * MINUTE, '20 left + 15 more');
+  assert.equal(ends.show, at + 20 * MINUTE);
+  assert.deepEqual(rewards.startPowers(at).sort(), ['prism', 'show'], 'one prism, not two');
+});
+
+test('timed boosts: an old save with overlapping boosts is added up per kind', () => {
+  const save = defaultSave();
+  save.rewards = { nextId: 1, items: [], active: [
+    { powers: ['prism', 'show'], endsAt: T0 + 10 * MINUTE },
+    { powers: ['prism', 'spot-h'], endsAt: T0 + 30 * MINUTE },
+    { powers: ['show'], endsAt: T0 - MINUTE }, // already over
+  ] };
+  const rewards = createRewards(() => save);
+  const ends = Object.fromEntries(rewards.active(T0).map((b) => [b.powers[0], b.endsAt]));
+  assert.deepEqual(ends, { prism: T0 + 40 * MINUTE, show: T0 + 10 * MINUTE, 'spot-h': T0 + 30 * MINUTE });
+  assert.equal(rewards.startPowers(T0).length, 3);
 });
