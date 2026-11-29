@@ -25,7 +25,7 @@ export const theme = {
     // against a white cell. A pale color (light yellow, say) would not.
     { name: 'Topaz',    color: '#ffdc44', shape: 'topaz' },    // yellow (v34)
     { name: 'Ruby',     color: '#c8102e', shape: 'ruby' },     // red (v34)
-    { name: 'Sapphire', color: '#1f4fd8', shape: 'sapphire' }, // blue (v34)
+    { name: 'Sapphire', color: '#2f6bff', shape: 'sapphire' }, // blue (v35, Blue 3)
     { name: 'Emerald',  color: '#06d60d', shape: 'emerald' },  // green (v34)
     { name: 'Amethyst', color: '#8f17ff', shape: 'amethyst' }, // purple (v34)
   ],

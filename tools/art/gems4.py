@@ -17,7 +17,7 @@ COLORS = {
     # Red: a little deeper than his #e60932. Green and purple: his picks.
     'gem0': ('#433400', '#b08900', '#dbca8c'),   # topaz: yellow (the earlier yellow), shows as #ffdc44
     'gem1': ('#270001', '#670003', '#bb8c8e'),   # ruby: red, a little deeper, shows as #c8102e
-    'gem2': ('#000b29', '#011e6d', '#8d9abd'),   # sapphire: royal blue, shows as #1f4fd8
+    'gem2': ('#06152f', '#10377c', '#93a5c4'),   # sapphire: bright blue (his pick, Blue 3, v35), shows as #2f6bff
     'gem3': ('#002d00', '#007700', '#8cc28c'),   # emerald: green, shows as #06d60d
     'gem4': ('#1c0043', '#4a01b0', '#ae8ddb'),   # amethyst: purple, shows as #8f17ff
 }
