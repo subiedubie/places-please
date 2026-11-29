@@ -18,9 +18,10 @@ import { createHistory, repairFrozenQuit } from './history.js'; // the log of ev
 // Which free power-ups the next level starts with, given the current win
 // streak. The steps are in config/economy.js (streakGift).
 export function streakGift(streak) {
-  const steps = ECONOMY.streakGift || [];
-  if (!streak || steps.length === 0) return [];
-  return steps[Math.min(streak, steps.length) - 1].slice();
+  // The step with the highest `from` that the streak has reached.
+  let gift = [];
+  for (const step of ECONOMY.streakGift || []) if (streak >= step.from) gift = step.powers;
+  return gift.slice();
 }
 import {
   loadSave,

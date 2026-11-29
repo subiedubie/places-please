@@ -16,19 +16,23 @@ export const ECONOMY = {
   leftoverPower: { 'spot-h': 10, 'spot-v': 10, under: 10, show: 20, prism: 30 },
 
   // STREAK GIFT ("Standing Ovation"): free power-ups placed on the board at
-  // the start of the next level while you keep winning. One list per step:
-  //   after 1 win in a row:  a Missile and a Ninja Star
-  //   after 2 wins in a row: those plus a Grenade
-  //   after 3 or more:       those plus a Magic Ball
+  // the start of the next level while you keep winning. Each step says from
+  // how many wins in a row it applies (`from`) and what it gives:
+  //   3 or more wins in a row:  a Missile
+  //   6 or more:                a Missile and a Ninja Star
+  //   10 or more:               a Missile, a Ninja Star and a Grenade
+  // (Version 39 made this smaller: it used to start after 1 win and give a
+  // Magic Ball from 3 wins on, which made every level easy. Magic Balls now
+  // come only from rewards and from matches.)
   // One loss resets the streak to nothing.
   // SUPER MAGIC BALL: after this many wins in a row, every Magic Ball has
   // double effect (two colors instead of one) until you lose a level.
   superPrismStreak: 5,
 
   streakGift: [
-    ['spot-h', 'under'],
-    ['spot-h', 'under', 'show'],
-    ['spot-h', 'under', 'show', 'prism'],
+    { from: 3, powers: ['spot-h'] },
+    { from: 6, powers: ['spot-h', 'under'] },
+    { from: 10, powers: ['spot-h', 'under', 'show'] },
   ],
 
   // ---- THE SHOP (placeholder prices, to be tuned) ----

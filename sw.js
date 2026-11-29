@@ -4,7 +4,7 @@
 // To publish an update:
 //   1. run `node tools/update-sw-list.js` (rewrites the list below)
 //   2. raise the version number in CACHE (v1 -> v2 -> ...)
-const CACHE = 'places-please-v38';
+const CACHE = 'places-please-v39';
 
 // The list between the two markers is written by tools/update-sw-list.js.
 // Do not edit it by hand.
@@ -24,6 +24,7 @@ const FILES = [
   './config/events.js',
   './config/help.js',
   './config/lives.js',
+  './config/moves.js',
   './config/obstacles.js',
   './config/rescue.js',
   './config/rivals.js',
@@ -144,7 +145,10 @@ const FILES = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE)
-      .then((cache) => cache.addAll(FILES))
+      // cache: 'reload' = always from the server, never the browser's own
+      // short-term copy (GitHub Pages lets it keep one for 10 minutes, so two
+      // updates close together could install a mix of old and new files).
+      .then((cache) => cache.addAll(FILES.map((f) => new Request(f, { cache: 'reload' }))))
       .then(() => self.skipWaiting())
   );
 });

@@ -507,7 +507,10 @@ async function playBurst(step, drawFrame, T) {
   };
   const sparkled = new Set();
   const plan = flipPlan(flips.length, T);
-  const total = Math.max(popMs, flips.length ? plan.total : 0);
+  // (v39: the pop ends once the gems are gone, POP_END of the way through, so
+  // the pieces above start falling at once instead of over an empty hole.
+  // Fading things (beams, broken obstacles, flashes) fade over that shorter time.)
+  const total = Math.max(popMs * POP_END, flips.length ? plan.total : 0, born.length ? popMs : 0);
   await tween(total, (t) => {
     const ms = t * total;
     const tp = popMs > 0 ? clamp01(ms / popMs) : 1;
@@ -546,9 +549,10 @@ async function playBurst(step, drawFrame, T) {
         s.scale = 1 + 0.15 * Math.sin(Math.PI * (u - 0.5) * 2);
       }
     });
-    for (const f of fx) { f.p = 1; f.alpha = 1 - tp; }
-    for (const g of ghosts) g.scale = g.gone ? 0 : 1 - tp;
-    for (const f of flashes) f.alpha = (f.peak ?? 1) * (1 - tp);
+    const fade = clamp01(tp / POP_END);
+    for (const f of fx) { f.p = 1; f.alpha = 1 - fade; }
+    for (const g of ghosts) g.scale = g.gone ? 0 : 1 - fade;
+    for (const f of flashes) f.alpha = (f.peak ?? 1) * (1 - fade);
     draw();
   });
   drawFrame(board);
@@ -557,7 +561,12 @@ async function playBurst(step, drawFrame, T) {
 // Shares of one falling step (theme.fallMs): how much later the top row
 // starts than the bottom row, how far apart columns start, and the shortest
 // flight of a piece. Delay + flight must stay under 1.
-const FALL_RIPPLE = 0.2;
+const FALL_RIPPLE = 0.12; // 0.2 in v36-v38: the top pieces hung still too long
+// A falling piece starts already moving at this share of its average speed
+// (0 = from a dead stop, which looked like a hang before each drop).
+const FALL_START_SPEED = 0.45;
+// The share of the pop after which the gems are gone (they vanish at 0.52).
+const POP_END = 0.58;
 const FALL_COLUMN_SPREAD = 0.05;
 const FALL_FLIGHT = 0.38;
 
@@ -640,7 +649,7 @@ async function playFall(step, drawFrame, T, early, swapMs, live) {
   await tween(ms, (t) => {
     for (const [k, s] of starts) {
       const f = clamp01((t - s.delay) / s.drop);
-      const left = 1 - f * f; // starts slow, ends fast, like falling
+      const left = 1 - (FALL_START_SPEED * f + (1 - FALL_START_SPEED) * f * f); // moving at once, speeding up
       let sx = 1;
       let sy = 1;
       if (s.slide) { const e = 1 - f * f * (3 - 2 * f); offsets.set(k, { dx: s.dx * e, dy: s.dy * e, sx: 1, sy: 1 }); continue; }

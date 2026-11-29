@@ -86,7 +86,7 @@ test('paint levels: the count always matches the board, also after saving, and t
   let games = 0;
   let won = 0;
   for (let n = 29; n < 260 && games < 25; n++) {
-    const L = generateLevel(n);
+    const L = generateLevel(n, undefined, { untuned: true }); // random play: the formula's moves, not the measured ones
     if (!L.paint || L.set) continue;
     games++;
     let g = newGame(L, n);
@@ -104,7 +104,7 @@ test('dovecote and tortoise levels can be won, and petals never block a win for 
   const rng = makeRng(4);
   const seen = { dove: [0, 0], tortoise: [0, 0] };
   for (let n = 22; n < 260; n++) {
-    const L = generateLevel(n);
+    const L = generateLevel(n, undefined, { untuned: true }); // random play: the formula's moves, not the measured ones
     for (const k of ['dove', 'tortoise']) {
       if (!L.targets.some((t) => t.block === k) || seen[k][0] >= 24) continue;
       const g = newGame(L, n);

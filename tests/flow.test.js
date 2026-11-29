@@ -114,10 +114,12 @@ test('export, import and settings go through the session', { skip: noGame }, asy
 
 // Streak gift (added 16 Nov. 2026)
 import { streakGift } from '../meta/session.js';
-test('streak gift grows with wins in a row and stops at four power-ups', () => {
+test('streak gift starts at 3 wins in a row and stops at three power-ups', () => {
   assert.deepEqual(streakGift(0), []);
-  assert.deepEqual(streakGift(1), ['spot-h', 'under']);
-  assert.deepEqual(streakGift(2), ['spot-h', 'under', 'show']);
-  assert.deepEqual(streakGift(3), ['spot-h', 'under', 'show', 'prism']);
-  assert.deepEqual(streakGift(25), ['spot-h', 'under', 'show', 'prism']);
+  assert.deepEqual(streakGift(2), [], 'nothing for the first two wins');
+  assert.deepEqual(streakGift(3), ['spot-h']);
+  assert.deepEqual(streakGift(5), ['spot-h']);
+  assert.deepEqual(streakGift(6), ['spot-h', 'under']);
+  assert.deepEqual(streakGift(10), ['spot-h', 'under', 'show']);
+  assert.deepEqual(streakGift(80), ['spot-h', 'under', 'show'], 'never a Magic Ball');
 });

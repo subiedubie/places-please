@@ -2,6 +2,7 @@
 // so level 37 is the same level every time, on every device.
 import { addTwists } from './twists.js';
 import { setFor, buildSet, FACTOR } from './sets.js';
+import { MOVES, BEYOND, LAST_MEASURED } from '../config/moves.js';
 import { TWISTS } from '../config/twists.js';
 import { makeRng } from '../engine/rng.js';
 import { CURVE } from '../config/curve.js';
@@ -568,7 +569,17 @@ export function generateLevel(n, curve = CURVE, options = {}) {
   if (options.ready && !options.twists) return level;
   const L = name ? buildSet(name, n, tierFor(n, curve)) : addTwists(level);
   const k = (name ? FACTOR : curve.movesFactor || [])[L.tier];
-  return k && k !== 1 && !L.bonus ? { ...L, moves: Math.max(12, Math.round(L.moves * k)) } : L;
+  const out = k && k !== 1 && !L.bonus ? { ...L, moves: Math.max(12, Math.round(L.moves * k)) } : L;
+  return options.untuned || curve !== CURVE ? out : measuredMoves(out, n);
+}
+
+// The measured move limits (config/moves.js, written by the simulator in
+// tools/sim). Bonus levels and levels against the clock keep their moves.
+function measuredMoves(L, n) {
+  if (L.bonus || L.seconds) return L;
+  if (MOVES[n]) return { ...L, moves: MOVES[n] };
+  if (LAST_MEASURED && n > LAST_MEASURED && BEYOND[L.tier]) return { ...L, moves: Math.max(10, Math.round(L.moves * BEYOND[L.tier])) };
+  return L;
 }
 
 function plainLevel(n, curve, options) {
