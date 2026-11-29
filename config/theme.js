@@ -23,11 +23,11 @@ export const theme = {
   pieces: [
     // These are strong colors on purpose: each one must stand out clearly
     // against a white cell. A pale color (light yellow, say) would not.
-    { name: 'Topaz',    color: '#ffff17', shape: 'topaz' },    // yellow (v33)
-    { name: 'Ruby',     color: '#e60932', shape: 'ruby' },     // red (v33)
-    { name: 'Sapphire', color: '#178ae3', shape: 'sapphire' }, // blue (v33)
-    { name: 'Emerald',  color: '#06d60d', shape: 'emerald' },  // green (v33)
-    { name: 'Amethyst', color: '#8f17ff', shape: 'amethyst' }, // purple (v33)
+    { name: 'Topaz',    color: '#ffdc44', shape: 'topaz' },    // yellow (v34)
+    { name: 'Ruby',     color: '#c8102e', shape: 'ruby' },     // red (v34)
+    { name: 'Sapphire', color: '#1f4fd8', shape: 'sapphire' }, // blue (v34)
+    { name: 'Emerald',  color: '#06d60d', shape: 'emerald' },  // green (v34)
+    { name: 'Amethyst', color: '#8f17ff', shape: 'amethyst' }, // purple (v34)
   ],
 
   // The power-ups. The short ids on the left ('spot-h' and so on) are what

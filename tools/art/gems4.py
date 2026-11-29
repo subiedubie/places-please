@@ -11,15 +11,15 @@ TAU = math.tau
 
 # Darkest -> palest per stone: [side and shade, body, table glow]
 COLORS = {
-    # His own picks from the palette (v33, 28 Nov. 2026). He chose the colour
-    # the finished gem should SHOW (the hex in each comment); the studio's
-    # reflections brighten a body colour, so each body was calibrated down
-    # until the middle of the finished gem measured as his hex.
-    'gem0': ('#4e4e01', '#cccc03', '#e8e88e'),   # topaz: yellow, shows as #ffff17
-    'gem1': ('#360008', '#8e0115', '#cc8d96'),   # ruby: red, shows as #e60932
-    'gem2': ('#012035', '#02558b', '#8db2cb'),   # sapphire: blue, shows as #178ae3
-    'gem3': ('#003400', '#008800', '#8cc98c'),   # emerald: green, shows as #06d60d
-    'gem4': ('#21054e', '#580dcc', '#b492e8'),   # amethyst: purple, shows as #8f17ff
+    # v34 (28 Nov. 2026): solid pieces. Each body colour is calibrated so the
+    # middle of the finished piece measures as the hex in its comment.
+    # Yellow: the earlier (v27) yellow, measured off that piece.
+    # Red: a little deeper than his #e60932. Green and purple: his picks.
+    'gem0': ('#433400', '#b08900', '#dbca8c'),   # topaz: yellow (the earlier yellow), shows as #ffdc44
+    'gem1': ('#270001', '#670003', '#bb8c8e'),   # ruby: red, a little deeper, shows as #c8102e
+    'gem2': ('#000b29', '#011e6d', '#8d9abd'),   # sapphire: royal blue, shows as #1f4fd8
+    'gem3': ('#002d00', '#007700', '#8cc28c'),   # emerald: green, shows as #06d60d
+    'gem4': ('#1c0043', '#4a01b0', '#ae8ddb'),   # amethyst: purple, shows as #8f17ff
 }
 # How much a stone glows from inside, and how much its colour is pushed
 # afterwards, where it differs from the usual .04 and 1.3.
@@ -108,6 +108,48 @@ def build(name, rig):
     return o
 
 
+# The pieces are SOLID shapes by default since v34 (his call, 28 Nov. 2026):
+# a smooth, domed, satin-gloss shape with no facets and no dark outline.
+# Set SOLID = False to get the cut-gem look back. Only the stones listed
+# in OUTLINE get the dark outline (the yellow, which needs it on a light
+# board).
+SOLID = True
+OUTLINE = {'gem0'}
+SOLID_ROUGH, SOLID_COAT, SOLID_SPEC = .45, .35, .15
+
+
+def build_solid(name, rig):
+    corners, r, _table, c = SHAPES[name]
+    ring = rounded(corners, max(r, .12), 6)
+    n = len(ring)
+    dark, body, pale = COLORS[name]
+    # Little broad shine (that greys the colour over); one crisp clear coat
+    # for the highlight.
+    m = rig.mat(body, rough=SOLID_ROUGH, coat=SOLID_COAT)
+    i = m.node_tree.nodes['Principled BSDF'].inputs
+    i['Coat Roughness'].default_value = .05
+    i['Specular IOR Level'].default_value = SOLID_SPEC
+    i['Emission Color'].default_value = (*rig.hexrgb(body), 1)
+    i['Emission Strength'].default_value = GLOW.get(name, .04)
+    # A pillow: straight low side, then rings stepping in and up to a gently
+    # domed top. Smooth shading, so it reads as one solid moulded piece.
+    rings = [(.86, -.3), (1.0, -.04), (.97, .12), (.9, .24), (.78, .33), (.6, .39), (.38, .425), (.18, .44)]
+    v = []
+    for k, z in rings:
+        v += [(c[0] + (x - c[0]) * k, c[1] + (y - c[1]) * k, z) for x, y in ring]
+    f = [list(range(n - 1, -1, -1))]
+    for k in range(len(rings) - 1):
+        a, b = k * n, (k + 1) * n
+        f += [[a + j, a + (j + 1) % n, b + (j + 1) % n, b + j] for j in range(n)]
+    v.append((c[0], c[1], .445))
+    top, last = len(v) - 1, (len(rings) - 1) * n
+    f += [[last + j, last + (j + 1) % n, top] for j in range(n)]
+    o = rig.obj(v, f, m, bevel=.02, smooth=True, seg=2)
+    o.rotation_euler = (math.radians(-16), 0, 0)
+    o.location = (0, .05, 0)
+    return o
+
+
 def render(out, only):
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import rig, bpy
@@ -138,7 +180,7 @@ def render(out, only):
         bg.inputs[1].default_value = .9
         rig.area((-2.6, 3.0, 4.5), 2.2, 400)
         rig.area((3.2, 2.6, -.5), 1.4, 260)
-        build(name, rig)
+        (build_solid if SOLID else build)(name, rig)
         rig.shoot(os.path.join(out, name + '_raw.png'))
 
 
@@ -158,7 +200,10 @@ def post(out):
         rgb = g[..., None] + (rgb - g[..., None]) * SATURATION.get(name, 1.3)
         rgb = np.clip(rgb, 0, 255)
         dk = np.array([int(dark[i:i + 2], 16) for i in (1, 3, 5)], float) * .55
-        big = np.asarray(Image.fromarray((al[..., 0] * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(13)).filter(ImageFilter.GaussianBlur(1.5)), float)[..., None] / 255
+        if not SOLID or name in OUTLINE:
+            big = np.asarray(Image.fromarray((al[..., 0] * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(13)).filter(ImageFilter.GaussianBlur(1.5)), float)[..., None] / 255
+        else:
+            big = al  # no outline
         tot = np.maximum(al, big)
         rgb = (rgb * al + dk * (tot - al)) / np.maximum(tot, 1e-4)
         out_im = Image.fromarray(np.dstack([np.clip(rgb, 0, 255), tot * 255]).astype(np.uint8), 'RGBA')
