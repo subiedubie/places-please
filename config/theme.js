@@ -24,9 +24,9 @@ export const theme = {
     // These are strong colors on purpose: each one must stand out clearly
     // against a white cell. A pale color (light yellow, say) would not.
     { name: 'Topaz',    color: '#e88a00', shape: 'topaz' },    // yellow (v27)
-    { name: 'Ruby',     color: '#d4001a', shape: 'ruby' },     // red (v28)
-    { name: 'Sapphire', color: '#0062f0', shape: 'sapphire' }, // blue (v31)
-    { name: 'Emerald',  color: '#10a010', shape: 'emerald' },  // green (v31)
+    { name: 'Ruby',     color: '#8c0010', shape: 'ruby' },     // deep red (v32)
+    { name: 'Sapphire', color: '#0634c8', shape: 'sapphire' }, // deep blue (v32)
+    { name: 'Emerald',  color: '#00904c', shape: 'emerald' },  // emerald (v32)
     { name: 'Amethyst', color: '#6c16d4', shape: 'amethyst' }, // purple
   ],
 

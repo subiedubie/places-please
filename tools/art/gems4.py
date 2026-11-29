@@ -11,13 +11,13 @@ TAU = math.tau
 
 # Darkest -> palest per stone: [side and shade, body, table glow]
 COLORS = {
-    # His picks from the three-row sheet (v31, 28 Nov. 2026): yellow from the
-    # first set (v27), red from the dark set (v28), purple from v29; blue and
-    # green new, a true primary blue and a pure green (not emerald or jade).
+    # His picks (28 Nov. 2026): yellow from the first set (v27), purple from
+    # v29; red, blue and green from the numbered options sheet (v32: red and
+    # blue deeper, green back to emerald). Options: match-game folder.
     'gem0': ('#b04000', '#ff9a00', '#fff09a'),   # topaz: yellow (v27)
-    'gem1': ('#6e0008', '#d4001a', '#ff8a8a'),   # ruby: red (v28)
-    'gem2': ('#00217a', '#0066ff', '#9cc8ff'),   # sapphire: blue (v31)
-    'gem3': ('#084000', '#10a810', '#a0f0a0'),   # emerald: green (v31)
+    'gem1': ('#300002', '#6a0008', '#d04848'),   # ruby: deep red (v32, R3)
+    'gem2': ('#000c50', '#0030b8', '#6c90f0'),   # sapphire: deep blue (v32, B4)
+    'gem3': ('#00331a', '#008a48', '#80e8b0'),   # emerald: emerald green (v32, G4)
     'gem4': ('#33007a', '#7018da', '#d0a8ff'),   # amethyst: purple (v29)
 }
 # How much each stone glows from inside, and how much the colour is pushed
