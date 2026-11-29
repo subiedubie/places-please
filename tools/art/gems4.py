@@ -11,13 +11,19 @@ TAU = math.tau
 
 # Darkest -> palest per stone: [side and shade, body, table glow]
 COLORS = {
-    # Bold primaries, a little lighter than v28 (v29, 28 Nov. 2026).
-    'gem0': ('#8a4a00', '#ffc800', '#fff3a0'),   # topaz: yellow
-    'gem1': ('#6e0008', '#e8101f', '#ff8a8a'),   # ruby: red
-    'gem2': ('#00157a', '#0a48f0', '#7fb0ff'),   # sapphire: blue
-    'gem3': ('#003f10', '#00983a', '#8ff0a8'),   # emerald: green
-    'gem4': ('#33007a', '#7018da', '#d0a8ff'),   # amethyst: purple
+    # His picks from the three-row sheet (v31, 28 Nov. 2026): yellow from the
+    # first set (v27), red from the dark set (v28), purple from v29; blue and
+    # green new, a true primary blue and a pure green (not emerald or jade).
+    'gem0': ('#b04000', '#ff9a00', '#fff09a'),   # topaz: yellow (v27)
+    'gem1': ('#6e0008', '#d4001a', '#ff8a8a'),   # ruby: red (v28)
+    'gem2': ('#00217a', '#0066ff', '#9cc8ff'),   # sapphire: blue (v31)
+    'gem3': ('#084000', '#10a810', '#a0f0a0'),   # emerald: green (v31)
+    'gem4': ('#33007a', '#7018da', '#d0a8ff'),   # amethyst: purple (v29)
 }
+# How much each stone glows from inside, and how much the colour is pushed
+# afterwards; the yellow and red keep the settings of the set they came from.
+GLOW = {'gem0': .18, 'gem1': 0}          # others .04
+SATURATION = {'gem0': 1.18}              # others 1.3
 
 
 def rounded(pts, r, seg=4):
@@ -67,7 +73,7 @@ def build(name, rig):
     i = m.node_tree.nodes['Principled BSDF'].inputs
     i['Coat Roughness'].default_value = .02
     i['Emission Color'].default_value = (*rig.hexrgb(body), 1)
-    i['Emission Strength'].default_value = .04
+    i['Emission Strength'].default_value = GLOW.get(name, .04)
     i['Specular IOR Level'].default_value = .9
     tab = [(c[0] + (x - c[0]) * table, c[1] + (y - c[1]) * table) for x, y in ring]
     mid = [(c[0] + (x - c[0]) * .86, c[1] + (y - c[1]) * .86) for x, y in ring]
@@ -148,7 +154,7 @@ def post(out):
         a = np.asarray(im, float)
         rgb, al = a[..., :3], a[..., 3:] / 255
         g = rgb @ np.array([.3, .59, .11])
-        rgb = g[..., None] + (rgb - g[..., None]) * 1.3
+        rgb = g[..., None] + (rgb - g[..., None]) * SATURATION.get(name, 1.3)
         rgb = np.clip(rgb, 0, 255)
         dk = np.array([int(dark[i:i + 2], 16) for i in (1, 3, 5)], float) * .55
         big = np.asarray(Image.fromarray((al[..., 0] * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(13)).filter(ImageFilter.GaussianBlur(1.5)), float)[..., None] / 255
