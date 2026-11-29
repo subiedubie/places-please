@@ -20,7 +20,7 @@ COLORS = {
     'gem1': ('#310d0b', '#82211d', '#c79b99'),   # ruby: bright warm red (not blood-dark), shows as #ec2a24
     'gem2': ('#0d194e', '#2341cc', '#9caae8'),   # sapphire: his Blue 3, shows as #2f6bff
     'gem3': ('#0a2b10', '#1a722b', '#98c0a0'),   # emerald: green, shows as #12c43a
-    'gem4': ('#16082a', '#3b146f', '#a795be'),   # amethyst: purple (darkest), shows as #6c1fd2
+    'gem4': ('#241e33', '#5f4e87', '#b7afc9'),   # amethyst: LAVENDER since v40 (was purple #6c1fd2), shows as #9d7bec
 }
 # How much a stone glows from inside, and how much its colour is pushed
 # afterwards, where it differs from the usual .04 and 1.3.

@@ -313,7 +313,7 @@ def keg(hp):
         x = -.6 + .3 * i
         panel(w[i % 2], x, 0, .16, .82 - .06 * abs(i - 2), -.4 - .1 * abs(i - 2), .4 - .12 * abs(i - 2), .07, .07)
     for y in (-.5, .5): panel(steel('#8f9bb4'), 0, y, .82, .1, -.3, .46, .05, .05)
-    p = P('#ff2a9a', .12, 1)   # hot pink paint (v35; was purple, too close to the purple pieces)
+    p = P('#c2aef0', .12, 1)   # pastel lilac paint (v40; hot pink v35-v39 made the gems hard to see)
     drips = {3: [(-.3, .2), (.1, .34), (.42, .18)], 2: [(-.5, .5), (-.2, .8), (.14, .55), (.48, .9)], 1: [(-.56, 1.0), (-.28, 1.35), (.02, 1.0), (.3, 1.4), (.56, 1.1)]}[hp]
     panel(p, 0, .8, .74, .16, -.3, .5, .1, .08)
     for x, l in drips:
@@ -321,7 +321,7 @@ def keg(hp):
         ball(p, (x, .74 - l, .48), .16, (1, 1.2, .8))
 
 def keg_splat():
-    p = P('#ff3fa8', .1, 1)
+    p = P('#d8cbf7', .1, 1)
     for k in range(7):
         a = TAU * k / 7
         tube(p, [(0, 0, 0), (.5 * math.cos(a), .5 * math.sin(a), 0)], .13)
@@ -350,7 +350,7 @@ PIX['turntable3'] = (3, (S(table_base, 3, rim=None), S(table_top, 3, rim='#6a3c1
 PIX['treasure'] = (2, (S(case, rim='#3a1404', px=6), S(statue, rim='#6a2c00', px=5), S(mask, rim='#6a2c00', px=5), S(glints, rim='#b06a00', px=2)))
 
 PIX['tortoise'] = (1, (S(tort_legs, rim='#1c4a10', px=5), S(tort_shell, rim='#033a24', px=5), S(tort_flower, rim='#6a0440', fit=.3, dx=14, dy=20, px=3), S(tort_head, rim='#1c4a10', px=5)))
-for hp in (1, 2, 3): PIX[f'paintkeg-{hp}'] = (1, (S(keg, hp, rim='#2a1024', px=5), S(keg_splat, rim='#6a0438', fit=.36, dy=-6, px=3)))
+for hp in (1, 2, 3): PIX[f'paintkeg-{hp}'] = (1, (S(keg, hp, rim='#2a1024', px=5), S(keg_splat, rim='#8f7bc4', fit=.36, dy=-6, px=3)))
 
 for name, (n, layers) in PIX.items():
     if only and name not in only: continue

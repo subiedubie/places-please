@@ -27,7 +27,7 @@ export const theme = {
     { name: 'Ruby',     color: '#ec2a24', shape: 'ruby' },     // v36
     { name: 'Sapphire', color: '#2f6bff', shape: 'sapphire' }, // v36
     { name: 'Emerald',  color: '#12c43a', shape: 'emerald' },  // v36
-    { name: 'Amethyst', color: '#6c1fd2', shape: 'amethyst' }, // v36
+    { name: 'Lavender', color: '#9d7bec', shape: 'amethyst' }, // v40: lavender (was purple #6c1fd2)
   ],
 
   // The power-ups. The short ids on the left ('spot-h' and so on) are what

@@ -1903,8 +1903,11 @@ export function drawCellPicture(ctx, cell, cx, cy, size, theme, opts) {
 }
 
 // The tray the board sits in, its cells, and the floor layer.
-// Wet hot-pink paint (purple until v35, too close to the purple pieces):
+// Soft pastel-lilac paint (v40; hot pink in v35-v39 was too loud to see the
+// gems on, and the pieces it once clashed with are lavender now):
 // painted cells side by side run together into one pool.
+const PAINT_RIM = '#c2aef0';  // the spreading paint's edge
+const PAINT_FILL = '#e6dcfb'; // and its inside (pastel; the gems must stay easy to see)
 function drawPaint(ctx, board, layout, alone) {
   if (!board.paint) return;
   const { originX, originY, cell } = layout;
@@ -1925,8 +1928,8 @@ function drawPaint(ctx, board, layout, alone) {
     }
   };
   const g = cell * (alone ? 0.06 : 0.03);
-  pool(g, '#8a0a4c');
-  pool(g + cell * 0.05, '#ff3fa4');
+  pool(g, PAINT_RIM);
+  pool(g + cell * 0.05, PAINT_FILL);
   // a wet gleam along the top edge of the pool
   ctx.save();
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
