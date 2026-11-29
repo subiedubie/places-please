@@ -11,12 +11,12 @@ TAU = math.tau
 
 # Darkest -> palest per stone: [side and shade, body, table glow]
 COLORS = {
-    # Bold primaries (v28, 26 Nov. 2026; v4 was lighter, candy-like).
-    'gem0': ('#8a4a00', '#ffc000', '#fff3a0'),   # topaz: yellow
-    'gem1': ('#6e0008', '#d4001a', '#ff8a8a'),   # ruby: red
-    'gem2': ('#00157a', '#0030d0', '#7fb0ff'),   # sapphire: blue
-    'gem3': ('#00330c', '#00782a', '#8ff0a8'),   # emerald: green
-    'gem4': ('#33007a', '#5c0cc4', '#d0a8ff'),   # amethyst: purple
+    # Bold primaries, a little lighter than v28 (v29, 28 Nov. 2026).
+    'gem0': ('#8a4a00', '#ffc800', '#fff3a0'),   # topaz: yellow
+    'gem1': ('#6e0008', '#e8101f', '#ff8a8a'),   # ruby: red
+    'gem2': ('#00157a', '#0a48f0', '#7fb0ff'),   # sapphire: blue
+    'gem3': ('#003f10', '#00983a', '#8ff0a8'),   # emerald: green
+    'gem4': ('#33007a', '#7018da', '#d0a8ff'),   # amethyst: purple
 }
 
 
@@ -67,7 +67,7 @@ def build(name, rig):
     i = m.node_tree.nodes['Principled BSDF'].inputs
     i['Coat Roughness'].default_value = .02
     i['Emission Color'].default_value = (*rig.hexrgb(body), 1)
-    i['Emission Strength'].default_value = 0
+    i['Emission Strength'].default_value = .04
     i['Specular IOR Level'].default_value = .9
     tab = [(c[0] + (x - c[0]) * table, c[1] + (y - c[1]) * table) for x, y in ring]
     mid = [(c[0] + (x - c[0]) * .86, c[1] + (y - c[1]) * .86) for x, y in ring]

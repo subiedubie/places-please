@@ -52,9 +52,11 @@ export function tween(ms, step) {
   });
 }
 
-// How much to shorten the timings: the "fast" setting halves them.
-function speedFactor(speed) {
-  return speed === 'fast' ? 0.5 : 1;
+// How much to shorten the timings, from theme.speedFactors (config/theme.js).
+export function speedFactor(speed, theme) {
+  const f = (theme && theme.speedFactors) || {};
+  const k = speed === 'fast' ? f.fast : f.normal;
+  return k > 0 ? k : (speed === 'fast' ? 0.5 : 1);
 }
 
 // events     the list from the engine
@@ -69,7 +71,7 @@ function speedFactor(speed) {
 //            thing is that is about to fall from there
 export async function playEvents(events, drawFrame, theme, speed, before, early, live) {
   if (!Array.isArray(events)) return;
-  const k = speedFactor(speed);
+  const k = speedFactor(speed, theme);
 
   // How long each kind of motion lasts, in thousandths of a second.
   const T = {

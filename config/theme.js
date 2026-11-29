@@ -23,11 +23,11 @@ export const theme = {
   pieces: [
     // These are strong colors on purpose: each one must stand out clearly
     // against a white cell. A pale color (light yellow, say) would not.
-    { name: 'Topaz',    color: '#f0b400', shape: 'topaz' },    // yellow
-    { name: 'Ruby',     color: '#d4001a', shape: 'ruby' },     // red
-    { name: 'Sapphire', color: '#0030d0', shape: 'sapphire' }, // blue
-    { name: 'Emerald',  color: '#00862e', shape: 'emerald' },  // green
-    { name: 'Amethyst', color: '#5c0cc4', shape: 'amethyst' }, // purple
+    { name: 'Topaz',    color: '#f5bc00', shape: 'topaz' },    // yellow
+    { name: 'Ruby',     color: '#e0101e', shape: 'ruby' },     // red
+    { name: 'Sapphire', color: '#0a44e6', shape: 'sapphire' }, // blue
+    { name: 'Emerald',  color: '#009336', shape: 'emerald' },  // green
+    { name: 'Amethyst', color: '#6c16d4', shape: 'amethyst' }, // purple
   ],
 
   // The power-ups. The short ids on the left ('spot-h' and so on) are what
@@ -175,7 +175,12 @@ export const theme = {
   },
 
   // Animation timing, in thousandths of a second per step.
-  // Smaller = faster. The "fast" setting in the game halves them all.
+  // Smaller = faster. Every timing below is multiplied by the factor for the
+  // player's speed setting (Settings: Normal / Fast).
+  speedFactors: {
+    normal: 0.8,  // was 1 before v29 (felt a little slow)
+    fast: 0.65,   // was 0.5 before v29 (felt far too fast)
+  },
   clearMs: 260, // how long matched gems take to pop
   fallMs: 380,  // how long a falling step takes (with its landing bounce)
   flyMs: 750,   // how long a Ninja Star takes to fly to its target

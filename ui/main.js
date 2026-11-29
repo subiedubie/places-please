@@ -11,7 +11,7 @@ import { cloneBoard, get } from '../engine/board.js';
 import { theme } from '../config/theme.js';
 import { curtainGroups, curtainMeterBox, drawCurtainMeter, fitCanvas, layoutFor, drawBoard, drawTargetIcon } from './render.js';
 import { attachInput } from './input.js';
-import { playEvents, playSwap, wait } from './anim.js';
+import { playEvents, playSwap, wait, speedFactor as factorFor } from './anim.js';
 import { createLive } from './live.js'; // several things moving at once
 import { createScreens } from './screens.js';
 import { createEvents } from './events.js';
@@ -97,7 +97,7 @@ const shopUi = createShopUi({
 });
 
 const speed = () => (session.save.settings && session.save.settings.speed) || 'normal';
-const speedFactor = () => (speed() === 'fast' ? 0.5 : 1);
+const speedFactor = () => factorFor(speed(), theme);
 
 // ---- Drawing ----
 
