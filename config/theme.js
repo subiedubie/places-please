@@ -23,11 +23,11 @@ export const theme = {
   pieces: [
     // These are strong colors on purpose: each one must stand out clearly
     // against a white cell. A pale color (light yellow, say) would not.
-    { name: 'Topaz',    color: '#ffdc44', shape: 'topaz' },    // yellow (v34)
-    { name: 'Ruby',     color: '#c8102e', shape: 'ruby' },     // red (v34)
-    { name: 'Sapphire', color: '#2f6bff', shape: 'sapphire' }, // blue (v35, Blue 3)
-    { name: 'Emerald',  color: '#06d60d', shape: 'emerald' },  // green (v34)
-    { name: 'Amethyst', color: '#8f17ff', shape: 'amethyst' }, // purple (v34)
+    { name: 'Topaz',    color: '#ffd21f', shape: 'topaz' },    // v36
+    { name: 'Ruby',     color: '#ec2a24', shape: 'ruby' },     // v36
+    { name: 'Sapphire', color: '#2f6bff', shape: 'sapphire' }, // v36
+    { name: 'Emerald',  color: '#12c43a', shape: 'emerald' },  // v36
+    { name: 'Amethyst', color: '#6c1fd2', shape: 'amethyst' }, // v36
   ],
 
   // The power-ups. The short ids on the left ('spot-h' and so on) are what
@@ -182,7 +182,7 @@ export const theme = {
     fast: 0.65,   // was 0.5 before v29 (felt far too fast)
   },
   clearMs: 260, // how long matched gems take to pop
-  fallMs: 380,  // how long a falling step takes (with its landing bounce)
+  fallMs: 480,  // how long a falling step takes (with its landing bounce); 480 since v36 (380 x the 0.8 Normal speed left each drop only 5-9 frames: jumpy)
   flyMs: 750,   // how long a Ninja Star takes to fly to its target
   fxMs: 260,    // how long a power-up's streak, ring or beams take to shoot out
   flipMs: 150,  // how long one gem takes to flip into a power-up (Magic Ball combo)
@@ -199,9 +199,9 @@ export const theme = {
     cell: '#ffffff',       // white squares elsewhere on the page (not the board)
     // The board. Only the cells you can play on get the tray; a spot where
     // gems never go (a "hole") shows the page background instead.
-    board: '#c8d2e5',      // the tray under the playable cells; shows as the grid lines between cells (faint since v33; was #8497bd)
+    board: '#d6dded',      // the tray under the playable cells; shows as the thin grid lines between cells (was #8497bd, then #c8d2e5)
     boardEdge: '#2b3654',  // the dark line around the tray, and around every hole
-    boardCell: '#dde5f3',  // the lighter square inside each playable cell
+    boardCell: '#f4f6fb',  // the faint square inside each playable cell (one colour; the board had a two-tone checker before v35)
     text: '#1b2030',       // main text
     dim: '#5c6478',        // quieter text
     accent: '#c62f2f',     // the main button and highlights (curtain red)

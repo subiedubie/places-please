@@ -11,15 +11,16 @@ TAU = math.tau
 
 # Darkest -> palest per stone: [side and shade, body, table glow]
 COLORS = {
-    # v34 (28 Nov. 2026): solid pieces. Each body colour is calibrated so the
-    # middle of the finished piece measures as the hex in its comment.
-    # Yellow: the earlier (v27) yellow, measured off that piece.
-    # Red: a little deeper than his #e60932. Green and purple: his picks.
-    'gem0': ('#433400', '#b08900', '#dbca8c'),   # topaz: yellow (the earlier yellow), shows as #ffdc44
-    'gem1': ('#270001', '#670003', '#bb8c8e'),   # ruby: red, a little deeper, shows as #c8102e
-    'gem2': ('#06152f', '#10377c', '#93a5c4'),   # sapphire: bright blue (his pick, Blue 3, v35), shows as #2f6bff
-    'gem3': ('#002d00', '#007700', '#8cc28c'),   # emerald: green, shows as #06d60d
-    'gem4': ('#1c0043', '#4a01b0', '#ae8ddb'),   # amethyst: purple, shows as #8f17ff
+    # v36 (28 Nov. 2026): cut gems again, no white reflections. Following
+    # match-3 readability practice the five differ in LIGHTNESS as well as
+    # hue and shape: yellow lightest, then green, red, blue, purple darkest.
+    # Body colours calibrated so the middle of each finished gem measures
+    # as the hex in its comment.
+    'gem0': ('#54360a', '#dc8d19', '#efcc98'),   # topaz: yellow (lightest), shows as #ffd21f
+    'gem1': ('#310d0b', '#82211d', '#c79b99'),   # ruby: bright warm red (not blood-dark), shows as #ec2a24
+    'gem2': ('#0d194e', '#2341cc', '#9caae8'),   # sapphire: his Blue 3, shows as #2f6bff
+    'gem3': ('#0a2b10', '#1a722b', '#98c0a0'),   # emerald: green, shows as #12c43a
+    'gem4': ('#16082a', '#3b146f', '#a795be'),   # amethyst: purple (darkest), shows as #6c1fd2
 }
 # How much a stone glows from inside, and how much its colour is pushed
 # afterwards, where it differs from the usual .04 and 1.3.
@@ -70,12 +71,12 @@ def build(name, rig):
     ring = rounded(corners, r, 2) if r > .05 else corners
     n = len(ring)
     dark, body, pale = COLORS[name]
-    m = rig.mat(body, rough=.06, coat=1)
+    m = rig.mat(body, rough=.55 if NO_SHINE else .06, coat=0 if NO_SHINE else 1)
     i = m.node_tree.nodes['Principled BSDF'].inputs
     i['Coat Roughness'].default_value = .02
     i['Emission Color'].default_value = (*rig.hexrgb(body), 1)
     i['Emission Strength'].default_value = GLOW.get(name, .04)
-    i['Specular IOR Level'].default_value = .9
+    i['Specular IOR Level'].default_value = 0 if NO_SHINE else .9
     tab = [(c[0] + (x - c[0]) * table, c[1] + (y - c[1]) * table) for x, y in ring]
     mid = [(c[0] + (x - c[0]) * .86, c[1] + (y - c[1]) * .86) for x, y in ring]
     z0, z1, z2, z3 = -.3, .0, .3, .42
@@ -95,7 +96,9 @@ def build(name, rig):
     o = rig.obj(v, f, m, bevel=.035, smooth=False, seg=3)
     o.modifiers['b'].angle_limit = math.radians(12)
     deep = tuple(a * .55 + b * .45 for a, b in zip(rig.hexrgb(body), rig.hexrgb(dark)))
-    m2 = rig.mat(deep, rough=.3, coat=.6)
+    m2 = rig.mat(deep, rough=.55 if NO_SHINE else .3, coat=0 if NO_SHINE else .6)
+    if NO_SHINE:
+        m2.node_tree.nodes['Principled BSDF'].inputs['Specular IOR Level'].default_value = 0
     i2 = m2.node_tree.nodes['Principled BSDF'].inputs
     i2['Coat Roughness'].default_value = .02
     i2['Emission Strength'].default_value = .35
@@ -113,7 +116,9 @@ def build(name, rig):
 # Set SOLID = False to get the cut-gem look back. Only the stones listed
 # in OUTLINE get the dark outline (the yellow, which needs it on a light
 # board).
-SOLID = True
+SOLID = False   # v36: cut gems again (his call), but with no white reflection
+NO_SHINE_SKY, NO_SHINE_KEY = .35, 700  # sky strength, extra key light (W)
+NO_SHINE = True  # v36: no mirror-like highlights on the cut gems; facets show by light and shade only
 OUTLINE = {'gem0'}
 SOLID_ROUGH, SOLID_COAT, SOLID_SPEC = .45, .35, .15
 
@@ -180,6 +185,12 @@ def render(out, only):
         bg.inputs[1].default_value = .9
         rig.area((-2.6, 3.0, 4.5), 2.2, 400)
         rig.area((3.2, 2.6, -.5), 1.4, 260)
+        if NO_SHINE and not SOLID:
+            # No reflections to show the facets, so the light itself must:
+            # a dim sky and one strong key from the top left, so every
+            # facet sits at its own shade of the colour.
+            bg.inputs[1].default_value = NO_SHINE_SKY
+            rig.area((-3.0, 3.4, 3.2), 1.2, NO_SHINE_KEY)
         (build_solid if SOLID else build)(name, rig)
         rig.shoot(os.path.join(out, name + '_raw.png'))
 
@@ -200,7 +211,7 @@ def post(out):
         rgb = g[..., None] + (rgb - g[..., None]) * SATURATION.get(name, 1.3)
         rgb = np.clip(rgb, 0, 255)
         dk = np.array([int(dark[i:i + 2], 16) for i in (1, 3, 5)], float) * .55
-        if not SOLID or name in OUTLINE:
+        if name in OUTLINE:  # (v36: only the yellow, cut gems too)
             big = np.asarray(Image.fromarray((al[..., 0] * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(13)).filter(ImageFilter.GaussianBlur(1.5)), float)[..., None] / 255
         else:
             big = al  # no outline

@@ -554,6 +554,13 @@ async function playBurst(step, drawFrame, T) {
   drawFrame(board);
 }
 
+// Shares of one falling step (theme.fallMs): how much later the top row
+// starts than the bottom row, how far apart columns start, and the shortest
+// flight of a piece. Delay + flight must stay under 1.
+const FALL_RIPPLE = 0.2;
+const FALL_COLUMN_SPREAD = 0.05;
+const FALL_FLIGHT = 0.38;
+
 // Pieces fall from where they were to where the new picture has them:
 // slowly at first, then faster, with a small squash as they land. New
 // pieces drop in from above the board.
@@ -605,8 +612,11 @@ async function playFall(step, drawFrame, T, early, swapMs, live) {
   for (const [k, s] of starts) {
     const [x, y] = k.split(',').map(Number);
     if (s.slide) { s.delay = 0; s.drop = 0.8; continue; }
-    s.delay = 0.16 * (1 - y / Math.max(1, board.rows - 1)) + 0.05 * (((x * 7) % 5) / 5);
-    s.drop = 0.3 + 0.2 * Math.sqrt(Math.hypot(s.dx, s.dy) / far);
+    // (v36: a clear ripple, lower pieces first and columns a little apart,
+    // and a longer flight for every piece, so the board does not drop as one
+    // block and each drop is drawn over enough frames to look smooth.)
+    s.delay = FALL_RIPPLE * (1 - y / Math.max(1, board.rows - 1)) + FALL_COLUMN_SPREAD * (((x * 7) % 5) / 5);
+    s.drop = FALL_FLIGHT + 0.2 * Math.sqrt(Math.hypot(s.dx, s.dy) / far);
   }
   // An early move: its two pieces slide as soon as both are down, while
   // others are still in the air.

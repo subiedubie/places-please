@@ -43,9 +43,13 @@ export function layoutFor(canvasW, canvasH, cols, rows) {
   };
 }
 
-// How much of the tray shows around the lighter square inside each cell.
+// How much of the tray shows around the lighter square inside each cell:
+// that strip is the grid line between cells. Thin since v35 (was 5% of a
+// cell, at least 1.5 px).
+const GRID_GAP = 0.018;    // share of a cell on each side of a grid line
+const GRID_GAP_MIN = 0.6;  // never thinner than this many px
 function cellGap(cell) {
-  return Math.max(1.5, cell * 0.05);
+  return Math.max(GRID_GAP_MIN, cell * GRID_GAP);
 }
 
 // ---- The outline of the board. ----
@@ -1899,7 +1903,8 @@ export function drawCellPicture(ctx, cell, cx, cy, size, theme, opts) {
 }
 
 // The tray the board sits in, its cells, and the floor layer.
-// Wet purple paint: painted cells side by side run together into one pool.
+// Wet hot-pink paint (purple until v35, too close to the purple pieces):
+// painted cells side by side run together into one pool.
 function drawPaint(ctx, board, layout, alone) {
   if (!board.paint) return;
   const { originX, originY, cell } = layout;
@@ -1920,8 +1925,8 @@ function drawPaint(ctx, board, layout, alone) {
     }
   };
   const g = cell * (alone ? 0.06 : 0.03);
-  pool(g, '#2c0a78');
-  pool(g + cell * 0.05, '#5a22c8');
+  pool(g, '#8a0a4c');
+  pool(g + cell * 0.05, '#ff3fa4');
   // a wet gleam along the top edge of the pool
   ctx.save();
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
@@ -1991,7 +1996,7 @@ export function drawTray(ctx, board, layout, theme, shade) {
   for (let y = 0; y < board.rows; y++) {
     for (let x = 0; x < board.cols; x++) {
       if (get(board, x, y) === null) continue;
-      ctx.fillStyle = (x + y) % 2 ? '#e6ebff' : '#f5f7ff'; // a soft checker
+      ctx.fillStyle = ui.boardCell || '#f5f7ff'; // one faint colour (no checker since v35)
       roundRect(ctx, originX + x * cell + gap, originY + y * cell + gap,
         cell - gap * 2, cell - gap * 2, cell * 0.14);
       ctx.fill();
