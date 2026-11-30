@@ -633,13 +633,18 @@ async function playBurst(step, drawFrame, T, ctl = null) {
 // of a fixed-length step: sometimes a 20 ms squash, which read as a jolt).
 // Distances are in cells, times in seconds, at Normal speed (Fast plays it
 // all quicker, theme.speedFactors).
-const FALL_GRAVITY = 90;      // cells per second, per second
-const FALL_START_SPEED = 2;   // cells per second when a piece lets go (5 in v42: a one-frame lurch; the hang it once hid is gone since v43 starts falls during the burst)
-const FALL_TOP_SPEED = 22;    // it stops speeding up here
+// v50: gentler. At 90 / 22 a one-cell drop lasted 6 frames and pieces moved
+// about a third of a cell per frame: on the iPhone that strobed (the old
+// v36 'only 5-9 frames per drop: jumpy' problem). Now a one-cell drop takes
+// about 10 frames and, at Normal speed, nothing moves more than a quarter
+// of a cell per frame.
+const FALL_GRAVITY = 30;      // cells per second, per second
+const FALL_START_SPEED = 1.5; // cells per second when a piece lets go (5 in v42: a one-frame lurch; the hang it once hid is gone since v43 starts falls during the burst)
+const FALL_TOP_SPEED = 12;    // it stops speeding up here (22 before v50)
 const LAND_S = 0.24;          // the squash and spring back after landing
 const LAND_SQUASH = 0.12;     // how flat a hard landing squashes (a short drop squashes less)
-const LAND_SOFT = 6;          // a landing at this speed (cells/s) or less hardly squashes
-const LAND_HARD = 20;         // and at this speed or more squashes fully
+const LAND_SOFT = 3;          // (6 before v50) a landing at this speed (cells/s) or less hardly squashes
+const LAND_HARD = 12;         // (20 before v50) and at this speed or more squashes fully
 const LAND_KEEP = 0.5;        // the next step may begin this far into the landing (the spring is nearly at rest there)
 const FALL_RIPPLE_S = 0.045;  // the top row lets go this much later than the bottom row
 const FALL_COLUMN_S = 0.018;  // and columns let go up to this much apart

@@ -11,8 +11,9 @@ const drop = (n) => ({ board, falls: [{ from: { x: 4, y: 0 }, to: { x: 4, y: n }
 test('a longer drop takes longer, a one-cell drop is short', () => {
   const times = [1, 2, 4, 8].map((n) => fallPlan(drop(n), T, null).starts.get(`4,${n}`).flight);
   for (let i = 1; i < times.length; i++) assert.ok(times[i] > times[i - 1], `${times}`);
-  assert.ok(times[0] > 60 && times[0] < 140, `one cell: ${times[0]} ms`);
-  assert.ok(times[3] < 480, `eight cells: ${times[3]} ms`);
+  // v50: a one-cell drop gets about 10 frames at Normal (6 before: it strobed on the iPhone)
+  assert.ok(times[0] > 150 && times[0] < 220, `one cell: ${times[0]} ms`);
+  assert.ok(times[3] < 700, `eight cells: ${times[3]} ms`);
 });
 
 test('every landing lasts the same, and a short drop squashes less', () => {
