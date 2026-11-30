@@ -399,9 +399,44 @@ async function afterMove() {
   }
 }
 
+// THE STUCK GUARD (v51). On 29 Nov. 2026 two levels in a row took no swipes
+// on the phone (boosters still worked) and nothing was logged. If swipes keep
+// being turned away for the same "not now" reason for STUCK_MS, something
+// that should have finished has not: clear it so play goes on, and write
+// what it was into the error log (Settings > Export carries it).
+const STUCK_TRIES = 3;     // this many swipes in a row turned away ...
+const STUCK_MS = 5000;     // ... over at least this long
+let stuck = { why: null, n: 0, since: 0, last: 0 };
+function noteRefused(why) {
+  const now = performance.now();
+  if (now - stuck.last < 300) return; // the same gesture, seen twice
+  if (stuck.why !== why) stuck = { why, n: 0, since: now, last: now };
+  stuck.n++;
+  stuck.last = now;
+  if (stuck.n < STUCK_TRIES || now - stuck.since < STUCK_MS) return;
+  const g = session.game;
+  keepError([`unstuck: swipes refused (${why}) ${stuck.n} times over ${Math.round((now - stuck.since) / 1000)} s;`
+    + ` busy=${busy} ending=${ending} animating=${live.active()} armed=${boosters.armed()} layout=${Boolean(layout)}`
+    + ` status=${g && g.status} movesLeft=${g && g.movesLeft} targets=${g && JSON.stringify(g.targets)}`]);
+  session.saveNow && session.saveNow();
+  stuck = { why: null, n: 0, since: 0, last: 0 };
+  ending = false;
+  wanted = null;
+  live.clear();
+  boosters.disarm();
+  busy = false;
+  if (!layout) refit();
+  if (g) drawFrame(cloneBoard(g.board));
+  pump();
+}
+function noteMoved() { stuck = { why: null, n: 0, since: 0, last: 0 }; }
+
 async function handleAction(action) {
   if (!onLevel) return;
   if (action.type === 'swap' || action.type === 'tap') {
+    const why = ending ? 'ending' : session.live.refusal(action, live.ready);
+    if (why === 'ending' || why === 'wait' || (why === 'over' && session.game && session.game.status === 'playing')) noteRefused(why);
+    else noteMoved();
     if (ending || !tryMove(action)) wanted = { action, until: performance.now() + WAIT_MS };
     return;
   }
@@ -480,7 +515,11 @@ attachInput(
   () => shown,
   handleAction,
   // (while a booster is armed, taps belong to it: see ui/boosters.js)
-  () => !onLevel || !layout || !shown || Boolean(boosters.armed()),
+  () => {
+    const no = !onLevel || !layout || !shown || Boolean(boosters.armed());
+    if (no && onLevel) noteRefused(!layout ? 'no layout' : !shown ? 'no board' : 'booster armed');
+    return no;
+  },
   (cell) => { // highlight the cell under the finger
     pressed = cell;
     if (live.active()) live.redraw();
@@ -614,6 +653,7 @@ if (onDevPc) {
     session,
     win: () => { session.game.status = 'won'; return endLevel(() => session.finish()); },
     lose: () => endLevel(() => session.quit()),
+    jam: () => { ending = true; }, // test the stuck guard: swipes are then refused until it clears
   };
 }
 if ('serviceWorker' in navigator && !onDevPc) {
