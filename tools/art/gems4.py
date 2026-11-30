@@ -17,15 +17,15 @@ COLORS = {
     # Body colours calibrated so the middle of each finished gem measures
     # as the hex in its comment.
     'gem0': ('#54360a', '#dc8d19', '#efcc98'),   # topaz: yellow (lightest), shows as #ffd21f
-    'gem1': ('#3d1512', '#b8423a', '#e0b0ab'),   # ruby: LIGHT clear red since v47 (darker reds read as blood on the iPhone), shows as #f6665b
-    'gem2': ('#0d194e', '#2341cc', '#9caae8'),   # sapphire: his Blue 3, shows as #2f6bff
+    'gem1': ('#4a0e14', '#b31a26', '#e8a0a8'),   # ruby: the Play button's red since v48 (his pick; #f6665b was too pale, darker reds read as blood), shows as #f8263a
+    'gem2': ('#08243e', '#125a96', '#94bce0'),   # sapphire: the down-arrow booster's blue since v48 (old #2f6bff looked green-tinted on the iPhone), shows as #258fea
     'gem3': ('#0a2b10', '#1a722b', '#98c0a0'),   # emerald: green, shows as #12c43a
     'gem4': ('#241e33', '#5f4e87', '#b7afc9'),   # amethyst: LAVENDER since v40 (was purple #6c1fd2), shows as #9d7bec
 }
 # How much a stone glows from inside, and how much its colour is pushed
 # afterwards, where it differs from the usual .04 and 1.3.
 GLOW = {}
-SATURATION = {'gem1': 1.0}  # v47: ruby body colour made lighter instead of duller (29 Nov. 2026)
+SATURATION = {'gem1': 1.15, 'gem2': 1.0}  # v48: ruby and sapphire matched to the Play button and the down-arrow booster (29 Nov. 2026)
 
 
 def rounded(pts, r, seg=4):

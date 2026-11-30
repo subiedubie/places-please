@@ -24,8 +24,8 @@ export const theme = {
     // These are strong colors on purpose: each one must stand out clearly
     // against a white cell. A pale color (light yellow, say) would not.
     { name: 'Topaz',    color: '#ffd21f', shape: 'topaz' },    // v36
-    { name: 'Ruby',     color: '#f6665b', shape: 'ruby' },     // v47: light clear red (was #ec2a24, read as blood on the iPhone)
-    { name: 'Sapphire', color: '#2f6bff', shape: 'sapphire' }, // v36
+    { name: 'Ruby',     color: '#f0283c', shape: 'ruby' },     // v48: the Play button's red (was #f6665b: too pale)
+    { name: 'Sapphire', color: '#1b92e8', shape: 'sapphire' }, // v48: the down-arrow booster's blue (was #2f6bff: looked green-tinted)
     { name: 'Emerald',  color: '#12c43a', shape: 'emerald' },  // v36
     { name: 'Lavender', color: '#9d7bec', shape: 'amethyst' }, // v40: lavender (was purple #6c1fd2)
   ],
