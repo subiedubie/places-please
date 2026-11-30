@@ -13,8 +13,11 @@ export function autoShowOn(save, cfg = AUTOSHOW) {
 //   lines   result.eventLines: [{ id, title, text }] (events the level moved)
 //   viewOf  id -> the event's view (meta/events/index.js detail), or null
 //   has     kind -> true if a play screen of that kind exists
+//   counts  { kind: levels counted } for the kinds in cfg.every (the save
+//           keeps it; this function adds one and sets it back to 0 when
+//           the screen is shown). Leave it out and `every` is not used.
 // Returns [{ id, kind, mode: 'play' | 'watch' }], at most cfg.max long.
-export function pickShows(lines, viewOf, has = () => true, cfg = AUTOSHOW) {
+export function pickShows(lines, viewOf, has = () => true, cfg = AUTOSHOW, counts = null) {
   const seen = new Set();
   const out = [];
   for (const line of Array.isArray(lines) ? lines : []) {
@@ -26,6 +29,14 @@ export function pickShows(lines, viewOf, has = () => true, cfg = AUTOSHOW) {
     if (!kind || !has(kind)) continue;
     const mode = cfg.kinds[kind];
     if (mode !== 'play' && mode !== 'watch') continue;
+    // Some screens only every N levels that moved them (the bullseye: the
+    // arrows pile up between visits, so there are enough to have fun).
+    const every = counts && cfg.every ? cfg.every[kind] : 0;
+    if (every > 1) {
+      counts[kind] = (counts[kind] || 0) + 1;
+      if (counts[kind] < every) continue;
+      counts[kind] = 0;
+    }
     out.push({ id: line.id, kind, mode });
   }
   const rank = (k) => { const i = cfg.order.indexOf(k); return i < 0 ? cfg.order.length : i; };

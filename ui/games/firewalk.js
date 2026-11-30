@@ -305,6 +305,9 @@ function timeLeft(ms) {
 const DOT_COLORS = ['#ff4f7a', '#3a9bff', '#18c060', '#ffb21a', '#a64bff', '#ff8412', '#0fb4d0', '#ffe070'];
 const ZIG = [-0.5, 0.45, -0.38, 0.55, -0.45, 0.3, -0.12];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+// How long the walker crouches at the edge before each jump (it jumps by
+// itself; thousandths of a second).
+const CROUCH_MS = 550;
 
 function paintCoinChip(c, cx, cy, s) { coin(c, cx, cy, s * 0.4); }
 
@@ -534,12 +537,11 @@ export function openFirewalk(api) {
     g.showDone(); // (the auto-show moves on in a moment)
   }
 
-  // The walker crouches at the edge of its stone and waits for the
-  // player's tap (or jumps by itself after a moment).
+  // The walker crouches at the edge of its stone, then jumps by itself
+  // (no tap: the player just watches the jump).
   async function readyToJump() {
-    const w = walkerAt(shownStone);
     crouch = 0.0001;
-    await g.waitTap(w.x, w.y - w.s * 0.55, 'Tap to jump!');
+    await wait(CROUCH_MS);
     crouch = 0;
   }
 

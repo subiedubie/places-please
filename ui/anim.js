@@ -75,6 +75,8 @@ export async function playEvents(events, drawFrame, theme, speed, before, early,
 
   // How long each kind of motion lasts, in thousandths of a second.
   const T = {
+    k,
+    squeeze: 1,
     pop: (theme.clearMs ?? 140) * k,  // matched gems popping
     fall: (theme.fallMs ?? 180) * k,  // one falling step
     fly: (theme.flyMs ?? 260) * k,    // a Ninja Star's flight
@@ -113,11 +115,16 @@ export async function playEvents(events, drawFrame, theme, speed, before, early,
   // Each motion runs a little over its time (it ends on a screen refresh,
   // about 16 ms apart), so allow for that when fitting the budget.
   const room = budget - parts * 16;
+  T.k = k;
+  T.squeeze = 1;
   if (budget > 0 && total > room) {
     // (A very long chain, such as Magic Ball + Ninja Star, ends up with each
     // motion lasting only a screen refresh or two.)
     const squeeze = Math.max(0.05, room / total);
-    for (const name of Object.keys(T)) T[name] *= squeeze;
+    for (const name of ['pop', 'fall', 'fly', 'fx', 'flip']) T[name] *= squeeze;
+    // Falls are squeezed less (v42): a fall sped up hard mid-chain is what
+    // looked jerky; they never go faster than FALL_MIN_SQUEEZE of normal.
+    T.squeeze = Math.max(FALL_MIN_SQUEEZE, squeeze);
   }
 
   for (const [n, step] of steps.entries()) {
@@ -284,7 +291,10 @@ function flipPlan(n, T) {
 
 // How long one step takes to play (used to keep a whole move within budget).
 function stepCost(step, T) {
-  if (step.falls.length || step.spawns.length || step.slides.length) return T.fall;
+  if (step.falls.length || step.spawns.length || step.slides.length) {
+    // (falls are timed by distance: their cost comes from the board)
+    try { return fallPlan(step, T, null).total; } catch { return T.fall; }
+  }
   let ms = 0;
   if (step.flies.length) ms += T.fly;
   if (step.effects.length) ms += T.fx;
@@ -558,28 +568,52 @@ async function playBurst(step, drawFrame, T) {
   drawFrame(board);
 }
 
-// Shares of one falling step (theme.fallMs): how much later the top row
-// starts than the bottom row, how far apart columns start, and the shortest
-// flight of a piece. Delay + flight must stay under 1.
-const FALL_RIPPLE = 0.12; // 0.2 in v36-v38: the top pieces hung still too long
-// A falling piece starts already moving at this share of its average speed
-// (0 = from a dead stop, which looked like a hang before each drop).
-const FALL_START_SPEED = 0.45;
+// HOW PIECES FALL (v42). Every piece falls under the same gravity, so a
+// one-cell drop is short and a long drop is long, and nothing changes speed
+// suddenly. Each landing squashes and springs back over the same time
+// however far the piece fell (before v42 the landing got whatever was left
+// of a fixed-length step: sometimes a 20 ms squash, which read as a jolt).
+// Distances are in cells, times in seconds, at Normal speed (Fast plays it
+// all quicker, theme.speedFactors).
+const FALL_GRAVITY = 90;      // cells per second, per second
+const FALL_START_SPEED = 5;   // cells per second when a piece lets go (0 = a hang before each drop)
+const FALL_TOP_SPEED = 22;    // it stops speeding up here
+const LAND_S = 0.24;          // the squash and spring back after landing
+const LAND_SQUASH = 0.12;     // how flat a hard landing squashes (a short drop squashes less)
+const LAND_SOFT = 6;          // a landing at this speed (cells/s) or less hardly squashes
+const LAND_HARD = 20;         // and at this speed or more squashes fully
+const LAND_KEEP = 0.5;        // the next step may begin this far into the landing (the spring is nearly at rest there)
+const FALL_RIPPLE_S = 0.045;  // the top row lets go this much later than the bottom row
+const FALL_COLUMN_S = 0.018;  // and columns let go up to this much apart
+const SLIDE_S = 0.3;          // a piece sliding sideways (a Stage Left)
+const FALL_MIN_SQUEEZE = 0.55; // a long chain never plays falls faster than this share of their time
 // The share of the pop after which the gems are gone (they vanish at 0.52).
 const POP_END = 0.58;
-const FALL_COLUMN_SPREAD = 0.05;
-const FALL_FLIGHT = 0.38;
 
-// Pieces fall from where they were to where the new picture has them:
-// slowly at first, then faster, with a small squash as they land. New
-// pieces drop in from above the board.
-async function playFall(step, drawFrame, T, early, swapMs, live) {
+// How far (cells) a piece falls in `t` seconds, and how fast it is going.
+function fallAt(t, g = FALL_GRAVITY) {
+  const v0 = FALL_START_SPEED;
+  const tTop = (FALL_TOP_SPEED - v0) / g; // when it reaches top speed
+  if (t <= tTop) return { d: v0 * t + 0.5 * g * t * t, v: v0 + g * t };
+  const dTop = v0 * tTop + 0.5 * g * tTop * tTop;
+  return { d: dTop + FALL_TOP_SPEED * (t - tTop), v: FALL_TOP_SPEED };
+}
+// How long a drop of `d` cells takes.
+function fallTime(d, g = FALL_GRAVITY) {
+  const v0 = FALL_START_SPEED;
+  const tTop = (FALL_TOP_SPEED - v0) / g;
+  const dTop = v0 * tTop + 0.5 * g * tTop * tTop;
+  if (d <= dTop) return (-v0 + Math.sqrt(v0 * v0 + 2 * g * d)) / g;
+  return tTop + (d - dTop) / FALL_TOP_SPEED;
+}
+
+// Where every moving piece starts and its clock (all in ms):
+//   starts  "x,y" -> { dx, dy, delay, flight, land, impact, slide }
+//   total   when the step may end
+// `live` (or null) says how far a piece still in the air is from its cell.
+export function fallPlan(step, T, live) {
   const { board, falls, spawns } = step;
-  const ms = T.fall;
-  const { flashes, ghosts } = hitExtras(step.hits, step.prev);
-  // For each moved cell: how far back (in cells) it starts from.
   const starts = new Map();
-
   // New pieces drop in together from above: each starts as many cells up as
   // there are new pieces in its column.
   const perColumn = new Map();
@@ -591,7 +625,6 @@ async function playFall(step, drawFrame, T, early, swapMs, live) {
     perColumn.set(p.x, (perColumn.get(p.x) || 0) + 1);
   }
   for (const p of spawnAt) starts.set(key(p.x, p.y), { dx: 0, dy: -perColumn.get(p.x) });
-
   // Pieces already on the board: start from their old cell. If a piece moved
   // twice in one step, chain the moves so it starts from its first cell.
   const origin = new Map(); // "to" cell -> first "from" cell
@@ -606,27 +639,45 @@ async function playFall(step, drawFrame, T, early, swapMs, live) {
     const up = live ? live.lift(from.x, from.y) : null; // still in the air from before
     starts.set(toKey, { dx: from.x - tx + (up ? up.dx : 0), dy: from.y - ty + (up ? up.dy : 0) });
   }
-
   for (const m of step.slides) starts.set(key(m.to.x, m.to.y), { dx: m.wrap ? -m.wrap : m.from.x - m.to.x, dy: m.from.y - m.to.y, slide: true });
+
+  // Time: Fast speed and a long chain's squeeze play the same fall quicker
+  // (every time below is the Normal one times `scale`).
+  const scale = Math.max(0.05, (T.k || 1) * (T.squeeze || 1));
+  const rows = board && board.rows ? board.rows : 9;
+  let total = 0;
+  for (const [k, s] of starts) {
+    const [x, y] = k.split(',').map(Number);
+    if (s.slide) {
+      s.delay = 0; s.flight = SLIDE_S * 1000 * scale; s.land = 0; s.impact = 0; s.stretch = 0;
+    } else {
+      const d = Math.max(0, Math.hypot(s.dx, s.dy));
+      // lower pieces go first, columns a little apart
+      s.delay = 1000 * scale * (FALL_RIPPLE_S * (1 - y / Math.max(1, rows - 1)) + FALL_COLUMN_S * (((x * 7) % 5) / 5));
+      s.flight = 1000 * scale * fallTime(d);
+      s.impact = d > 0 ? clamp01((fallAt(fallTime(d)).v - LAND_SOFT) / (LAND_HARD - LAND_SOFT)) : 0;
+      s.stretch = d > 0 ? clamp01(fallAt(fallTime(d)).v / LAND_HARD) : 0; // how stretched it lands
+      s.land = LAND_S * 1000 * scale;
+    }
+    total = Math.max(total, s.delay + s.flight + s.land * LAND_KEEP);
+  }
+  return { starts, total, scale };
+}
+
+// Pieces fall from where they were to where the new picture has them,
+// speeding up, with a squash as they land. New pieces drop in from above.
+async function playFall(step, drawFrame, T, early, swapMs, live) {
+  const { board } = step;
+  const { flashes, ghosts } = hitExtras(step.hits, step.prev);
+  const { starts, total, scale } = fallPlan(step, T, live);
+  const ms = Math.max(total, ghosts.length || flashes.length ? T.fall * 0.5 : 0);
 
   if (starts.size === 0 && ghosts.length === 0 && flashes.length === 0) {
     drawFrame(board);
-    return pause(ms);
+    return pause(T.fall);
   }
 
-  // Each piece has its own short clock: lower pieces go first, longer drops
-  // take longer, and every landing squashes and springs back.
   const offsets = new Map();
-  const far = Math.max(1, ...[...starts.values()].map((s) => Math.hypot(s.dx, s.dy)));
-  for (const [k, s] of starts) {
-    const [x, y] = k.split(',').map(Number);
-    if (s.slide) { s.delay = 0; s.drop = 0.8; continue; }
-    // (v36: a clear ripple, lower pieces first and columns a little apart,
-    // and a longer flight for every piece, so the board does not drop as one
-    // block and each drop is drawn over enough frames to look smooth.)
-    s.delay = FALL_RIPPLE * (1 - y / Math.max(1, board.rows - 1)) + FALL_COLUMN_SPREAD * (((x * 7) % 5) / 5);
-    s.drop = FALL_FLIGHT + 0.2 * Math.sqrt(Math.hypot(s.dx, s.dy) / far);
-  }
   // An early move: its two pieces slide as soon as both are down, while
   // others are still in the air.
   let slide = null; // { a, b, from } (from = when it began, in ms)
@@ -636,7 +687,7 @@ async function playFall(step, drawFrame, T, early, swapMs, live) {
     if (!slide && act && act.type === 'swap') {
       const down = (p) => {
         const s = starts.get(key(p.x, p.y));
-        return !s || now >= (s.delay + s.drop) * ms;
+        return !s || now >= s.delay + s.flight;
       };
       if (down(act.a) && down(act.b)) slide = { a: act.a, b: act.b, from: now };
     }
@@ -647,24 +698,41 @@ async function playFall(step, drawFrame, T, early, swapMs, live) {
     offsets.set(key(b.x, b.y), { dx: (a.x - b.x) * p, dy: (a.y - b.y) * p });
   };
   await tween(ms, (t) => {
+    const now = t * ms;
     for (const [k, s] of starts) {
-      const f = clamp01((t - s.delay) / s.drop);
-      const left = 1 - (FALL_START_SPEED * f + (1 - FALL_START_SPEED) * f * f); // moving at once, speeding up
+      const age = now - s.delay;
+      if (s.slide) {
+        const f = clamp01(age / Math.max(1, s.flight));
+        const e = 1 - f * f * (3 - 2 * f);
+        offsets.set(k, { dx: s.dx * e, dy: s.dy * e, sx: 1, sy: 1 });
+        continue;
+      }
+      const d = Math.hypot(s.dx, s.dy);
+      let left = 1; // share of the way still to go
       let sx = 1;
       let sy = 1;
-      if (s.slide) { const e = 1 - f * f * (3 - 2 * f); offsets.set(k, { dx: s.dx * e, dy: s.dy * e, sx: 1, sy: 1 }); continue; }
-      if (f < 1) { sx = 1 - 0.07 * f; sy = 1 + 0.1 * f; } // stretched by its speed
-      else {
-        const u = clamp01((t - s.delay - s.drop) / Math.max(0.05, 1 - s.delay - s.drop));
-        const w = Math.cos(u * Math.PI * 2.5) * (1 - u) * (1 - u); // a damped spring
-        sx = 1 + 0.17 * w;
-        sy = 1 - 0.2 * w;
+      if (age > 0 && age < s.flight && d > 0) {
+        const at = fallAt(age / 1000 / scale);
+        left = Math.max(0, 1 - at.d / d);
+        // stretched a little by its speed
+        const st = clamp01(at.v / LAND_HARD);
+        sx = 1 - 0.06 * st; sy = 1 + 0.09 * st;
+      } else if (age >= s.flight) {
+        left = 0;
+        const u = clamp01((age - s.flight) / Math.max(1, s.land));
+        const w = Math.sin(u * Math.PI * 2) * Math.exp(-3.2 * u) * (1 - u); // squash, a small overshoot, rest
+        const amp = LAND_SQUASH * s.impact;
+        // the stretch it fell with eases out over the first part of the
+        // landing (no one-frame snap back to round)
+        const carry = s.stretch * (1 - clamp01(u / 0.2));
+        sx = 1 - 0.06 * carry + amp * 0.85 * w;
+        sy = 1 + 0.09 * carry - amp * w;
       }
       offsets.set(k, { dx: s.dx * left, dy: s.dy * left, sx, sy });
     }
-    for (const g of ghosts) g.scale = 1 - t;
+    for (const gh of ghosts) gh.scale = 1 - t;
     for (const f of flashes) f.alpha = (f.peak ?? 1) * (1 - t);
-    slideStep(t * ms);
+    slideStep(now);
     drawFrame(board, { offsets, ghosts, flashes });
   });
   // If the slide began late, let it finish.

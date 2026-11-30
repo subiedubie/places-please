@@ -874,7 +874,12 @@ export function createEvents(session, onChange) {
   // one of them, otherwise 'done' or 'home'.
   function autoShow(result) {
     if (!autoShowOn(session.save)) return Promise.resolve('done');
-    const items = pickShows(result && result.eventLines, (id) => getDetail(id, now()), (kind) => Boolean(GAMES[kind]));
+    // (how many levels each every-N screen has waited: kept in the save's
+    // settings, whose extra keys survive a reload)
+    const set = session.save.settings || (session.save.settings = {});
+    const counts = set.autoShowCounts && typeof set.autoShowCounts === 'object' ? set.autoShowCounts : (set.autoShowCounts = {});
+    const items = pickShows(result && result.eventLines, (id) => getDetail(id, now()), (kind) => Boolean(GAMES[kind]), undefined, counts);
+    safe(() => session.saveNow(), null);
     if (!items.length) return Promise.resolve('done');
     return runShows(items, (item, stop) => {
       let screen = null;

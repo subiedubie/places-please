@@ -110,3 +110,19 @@ test('a screen that does not open is skipped; nothing open = done', async () => 
   assert.equal(await done, 'done');
   assert.equal(await runShows([], () => null), 'done');
 });
+
+test('the bullseye opens by itself only every 10th level that moved it (v42)', () => {
+  const v = { ...views, bull: { game: { kind: 'archery' } } };
+  const counts = {};
+  const shown = [];
+  for (let n = 1; n <= 25; n++) {
+    const out = pickShows([line('bull'), line('walk')], (id) => v[id] || null, () => true, AUTOSHOW, counts);
+    if (out.some((s) => s.kind === 'archery')) shown.push(n);
+    assert.ok(out.some((s) => s.kind === 'firewalk')); // the others still show every time
+  }
+  assert.equal(AUTOSHOW.every.archery, 10);
+  assert.deepEqual(shown, [10, 20]);
+  assert.equal(counts.archery, 5);
+  // without a counts object (old callers), every level shows it
+  assert.equal(pickShows([line('bull')], (id) => v[id] || null).length, 1);
+});

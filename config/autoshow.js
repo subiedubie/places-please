@@ -43,6 +43,14 @@ export const AUTOSHOW = {
     pass: 'off',     // the Season: keys show on Home
   },
 
+  // Some screens open by themselves only once every this many levels that
+  // moved them (the other levels just add to the "+3" on Home). The
+  // bullseye waits for 10 winning levels, so the arrows pile up and there
+  // are enough to have fun shooting.
+  every: {
+    archery: 10,
+  },
+
   // Who goes first when more moved than `max` allows.
   order: [
     'firewalk', 'dig', 'tour', 'lanes', 'pursuit', 'balloon', 'pinata',

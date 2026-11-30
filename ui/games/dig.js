@@ -11,11 +11,37 @@ import {
   ease, clamp01, lerp, TAU, drawPrompt,
 } from './kit.js';
 import { seenNote } from './showkit.js';
+import { DIG_FRAMES } from '../../art/dig.js';
 
 // ---- Feel (tunable) ----
 const SWING_S = 0.2;      // the hammer's swing, seconds
 const CHAIN_GAP_S = 0.06; // a slide: the next swing starts this long after a hit
 const CHUNK_LIFE_S = 0.9; // how long the broken pieces tumble
+
+// The blocks and holes are pictures rendered in Blender (tools/art/
+// digblocks.py, packed into art/dig.webp). Until the sheet has loaded, or
+// if it is missing, the older flat drawing below is used.
+let digSheet = null;
+let digLoading = null;
+function loadDigArt() {
+  if (digSheet || digLoading || typeof Image === 'undefined') return;
+  digLoading = new Promise((done) => {
+    const img = new Image();
+    img.onload = () => { digSheet = img; done(true); };
+    img.onerror = () => done(false);
+    img.src = new URL('../../art/dig.webp', import.meta.url).href;
+  });
+}
+function digPic(ctx, name, x, y, s, alpha = 1) {
+  const f = DIG_FRAMES[name];
+  if (!digSheet || !f) return false;
+  if (alpha <= 0) return true;
+  const a = ctx.globalAlpha;
+  ctx.globalAlpha = a * alpha;
+  ctx.drawImage(digSheet, f[0], f[1], f[2], f[3], x, y, s, s);
+  ctx.globalAlpha = a;
+  return true;
+}
 
 const GEM_TINT = ['#ffb21a', '#ff3a5a', '#3a7bff', '#18c060', '#a64bff'];
 
@@ -70,6 +96,18 @@ function bigGem(ctx, color, x, y, w, h, glow = 0) {
 // One stone block. `seed` gives each its own cracks and colour.
 function stone(ctx, x, y, s, seed, hurt = 0) {
   const r = (n) => { const v = Math.sin(seed * 12.9898 + n * 78.233) * 43758.5453; return v - Math.floor(v); };
+  if (digSheet) {
+    const k = Math.floor(r(2) * 4) % 4;
+    // a soft shadow under the block, then the block, then its cracks
+    ctx.save();
+    ctx.fillStyle = 'rgba(20,6,0,.45)';
+    rr(ctx, x + s * 0.06, y + s * 0.1, s * 0.9, s * 0.9, s * 0.16);
+    ctx.fill();
+    ctx.restore();
+    digPic(ctx, `block-${k}`, x, y, s);
+    if (hurt > 0) digPic(ctx, `crack-${k}`, x, y, s, Math.min(1, hurt * 1.4));
+    return;
+  }
   ctx.save();
   const inset = s * 0.04;
   const g = ctx.createLinearGradient(x, y, x, y + s);
@@ -118,6 +156,7 @@ function stone(ctx, x, y, s, seed, hurt = 0) {
 }
 
 function hole(ctx, x, y, s) {
+  if (digPic(ctx, 'hole', x, y, s)) return;
   ctx.save();
   const g = ctx.createRadialGradient(x + s / 2, y + s * 0.45, s * 0.05, x + s / 2, y + s / 2, s * 0.7);
   g.addColorStop(0, '#5a3418');
@@ -137,6 +176,7 @@ export function openDig(api) {
   let v = api.view();
   if (!v || !v.game) return null;
   const g = openGame({ title: v.title, top: '#4a1a6e', bottom: '#1a0622' });
+  loadDigArt();
   const fx = [];
   const words = [];
   let swing = null; // { cell, age }
