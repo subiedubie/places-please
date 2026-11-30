@@ -6,7 +6,7 @@
 // config/album.js.
 // Kept in the save as:
 //   save.album = { month: '2026-11', seed, opened, owned: { 'set-card': count },
-//                  setsPaid: [set numbers], grandPaid, dry (packs in a row with no new card),
+//                  setsPaid: [set numbers], grandPaid, dry (packs in a row with no new card), points (card points),
 //                  ask: { s, c, at, arrivesAt, from, ok, done } | null }
 import { ALBUM } from '../config/album.js';
 import { monthAt, MINUTE, HOUR } from './events/calendar.js';
@@ -35,6 +35,7 @@ export function createAlbum(getSave, rewards, config = ALBUM, team = null, count
     const a = save.album;
     if (!a.owned || typeof a.owned !== 'object') a.owned = {};
     if (!Array.isArray(a.setsPaid)) a.setsPaid = [];
+    if (typeof a.points !== 'number') a.points = extraStars(a); // (v53) card points
     // A card you asked for arrives.
     if (a.ask && !a.ask.done && now >= a.ask.arrivesAt) {
       a.ask.done = true;
@@ -117,35 +118,67 @@ export function createAlbum(getSave, rewards, config = ALBUM, team = null, count
     return plain[Math.floor(pick * plain.length) % plain.length];
   }
 
+  const plainMissing = (a) => config.sets.some((set, s) => set.cards.some((_, c) => !isGold(c) && !have(a, s, c)));
+  const goldMissing = (a) => config.sets.some((set, s) => !have(a, s, config.goldCard));
+  const missingAny = (a) => plainMissing(a) || goldMissing(a);
+  // Card points you already had from extra copies, for albums begun before v53.
+  const extraStars = (a) => config.sets.reduce((sum, set, s) => sum + set.stars.reduce((t, st, c) => t + Math.max(0, have(a, s, c) - 1) * st, 0), 0);
+
+  // One pack. kind: 'plain', 'gold' (from the big wins) or 'sure' (bought
+  // with card points).
+  function openOne(now, kind) {
+    const a = book(now);
+    const r = rng(hash(a.seed, 'pack', a.opened));
+    // (v53) whether this ordinary pack holds a gold card (its own roll, so the
+    // other draws stay the same as before)
+    const goldRoll = rng(hash(a.seed, 'goldroll', a.opened))();
+    a.opened++;
+    const gold = kind === 'gold';
+    const [lo, hi] = gold ? config.goldPackSize : config.packSize;
+    const size = lo + Math.floor(r() * (hi - lo + 1));
+    const goldLast = gold || (kind === 'plain' && goldRoll < (config.goldInPack || 0));
+    const cards = [];
+    // (v52) NO DRY SPELLS: after dryPacks packs in a row with no new card,
+    // the next pack's last ordinary card is always one you are missing.
+    const lastPlain = goldLast ? size - 2 : size - 1;
+    const owed = (a.dry || 0) >= (config.dryPacks ?? Infinity);
+    // A sure pack: its last card is new; gold only when no ordinary card is missing.
+    const sureGold = kind === 'sure' && !plainMissing(a);
+    for (let i = 0; i < size; i++) {
+      const last = i === size - 1;
+      const goldNow = (goldLast && last) || (sureGold && last);
+      const force = (kind === 'sure' && last) || (owed && i === lastPlain && !cards.some((c) => c.isNew));
+      const p = draw(a, r, gold ? config.goldStarWeights : config.starWeights, goldNow, force);
+      const isNew = !have(a, p.s, p.c);
+      a.owned[cardId(p.s, p.c)] = have(a, p.s, p.c) + 1;
+      if (!isNew) a.points = (a.points || 0) + p.stars * (config.pointsPerStar || 1);
+      cards.push(cardOut(a, p.s, p.c, isNew));
+    }
+    // A pack counts as dry only while some ordinary card is still missing.
+    a.dry = cards.some((c) => c.isNew && !c.gold) || !plainMissing(a) ? 0 : (a.dry || 0) + 1;
+    if (count) count('cards', cards.length);
+    payFinished(a, now);
+    return cards;
+  }
+
   const api = {
     // Open one pack (gold = a gold pack). Returns the cards drawn:
     //   [{ setIndex, cardIndex, set, name, stars, gold, isNew, count, setHave }]
     // A finished set or album puts its prize in the tray, once.
     openPack(now, gold = false) {
+      return openOne(now, gold ? 'gold' : 'plain');
+    },
+
+    // (v53) CARD POINTS: every extra copy you draw adds its stars to your
+    // card points. At config.sureCost points you can open a SURE PACK: an
+    // ordinary pack whose last card is always one you are missing (a gold
+    // card once every ordinary card is in). Returns the cards, or null if
+    // there are too few points or nothing is missing.
+    openSurePack(now) {
       const a = book(now);
-      const r = rng(hash(a.seed, 'pack', a.opened));
-      a.opened++;
-      const [lo, hi] = gold ? config.goldPackSize : config.packSize;
-      const size = lo + Math.floor(r() * (hi - lo + 1));
-      const cards = [];
-      // (v52) NO DRY SPELLS: after dryPacks packs in a row with no new card,
-      // the next pack's last ordinary card is always one you are missing.
-      const lastPlain = gold ? size - 2 : size - 1;
-      const owed = (a.dry || 0) >= (config.dryPacks ?? Infinity);
-      for (let i = 0; i < size; i++) {
-        const goldNow = gold && i === size - 1; // the last card of a gold pack is gold
-        const force = owed && i === lastPlain && !cards.some((c) => c.isNew);
-        const p = draw(a, r, gold ? config.goldStarWeights : config.starWeights, goldNow, force);
-        const isNew = !have(a, p.s, p.c);
-        a.owned[cardId(p.s, p.c)] = have(a, p.s, p.c) + 1;
-        cards.push(cardOut(a, p.s, p.c, isNew));
-      }
-      // A pack counts as dry only while some ordinary card is still missing.
-      const plainMissing = config.sets.some((set, s) => set.cards.some((_, c) => !isGold(c) && !have(a, s, c)));
-      a.dry = cards.some((c) => c.isNew && !c.gold) || !plainMissing ? 0 : (a.dry || 0) + 1;
-      if (count) count('cards', cards.length);
-      payFinished(a, now);
-      return cards;
+      if ((a.points || 0) < config.sureCost || !missingAny(a)) return null;
+      a.points -= config.sureCost;
+      return openOne(now, 'sure');
     },
 
     // Ask your company for card (s, c). Only a missing, non-gold card, and
@@ -214,6 +247,7 @@ export function createAlbum(getSave, rewards, config = ALBUM, team = null, count
       return {
         month: a.month, sets, owned, total, grandPrize: config.grandPrize, endsAt: monthAt(now).end,
         ask, canAskAt, askHours: config.requestHours, asks,
+        points: a.points || 0, sureCost: config.sureCost, canSure: (a.points || 0) >= config.sureCost && missingAny(a),
       };
     },
   };

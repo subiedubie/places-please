@@ -47,16 +47,19 @@ test('draws are deterministic by seed', () => {
   for (const pack of da) assert.ok(pack.length >= ALBUM.packSize[0] && pack.length <= ALBUM.packSize[1]);
 });
 
-test('rare cards are rarer; extra copies are kept; gold cards only in gold packs', () => {
+test('rare cards are rarer; extra copies are kept; (v53) some ordinary packs hold a gold card', () => {
   const { album } = setup();
   const seen = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+  let goldPacks = 0;
   for (let i = 0; i < 400; i++) {
-    for (const card of album.openPack(NOV)) {
-      seen[card.stars]++;
-      assert.equal(card.gold, false);
-    }
+    const cards = album.openPack(NOV);
+    const g = cards.filter((c) => c.gold).length;
+    assert.ok(g <= 1, 'at most one gold card in an ordinary pack');
+    if (g) { goldPacks++; assert.equal(cards[cards.length - 1].gold, true); }
+    for (const card of cards) if (!card.gold) seen[card.stars]++;
   }
   assert.ok(seen[1] > seen[3] && seen[3] > seen[5]);
+  assert.ok(goldPacks > 400 * ALBUM.goldInPack * 0.6 && goldPacks < 400 * ALBUM.goldInPack * 1.4, `gold in ${goldPacks} of 400 packs`);
   const v = album.view(NOV);
   assert.ok(v.sets.some((set) => set.cards.some((c) => c.count > 1)));
   const gold = album.openPack(NOV, true);
@@ -188,4 +191,37 @@ test('finishing a set earns its frame for your icon, kept for good', async () =>
   // a new month: the album starts again, the frame stays
   album.view(Date.parse('2026-12-02T12:00:00'));
   assert.deepEqual(team.view(NOV).frames, [2]);
+});
+
+// (v53) Card points and the sure pack.
+test('extra copies earn card points; 500 buys a pack with a card you are missing', () => {
+  const { save, album } = setup();
+  album.view(NOV);
+  // every ordinary card owned, twice: only gold cards are missing
+  ALBUM.sets.forEach((set, s) => set.cards.forEach((_, c) => { if (c !== ALBUM.goldCard) save.album.owned[`${s}-${c}`] = 2; }));
+  save.album.points = 0;
+  assert.equal(album.openSurePack(NOV), null, 'too few points');
+  const before = album.view(NOV).points;
+  const cards = album.openPack(NOV);
+  const extraStars = cards.filter((c) => !c.isNew).reduce((t, c) => t + c.stars, 0);
+  assert.equal(album.view(NOV).points, before + extraStars * ALBUM.pointsPerStar);
+  save.album.points = ALBUM.sureCost + 10;
+  const sure = album.openSurePack(NOV);
+  const last = sure[sure.length - 1];
+  assert.ok(last.isNew && last.gold, 'the last card is new: a gold card, since nothing else is missing');
+  assert.ok(album.view(NOV).points < 10 + 60, 'the points were spent');
+  // with an ordinary card missing, the sure card is that one
+  delete save.album.owned['3-2'];
+  save.album.points = ALBUM.sureCost;
+  const sure2 = album.openSurePack(NOV);
+  assert.ok(sure2.some((c) => c.isNew && c.setIndex === 3 && c.cardIndex === 2));
+});
+
+test('an album from before v53 starts with points for the extra copies it already has', () => {
+  const { save, album } = setup();
+  album.view(NOV);
+  save.album.owned['0-0'] = 3; // 2 extra 1-star copies
+  save.album.owned['8-7'] = 2; // 1 extra 5-star copy
+  delete save.album.points;
+  assert.equal(album.view(NOV).points, 2 * 1 + 5);
 });

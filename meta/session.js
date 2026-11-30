@@ -290,6 +290,7 @@ export function createSession(storage, { now = () => Date.now(), names = {} } = 
   session.album = (t) => saved(album.view(t));
   session.albumAsk = (s, c, t) => saved(album.ask(s, c, t));
   session.albumGive = (id, t) => saved(album.give(id, t));
+  session.albumSure = (t) => saved(album.openSurePack(t)); // (v53) spend 500 card points
   session.lives = {
     view: (t) => saved(lives.view(t)),
     canPlay: (t) => lives.canPlay(t),

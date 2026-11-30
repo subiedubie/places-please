@@ -22,8 +22,15 @@ export const ALBUM = {
   // the next pack always holds one card you are missing (while any ordinary
   // card is missing). 1 = never two packs in a row without a new card.
   dryPacks: 1,
-  // GOLD CARDS: the last card of every set has a gold frame. Gold cards come
-  // only from gold packs, and cannot be asked for or given away.
+  // GOLD CARDS: the last card of every set has a gold frame. Gold packs always
+  // hold one; (v53) an ordinary pack holds one this share of the time
+  // (0.15 = about 1 pack in 7). They cannot be asked for or given away.
+  goldInPack: 0.15,
+  // CARD POINTS (v53): every extra copy you draw adds its stars x this to your
+  // card points. At sureCost points you can open a SURE PACK, whose last card
+  // is always one you are missing (a gold card once every other card is in).
+  pointsPerStar: 1,
+  sureCost: 500,
   goldCard: 8,
   // ASKING FOR A CARD: once every this many hours, you may ask your company
   // for one card you are missing. A castmate sends it this many minutes

@@ -1437,6 +1437,26 @@ export function createEvents(session, onChange) {
     return icon(px, (ctx, s) => drawFramed(ctx, AVATAR[avatar] || '🎭', frame, s / 2, s / 2, s / 2 - 1, locked), label);
   }
 
+  // (v53) CARD POINTS: extra copies add their stars; 500 opens a sure pack.
+  function pointsBox(album) {
+    const box = h('div', 'card ev-points');
+    const cost = album.sureCost || 500;
+    const pts = album.points || 0;
+    box.appendChild(h('div', 'label', 'Card points'));
+    box.appendChild(progressBar(Math.min(pts, cost), cost));
+    box.appendChild(h('p', 'note', 'Every extra card adds its stars. At ' + num(cost) + ' points, open a pack with at least one card you are missing (a gold card once you have all the others).'));
+    const b = h('button', 'btn ' + (album.canSure ? 'primary' : 'quiet'), album.canSure ? `Open a pack for ${num(cost)} points` : pts >= cost ? 'Album complete' : `${num(cost - pts)} more points`);
+    b.type = 'button';
+    b.disabled = !album.canSure;
+    b.onclick = () => {
+      const cards = safe(() => session.albumSure?.(now()), null);
+      changed();
+      if (cards && cards.length) openPacks([{ gold: false, cards }], () => { changed(); openAlbum(); });
+    };
+    box.appendChild(b);
+    return box;
+  }
+
   function askBox(album, t) {
     const box = h('div', 'card ev-ask');
     box.appendChild(h('div', 'label', 'Ask your company'));
@@ -1532,6 +1552,7 @@ export function createEvents(session, onChange) {
           grand.appendChild(renderReward(album.grandPrize, 24));
           body.appendChild(grand);
         }
+        body.appendChild(pointsBox(album, t));
         body.appendChild(askBox(album, t));
         const asks = asksBox(album);
         if (asks) body.appendChild(asks);
