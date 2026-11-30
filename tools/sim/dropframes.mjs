@@ -9,10 +9,14 @@
 //   jump      the biggest change in a piece's speed from one frame to the
 //             next while it falls (cells per frame)
 //   snap      the biggest one-frame change in a piece's squash or stretch
-//   node tools/sim/dropframes.mjs [levels=40] [moves=6] [speed=normal]
+//   node tools/sim/dropframes.mjs [levels=40] [moves=6] [speed=normal] [jitterMs=0]
 let now = 0;
 const raf = [];
-globalThis.performance = { now: () => now };
+// JITTER (ms, 5th argument): the frame code runs up to this long after the
+// frame's own time, a different amount each frame, as on a phone.
+const JITTER = Number(process.argv[5] || 0);
+let late = 0;
+globalThis.performance = { now: () => now + late };
 globalThis.requestAnimationFrame = (fn) => raf.push(fn);
 
 const { theme } = await import('../../config/theme.js');
@@ -30,6 +34,7 @@ const FRAME = 1000 / 60;
 
 const tick = async () => {
   now += FRAME;
+  late = Math.random() * JITTER;
   const fns = raf.splice(0);
   for (const f of fns) f(now);
   for (let i = 0; i < 4; i++) await new Promise((r) => setImmediate(r));

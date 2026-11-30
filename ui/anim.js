@@ -35,16 +35,26 @@ export function wait(ms) {
 // throws, the animation is cut short but still FINISHES: an error inside a
 // frame callback would otherwise leave the promise waiting forever, and the
 // gems it was moving would never count as at rest again (the board froze).
+// (v46) Time is read from the frame's own timestamp (the one the browser
+// hands requestAnimationFrame), not from the moment the code happens to run:
+// on a phone that moment wanders by several ms from frame to frame, which
+// made fast-falling pieces judder. A tween begun inside a frame starts on
+// that frame's time, so one motion follows the last with no seam.
+let frameTs = null; // the timestamp of the frame being drawn, or null
+const clockNow = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 export function tween(ms, step) {
   return new Promise((done) => {
     const safe = (t) => { try { step(t); return true; } catch (err) { console.error(err); return false; } };
     if (!(ms > 0)) { safe(1); done(); return; }
     const hasRaf = typeof requestAnimationFrame === 'function';
-    const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
-    const t0 = now();
+    const real = clockNow();
+    // (within 10 ms of a frame = begun by that frame's code, or just after it)
+    const t0 = frameTs !== null && real - frameTs >= 0 && real - frameTs < 10 ? frameTs : real;
     const next = (fn) => (hasRaf ? requestAnimationFrame(fn) : setTimeout(fn, 16));
-    function tick() {
-      const t = Math.min(1, (now() - t0) / ms);
+    function tick(ts) {
+      const at = typeof ts === 'number' && Number.isFinite(ts) && hasRaf ? ts : clockNow();
+      frameTs = at;
+      const t = Math.min(1, Math.max(0, at - t0) / ms);
       if (!safe(t)) { done(); return; }
       if (t < 1) next(tick); else done();
     }
