@@ -22,7 +22,8 @@ import { createShopUi } from './shop.js';
 import { fx } from './fx.js';
 import { flyTo } from './fly.js';
 import { initHelp, showLevelIntro } from './help.js'; // rule cards, "?" and How to play
-import { startWatch, markersOf, updateWatch } from './watch.js'; // side games counted on the board
+import { startWatch, markersOf, updateWatch } from './watch.js';
+import { initFrameCheck, frameCheckOn, setFrameCheck } from './framecheck.js'; // Settings: Smoothness check (v49) // side games counted on the board
 import { maybeOfferRescue } from './games/rescue.js'; // Save the Violinist, offered now and then
 
 // Copy the colors from config/theme.js into the page, so that file is the
@@ -527,6 +528,11 @@ $('level-quit').onclick = async () => {
 };
 
 $('settings-update').onclick = () => updateNow();
+// Smoothness check (v49): reports, after each move, how evenly frames were drawn.
+initFrameCheck(() => Boolean(onLevel && (busy || live.active())));
+function showFrameCheckButton() { const b = $('settings-framecheck'); if (b) b.textContent = frameCheckOn() ? 'Turn off' : 'Turn on'; }
+$('settings-framecheck').onclick = () => { setFrameCheck(!frameCheckOn()); showFrameCheckButton(); };
+showFrameCheckButton();
 $('speed-normal').onclick = () => { session.setSetting('speed', 'normal'); ui.settings(session, ''); };
 $('speed-fast').onclick = () => { session.setSetting('speed', 'fast'); ui.settings(session, ''); };
 $('autoshow-on').onclick = () => { session.setSetting('autoShow', true); ui.settings(session, ''); };

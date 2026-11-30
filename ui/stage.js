@@ -12,6 +12,11 @@ import { fx } from './fx.js';
 const SHARDS = 9;            // pieces a gem breaks into
 const MAX_PARTICLES = 420;   // most loose bits on screen at once
 const IDLE_SPARKLE_MS = 700; // a glint on a random gem about this often
+// (v49) The board is drawn at most at 2 pixels per point. An iPhone's screen
+// has 3, which means 2.25 times the pixels to fill every frame for a
+// difference the eye cannot see at gem size; the extra work made the phone
+// skip frames while pieces fell (judder). Raise to 3 to go back.
+const MAX_DPR = 2;
 const DIM = 0.42;            // how dark the board goes behind a power-up going off
 
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -563,7 +568,7 @@ export async function createStage(canvas, theme) {
   return {
     // The canvas changed size. Returns its size on the page.
     fit() {
-      dpr = Math.min(3, window.devicePixelRatio || 1);
+      dpr = Math.min(MAX_DPR, window.devicePixelRatio || 1);
       const w = Math.max(1, canvas.clientWidth);
       const h = Math.max(1, canvas.clientHeight);
       renderer.resize(w, h, dpr);
