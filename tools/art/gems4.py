@@ -17,7 +17,7 @@ COLORS = {
     # Body colours calibrated so the middle of each finished gem measures
     # as the hex in its comment.
     'gem0': ('#54360a', '#dc8d19', '#efcc98'),   # topaz: yellow (lightest), shows as #ffd21f
-    'gem1': ('#310d0b', '#82211d', '#c79b99'),   # ruby: bright warm red (not blood-dark), shows as #ec2a24
+    'gem1': ('#3d1512', '#b8423a', '#e0b0ab'),   # ruby: LIGHT clear red since v47 (darker reds read as blood on the iPhone), shows as #f6665b
     'gem2': ('#0d194e', '#2341cc', '#9caae8'),   # sapphire: his Blue 3, shows as #2f6bff
     'gem3': ('#0a2b10', '#1a722b', '#98c0a0'),   # emerald: green, shows as #12c43a
     'gem4': ('#241e33', '#5f4e87', '#b7afc9'),   # amethyst: LAVENDER since v40 (was purple #6c1fd2), shows as #9d7bec
@@ -25,7 +25,7 @@ COLORS = {
 # How much a stone glows from inside, and how much its colour is pushed
 # afterwards, where it differs from the usual .04 and 1.3.
 GLOW = {}
-SATURATION = {'gem1': 0.95}  # Ruby at 73% colour strength (his pick, 29 Nov. 2026: 85% was not soft enough)
+SATURATION = {'gem1': 1.0}  # v47: ruby body colour made lighter instead of duller (29 Nov. 2026)
 
 
 def rounded(pts, r, seg=4):
