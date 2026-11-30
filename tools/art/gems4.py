@@ -25,7 +25,7 @@ COLORS = {
 # How much a stone glows from inside, and how much its colour is pushed
 # afterwards, where it differs from the usual .04 and 1.3.
 GLOW = {}
-SATURATION = {'gem1': 1.1}  # v43: Ruby at 85% colour strength (his pick, 29 Nov. 2026: Option 1)
+SATURATION = {'gem1': 0.95}  # Ruby at 73% colour strength (his pick, 29 Nov. 2026: 85% was not soft enough)
 
 
 def rounded(pts, r, seg=4):
