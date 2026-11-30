@@ -6,7 +6,7 @@
 // config/album.js.
 // Kept in the save as:
 //   save.album = { month: '2026-11', seed, opened, owned: { 'set-card': count },
-//                  setsPaid: [set numbers], grandPaid,
+//                  setsPaid: [set numbers], grandPaid, dry (packs in a row with no new card),
 //                  ask: { s, c, at, arrivesAt, from, ok, done } | null }
 import { ALBUM } from '../config/album.js';
 import { monthAt, MINUTE, HOUR } from './events/calendar.js';
@@ -60,6 +60,9 @@ export function createAlbum(getSave, rewards, config = ALBUM, team = null, count
       if (setDone(a, s) && !a.setsPaid.includes(s)) {
         a.setsPaid.push(s);
         rewards.add(config.setReward, `${set.name} complete`, config.title, now);
+        // (v52) A finished set also gives you its frame for your icon, kept
+        // for good (the album starts again each month; frames do not).
+        if (team && team.addFrame) team.addFrame(s, now);
       }
     });
     if (!a.grandPaid && config.sets.every((_, s) => setDone(a, s))) {
@@ -70,12 +73,15 @@ export function createAlbum(getSave, rewards, config = ALBUM, team = null, count
 
   // Draw one card: pick its stars by weight, then a card of those stars,
   // missing cards more likely. goldOnly: draw a gold card (else never gold).
-  function draw(a, r, weights, goldOnly) {
+  // onlyMissing: draw only from the cards you do not have yet.
+  function draw(a, r, weights, goldOnly, onlyMissing = false) {
     const pool = [];
     config.sets.forEach((set, s) => set.stars.forEach((stars, c) => {
       if (goldOnly ? !isGold(c) : isGold(c)) return;
+      if (onlyMissing && have(a, s, c)) return;
       pool.push({ s, c, stars });
     }));
+    if (!pool.length) return draw(a, r, weights, goldOnly, false);
     // Each card's chance: its star weight shared among the cards of that
     // rating, times newCardBoost if you do not have it yet.
     const per = {};
@@ -122,13 +128,21 @@ export function createAlbum(getSave, rewards, config = ALBUM, team = null, count
       const [lo, hi] = gold ? config.goldPackSize : config.packSize;
       const size = lo + Math.floor(r() * (hi - lo + 1));
       const cards = [];
+      // (v52) NO DRY SPELLS: after dryPacks packs in a row with no new card,
+      // the next pack's last ordinary card is always one you are missing.
+      const lastPlain = gold ? size - 2 : size - 1;
+      const owed = (a.dry || 0) >= (config.dryPacks ?? Infinity);
       for (let i = 0; i < size; i++) {
         const goldNow = gold && i === size - 1; // the last card of a gold pack is gold
-        const p = draw(a, r, gold ? config.goldStarWeights : config.starWeights, goldNow);
+        const force = owed && i === lastPlain && !cards.some((c) => c.isNew);
+        const p = draw(a, r, gold ? config.goldStarWeights : config.starWeights, goldNow, force);
         const isNew = !have(a, p.s, p.c);
         a.owned[cardId(p.s, p.c)] = have(a, p.s, p.c) + 1;
         cards.push(cardOut(a, p.s, p.c, isNew));
       }
+      // A pack counts as dry only while some ordinary card is still missing.
+      const plainMissing = config.sets.some((set, s) => set.cards.some((_, c) => !isGold(c) && !have(a, s, c)));
+      a.dry = cards.some((c) => c.isNew && !c.gold) || !plainMissing ? 0 : (a.dry || 0) + 1;
       if (count) count('cards', cards.length);
       payFinished(a, now);
       return cards;

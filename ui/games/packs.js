@@ -320,3 +320,79 @@ export function openPacks(packs, onDone) {
   };
   return g;
 }
+
+// (v52) YOUR ICON IN A FRAME. Finishing a play's set in the album earns that
+// play's frame: a thick ring in the play's two colours with a gold rim and
+// its emblem at the bottom. set = null draws your icon with no frame.
+//   drawFramed(ctx, '🐷', 3, cx, cy, radius, locked)
+export function drawFramed(ctx, face, set, cx, cy, r, locked = false) {
+  ctx.save();
+  const has = set !== null && set !== undefined;
+  const look = has ? SET_LOOK[set % SET_LOOK.length] : null;
+  const inner = has ? r * 0.72 : r * 0.92;
+  if (has) {
+    // gold rim
+    const rim = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
+    rim.addColorStop(0, '#fff3a8');
+    rim.addColorStop(0.45, '#ffc21a');
+    rim.addColorStop(1, '#a86400');
+    ctx.fillStyle = rim;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, TAU);
+    ctx.fill();
+    // the play's colours
+    const band = ctx.createLinearGradient(cx, cy - r, cx, cy + r);
+    band.addColorStop(0, look.c[0]);
+    band.addColorStop(1, look.c[1]);
+    ctx.fillStyle = band;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r * 0.9, 0, TAU);
+    ctx.fill();
+    // little gold studs round the band
+    ctx.fillStyle = '#ffe27a';
+    for (let k = 0; k < 12; k++) {
+      const a = (k * TAU) / 12;
+      ctx.beginPath();
+      ctx.arc(cx + Math.cos(a) * r * 0.81, cy + Math.sin(a) * r * 0.81, r * 0.035, 0, TAU);
+      ctx.fill();
+    }
+  }
+  // the face's round window
+  ctx.fillStyle = '#fff8ea';
+  ctx.strokeStyle = has ? '#7a4000' : '#c9b8e0';
+  ctx.lineWidth = Math.max(1, r * 0.05);
+  ctx.beginPath();
+  ctx.arc(cx, cy, inner, 0, TAU);
+  ctx.fill();
+  ctx.stroke();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  if (locked) ctx.globalAlpha = 0.35;
+  ctx.font = `${Math.round(inner * 1.25)}px system-ui, "Apple Color Emoji", sans-serif`;
+  ctx.fillText(face, cx, cy + inner * 0.08);
+  ctx.globalAlpha = 1;
+  if (has) {
+    // the play's emblem on a gold medallion at the bottom
+    const my = cy + r * 0.8;
+    const mr = r * 0.27;
+    ctx.fillStyle = '#ffd23a';
+    ctx.strokeStyle = '#7a4000';
+    ctx.lineWidth = Math.max(1, r * 0.04);
+    ctx.beginPath();
+    ctx.arc(cx, my, mr, 0, TAU);
+    ctx.fill();
+    ctx.stroke();
+    ctx.font = `${Math.round(mr * 1.2)}px system-ui, "Apple Color Emoji", sans-serif`;
+    ctx.fillText(look.icon, cx, my + mr * 0.08);
+  }
+  if (locked) {
+    ctx.fillStyle = 'rgba(40,20,70,.55)';
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.font = `${Math.round(r * 0.7)}px system-ui, "Apple Color Emoji", sans-serif`;
+    ctx.fillText('🔒', cx, cy);
+  }
+  ctx.restore();
+}

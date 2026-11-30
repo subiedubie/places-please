@@ -306,6 +306,7 @@ export function createSession(storage, { now = () => Date.now(), names = {} } = 
     view: (t) => saved(team.view(t)),
     requests: (t) => saved(team.openRequests(t)),
     setAvatar: (name, t) => saved(team.setAvatar(name, t)),
+    setFrame: (set, t) => saved(team.setFrame(set, t)),
     askLives: (t) => saved(team.askLives(t)),
     nextLifeAsk: (t) => team.nextLifeAsk(t),
     helped: (id, t) => {

@@ -146,3 +146,46 @@ test('a new album starts on the 1st', () => {
   assert.equal(dec.month, '2026-12');
   assert.equal(dec.owned, 0);
 });
+
+// (v52) No dry spells: never two packs in a row without a new card while an
+// ordinary card is missing, even with only a few rare cards left to find.
+test('never two packs in a row without a new card', () => {
+  const { save, album } = setup();
+  album.view(NOV);
+  // own every ordinary card but three rare ones
+  ALBUM.sets.forEach((set, s) => set.cards.forEach((_, c) => {
+    if (c !== ALBUM.goldCard) save.album.owned[`${s}-${c}`] = 2;
+  }));
+  for (const id of ['2-7', '4-7', '6-4']) delete save.album.owned[id];
+  let dry = 0;
+  let found = 0;
+  for (let p = 0; p < 12 && found < 3; p++) {
+    const fresh = album.openPack(NOV).filter((c) => c.isNew).length;
+    found += fresh;
+    dry = fresh ? 0 : dry + 1;
+    assert.ok(dry < 2, `pack ${p}: two dry packs in a row`);
+  }
+  assert.equal(found, 3, 'all three missing cards came within 12 packs');
+});
+
+test('finishing a set earns its frame for your icon, kept for good', async () => {
+  const { createTeam } = await import('../meta/team.js');
+  const save = { events: { seed: 7 }, album: null, team: null };
+  const paid = [];
+  const rewards = { add: (r, title) => paid.push(title) };
+  const team = createTeam(() => save);
+  const album = createAlbum(() => save, rewards, ALBUM, team);
+  album.view(NOV);
+  ALBUM.sets[2].cards.forEach((_, c) => { save.album.owned[`2-${c}`] = 1; });
+  album.openPack(NOV); // any pack: the finished set is noticed and paid
+  const v = team.view(NOV);
+  assert.deepEqual(v.frames, [2]);
+  assert.equal(v.frame, 2, 'a new frame is put on straight away');
+  team.setFrame(5, NOV); // not earned: ignored
+  assert.equal(team.view(NOV).frame, 2);
+  team.setFrame(null, NOV);
+  assert.equal(team.view(NOV).frame, null);
+  // a new month: the album starts again, the frame stays
+  album.view(Date.parse('2026-12-02T12:00:00'));
+  assert.deepEqual(team.view(NOV).frames, [2]);
+});

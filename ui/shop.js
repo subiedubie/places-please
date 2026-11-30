@@ -1,6 +1,7 @@
 // THE BOX OFFICE on screen: a striped-awning stall with the free gift, today's
 // deal and the shelves. Prices and rules: meta/market.js and config/shop.js.
 import { drawArt, hasArt } from './art.js';
+import { openPacks } from './games/packs.js'; // (v52) bought packs open on the pack screen
 
 // The color of each shelf's cards, in the order of the shelves.
 const SHELF_COLORS = [['#ffb52e', '#e06a00'], ['#5aa8ff', '#1450d0'], ['#c07bff', '#6a1ed0'], ['#3fd68a', '#067a42'], ['#ff7ab8', '#c01468']];
@@ -86,10 +87,15 @@ export function createShopUi({ session, eventUi, confirm, onChange }) {
     const got = session.market.buy(item.id);
     bought = got ? item.id : '';
     if (!got) note = 'Not enough coins for that.';
-    else if (got.cards && got.cards.length) note = 'You got: ' + got.cards.map((c) => c.name + (c.isNew ? ' (new)' : '')).join(', ');
-    else note = `${item.title}: bought.`;
+    else if (got.cards && got.cards.length) {
+      const fresh = got.cards.filter((c) => c.isNew).length;
+      note = `${item.title}: opened. ${got.cards.length} cards, ${fresh} new. They are in your album.`;
+    } else note = `${item.title}: bought.`;
     onChange();
     eventUi.refreshSheet();
+    // (v52) Packs bought here open on the pack screen, like packs you claim,
+    // so you see every card (they used to go straight into the album).
+    if (got && got.packs && got.packs.length) openPacks(got.packs, () => { onChange(); eventUi.refreshSheet(); });
   }
 
   function stand(reward, size, owned) {
@@ -138,9 +144,11 @@ export function createShopUi({ session, eventUi, confirm, onChange }) {
         take.type = 'button';
         take.disabled = !v.gift.ready;
         take.onclick = () => {
-          if (session.market.takeGift()) note = 'Free gift opened.';
+          const g = session.market.takeGift();
+          if (g) note = 'Free gift opened.';
           onChange();
           eventUi.refreshSheet();
+          if (g && g.opened && g.opened.length) openPacks(g.opened, () => { onChange(); eventUi.refreshSheet(); });
         };
         gift.appendChild(take);
         const deal = el('div', 'shop-feature deal');

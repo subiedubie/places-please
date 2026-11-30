@@ -64,13 +64,15 @@ export function createMarket(getSave, rewards, shop = SHOP, drops = DROPS) {
       return rewards.grant(item.reward, now);
     },
 
-    // Take today's free gift. Returns its reward, or null if already taken.
+    // Take today's free gift. Returns its reward (with `opened`: the packs it
+    // opened), or null if already taken.
     takeGift(now) {
       const { gift } = api.view(now);
       if (!gift.ready) return null;
       memory().giftDay = dayNumber(now);
-      rewards.grant(gift.reward, now);
-      return gift.reward;
+      const got = rewards.grant(gift.reward, now);
+      // (v52) the gift's reward, plus the packs it opened (for the pack screen)
+      return { ...gift.reward, opened: (got && got.packs) || [] };
     },
 
     // A level was won or lost: put any boosters it earned in the tray.

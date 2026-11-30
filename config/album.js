@@ -18,6 +18,10 @@ export const ALBUM = {
   newCardBoost: 4,
   // The same for the gold card in a gold pack: nearly always one you lack.
   newGoldBoost: 40,
+  // NO DRY SPELLS (v52): after this many packs in a row with no new card,
+  // the next pack always holds one card you are missing (while any ordinary
+  // card is missing). 1 = never two packs in a row without a new card.
+  dryPacks: 1,
   // GOLD CARDS: the last card of every set has a gold frame. Gold cards come
   // only from gold packs, and cannot be asked for or given away.
   goldCard: 8,
@@ -27,7 +31,9 @@ export const ALBUM = {
   requestHours: 24,
   requestMinutes: [10, 150],
   requestChance: 0.95,
-  // Paid once when all nine cards of a set are owned.
+  // Paid once when all nine cards of a set are owned. Finishing a set also
+  // gives you that play's FRAME for your icon (kept for good; pick it in
+  // Company).
   setReward: { coins: 1000, boosters: { spot: 1, show: 1 } },
 
   // Paid once when all 81 cards are owned.

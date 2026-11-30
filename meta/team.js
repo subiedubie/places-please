@@ -9,7 +9,8 @@
 // Kept in the save as:
 //   save.team = { name, seed, made, helps: { week, count }, avatar,
 //                 asks: { lives: time asked, card: { ... } }, given: [request ids],
-//                 lifeGifts: [times], }
+//                 lifeGifts: [times],
+//                 frames: [set numbers whose frame you have earned], frame: set number | null }
 import { TEAM } from '../config/team.js';
 import { rivalNames } from './events/rivals.js';
 import { hash, rng } from './events/util.js';
@@ -33,6 +34,8 @@ export function createTeam(getSave, config = TEAM) {
     if (!t.helps || t.helps.week !== weekStart(now)) t.helps = { week: weekStart(now), count: 0 };
     if (!t.asks || typeof t.asks !== 'object') t.asks = {};
     if (!Array.isArray(t.given)) t.given = [];
+    if (!Array.isArray(t.frames)) t.frames = [];
+    if (t.frame !== null && t.frame !== undefined && !t.frames.includes(t.frame)) t.frame = null;
     return t;
   }
 
@@ -80,6 +83,8 @@ export function createTeam(getSave, config = TEAM) {
       return {
         name: t.name,
         avatar: t.avatar,
+        frames: t.frames.slice(),
+        frame: t.frame ?? null,
         helps: t.helps.count,
         members: members(t),
         size: config.size + 1,
@@ -97,6 +102,23 @@ export function createTeam(getSave, config = TEAM) {
 
     avatar(now) {
       return box(now).avatar;
+    },
+
+    // (v52) FRAMES for your icon: one per play of the card album, earned by
+    // finishing that play's set. A new frame is put on straight away.
+    addFrame(set, now) {
+      const t = box(now);
+      if (!t.frames.includes(set)) { t.frames.push(set); t.frame = set; }
+    },
+
+    // Wear a frame you have earned, or none (null).
+    setFrame(set, now) {
+      const t = box(now);
+      if (set === null || t.frames.includes(set)) t.frame = set;
+    },
+
+    frame(now) {
+      return box(now).frame ?? null;
     },
 
     // Open requests from castmates right now (yesterday's and today's that

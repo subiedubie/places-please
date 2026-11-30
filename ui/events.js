@@ -25,7 +25,7 @@ import { theme } from '../config/theme.js';
 import { GAMES, useRewardChips } from './games/index.js'; // the side games' own play screens
 import { runShows } from './games/autoshow.js'; // after a level: the side games that moved
 import { pickShows, autoShowOn } from '../meta/autoshow.js';
-import { openPacks, drawCard, SET_LOOK } from './games/packs.js'; // opening card packs
+import { openPacks, drawCard, SET_LOOK, drawFramed } from './games/packs.js'; // opening card packs
 
 // ---- Words and numbers you may want to change ----
 
@@ -529,7 +529,8 @@ export function createEvents(session, onChange) {
     const pic = h('span', 'ev-b-pic');
     const ring = h('span', 'ev-b-ring'); // fills as the event goes on
     ring.style.setProperty('--part', String(o.part || 0));
-    pic.append(ring, eventIcon(o.ev, BADGE_PX));
+    if (o.pic) o.pic.classList.add('ev-b-canvas');
+    pic.append(ring, o.pic || eventIcon(o.ev, BADGE_PX));
     if (o.start) pic.appendChild(h('span', 'ev-b-start', TEXT.start));
     else if (o.bubble) pic.appendChild(h('span', 'ev-b-bubble' + (o.count ? ' count' : '') + ({ '1st': ' p1', '2nd': ' p2', '3rd': ' p3' }[o.bubble] || ''), o.bubble));
     if (o.dot) pic.appendChild(h('span', 'ev-b-dot'));
@@ -617,6 +618,8 @@ export function createEvents(session, onChange) {
         dot: asking > 0,
         count: true,
         time: h('span', 'ev-b-time', 'Company'),
+        // (v52) once you have earned a frame, the button shows you in it
+        pic: team.frame !== null && team.frame !== undefined ? youPic(team.avatar, team.frame, BADGE_PX) : null,
         label: `Your company${asking ? `, ${asking} asking for help` : ''}`,
         onTap: openTeam,
       }));
@@ -1329,6 +1332,37 @@ export function createEvents(session, onChange) {
         av.appendChild(row);
         body.appendChild(av);
 
+        // (v52) Your frame: one for each play you have finished in the album.
+        const fr = h('div', 'card ev-frames');
+        fr.appendChild(h('div', 'label', 'Your frame'));
+        const me = h('div', 'ev-frame-you');
+        me.appendChild(youPic(team.avatar, team.frame, 96, 'You'));
+        fr.appendChild(me);
+        const earned = list(team.frames);
+        fr.appendChild(h('p', 'note', earned.length
+          ? 'Tap a frame to wear it. Finish more plays in the Playbill album to earn more.'
+          : 'Finish a play in the Playbill album (all nine cards) to earn its frame.'));
+        const frow = h('div', 'ev-avatars ev-frame-row');
+        const plays = list(safe(() => getAlbum(t)?.sets, [])).map((x) => x.name);
+        const none = h('button', 'ev-avatar-btn ev-frame-btn' + (team.frame === null || team.frame === undefined ? ' on' : ''));
+        none.type = 'button';
+        none.setAttribute('aria-label', 'No frame');
+        none.appendChild(youPic(team.avatar, null, 52));
+        none.onclick = () => { safe(() => session.team.setFrame(null, now()), null); changed(); };
+        frow.appendChild(none);
+        for (let k = 0; k < SET_LOOK.length; k++) {
+          const got = earned.includes(k);
+          const b = h('button', 'ev-avatar-btn ev-frame-btn' + (team.frame === k ? ' on' : '') + (got ? '' : ' locked'));
+          b.type = 'button';
+          b.setAttribute('aria-label', (plays[k] || `Play ${k + 1}`) + (got ? '' : ', not earned yet'));
+          b.appendChild(youPic(team.avatar, k, 52, '', !got));
+          if (got) b.onclick = () => { safe(() => session.team.setFrame(k, now()), null); changed(); };
+          else b.onclick = () => floatBeside(b, `Finish ${plays[k] || 'this play'}`);
+          frow.appendChild(b);
+        }
+        fr.appendChild(frow);
+        body.appendChild(fr);
+
         // Castmates asking for lives (cards are asked for in the album).
         const asks = getAsks(t).filter((q) => q.kind === 'life');
         const help = h('div', 'card');
@@ -1398,6 +1432,10 @@ export function createEvents(session, onChange) {
     return c;
   }
   const AVATAR = { piggy: '🐷', cat: '🐱', fox: '🦊', owl: '🦉', bunny: '🐰', bear: '🐻', frog: '🐸', panda: '🐼' };
+  // (v52) your icon in a frame (set number, or null for none), as a canvas.
+  function youPic(avatar, frame, px, label = '', locked = false) {
+    return icon(px, (ctx, s) => drawFramed(ctx, AVATAR[avatar] || '🎭', frame, s / 2, s / 2, s / 2 - 1, locked), label);
+  }
 
   function askBox(album, t) {
     const box = h('div', 'card ev-ask');
@@ -1501,6 +1539,7 @@ export function createEvents(session, onChange) {
         // The nine plays, three across: emblem, a bar, the count, and a star
         // once the gold card is in.
         body.appendChild(heading('The nine plays'));
+        body.appendChild(h('p', 'note', 'Finish a play to win its frame for your icon (see Company).'));
         const grid = h('div', 'ev-grid ev-setgrid');
         list(album.sets).forEach((set, i) => {
           const have = ownedIn(set);

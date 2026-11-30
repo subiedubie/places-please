@@ -79,6 +79,10 @@
 .ev-avatar-btn { font-size: 30px; line-height: 1; padding: 6px; border-radius: 14px; border: 3px solid transparent; background: rgba(120, 80, 200, .1); cursor: pointer; }
 .ev-avatar-btn.on { border-color: #ffc83d; background: #fff6d0; box-shadow: 0 3px 0 #b87400; }
 .ev-avatar.small { font-size: 20px; }
+/* (v52) frames for your icon */
+.ev-frame-you { display: flex; justify-content: center; margin: 4px 0 6px; }
+.ev-frame-btn { padding: 3px; border-radius: 50%; line-height: 0; }
+.ev-frame-btn.locked { background: rgba(120, 80, 200, .05); }
 .ev-memrow { display: grid; grid-template-columns: 26px 28px 1fr auto; align-items: center; gap: 6px; padding: 4px 0; border-top: 1px solid rgba(80, 40, 140, .1); font: 15px/1.2 var(--game); }
 .ev-mem-place { color: #8a6ab8; text-align: right; }
 .ev-mem-level { color: #6a5a8a; font-size: 13px; }
