@@ -10,6 +10,10 @@ import { ECONOMY } from '../config/economy.js';
 import { nameFor } from '../config/help.js';
 import { OBSTACLES, DROPPER } from '../config/obstacles.js';
 
+// The end-of-level card: false = just the coins (v43); true = the full list
+// of coin lines and of every side game the level moved (before v43).
+const FINISH_LIST = false;
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 export const EXPORT_REMINDER_DAYS = 14; // remind to export after this many days
 
@@ -310,11 +314,30 @@ export function createScreens(theme) {
       art.textContent = '';
       const name = won ? 'badge-trophy' : 'badge-masks';
       art.appendChild(iconCanvas(120, (ctx) => drawArt(ctx, name, 60, 60, 120, 120)));
-      coinLines(result, $('fin-lines'));
+      // (v43) Only the coins in all: the side games each show what the
+      // level gave them on their own screens right after this, so the long
+      // list of events and rewards is no longer repeated here.
+      // FINISH_LIST = true brings the full list back.
+      const lines = $('fin-lines');
       const more = $('fin-events');
       more.textContent = '';
-      fill(more);
-      more.scrollTop = 0;
+      if (FINISH_LIST) {
+        coinLines(result, lines);
+        fill(more);
+        more.scrollTop = 0;
+      } else {
+        lines.textContent = '';
+        const coins = (result.settlement && result.settlement.coins) || 0;
+        const row = document.createElement('div');
+        row.className = 'line total';
+        const a = document.createElement('span');
+        a.textContent = coins > 0 ? 'Coins' : (won ? 'Coins' : 'No coins this time');
+        const b = document.createElement('span');
+        b.textContent = coins > 0 ? '+' + num(coins) : '';
+        row.append(a, b);
+        lines.appendChild(row);
+      }
+      more.hidden = !FINISH_LIST;
       box.hidden = false;
       const close = () => {
         box.hidden = true;

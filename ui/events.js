@@ -44,6 +44,7 @@ const TEXT = {
   rivalsLabel: 'Rival toughness',
   rivalsNote: "Rivals' speed is fixed when an event starts and never reacts to how you play.",
   grand: 'Grand prize',
+  nextShow: 'Next show', // an empty place on Home, waiting for the next competition
 };
 
 // What each booster is called. A name in config/theme.js (theme.boosters)
@@ -623,6 +624,18 @@ export function createEvents(session, onChange) {
 
     const events = getEvents(t);
     for (const ev of events) grid.appendChild(eventBadge(ev));
+    // (v43 rotation) An empty place: when the next competition comes on.
+    const soon = list(safe(() => session.events?.upcoming?.(t), []));
+    soon.forEach((u, i) => {
+      grid.appendChild(badge({
+        ev: { id: `next-${i}`, type: 'next' },
+        name: TEXT.nextShow,
+        cls: 'ev-next',
+        time: countdown(u.at, '', 'ev-b-time'),
+        label: `${TEXT.nextShow}: the next competition comes on soon`,
+        onTap: () => {},
+      }));
+    });
     if (!events.length) mount.appendChild(h('p', 'note ev-empty', TEXT.noEvents));
     drawShow(events, false);
     fitBadges();

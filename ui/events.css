@@ -351,3 +351,6 @@
 @media (max-height: 700px) {
   .ev-lane-track { height: 150px; }
 }
+
+/* (v43 rotation) an empty place on Home: the next competition's countdown */
+.ev-b.ev-next { opacity: 0.55; filter: grayscale(0.7); pointer-events: none; }

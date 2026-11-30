@@ -127,11 +127,30 @@ export async function playEvents(events, drawFrame, theme, speed, before, early,
     T.squeeze = Math.max(FALL_MIN_SQUEEZE, squeeze);
   }
 
-  for (const [n, step] of steps.entries()) {
+  for (let n = 0; n < steps.length; n++) {
+    const step = steps[n];
     try {
       if (live) live.step(n);
-      if (step.falls.length || step.spawns.length || step.slides.length) await playFall(step, drawFrame, T, early, 90 * k, live);
-      else await playBurst(step, drawFrame, T);
+      if (isFallStep(step)) await playFall(step, drawFrame, T, early, 90 * k, live);
+      else if (canOverlap(step, steps[n + 1])) {
+        // (v43) The pieces above start falling while the matched gems are
+        // still bursting, instead of hanging until the burst is over.
+        const next = steps[n + 1];
+        // (asked: the fall may start; handed: the fall has drawn its first
+        // picture, so the burst stops drawing on its own: no frame is lost)
+        const ctl = { asked: false, handed: false, done: false, last: null };
+        let go = null;
+        const started = new Promise((r) => { go = r; });
+        ctl.go = () => { if (!ctl.asked) { ctl.asked = true; go(); } };
+        const burst = playBurst(step, drawFrame, T, ctl)
+          .catch(() => {})
+          .finally(() => { ctl.done = true; ctl.go(); });
+        await started;
+        n++;
+        if (live) live.step(n);
+        const both = (b, o) => { ctl.handed = true; drawFrame(b, ctl.done || !ctl.last ? o : mergeOverlay(o, ctl.last)); };
+        await Promise.all([playFall(next, both, T, early, 90 * k, live), burst]);
+      } else await playBurst(step, drawFrame, T);
     } catch {
       // If the fancy version trips on an unexpected shape, fall back to
       // simply showing the picture.
@@ -139,6 +158,28 @@ export async function playEvents(events, drawFrame, theme, speed, before, early,
       await pause(T.pop * 0.5);
     }
   }
+}
+
+const isFallStep = (step) => Boolean(step && (step.falls.length || step.spawns.length || step.slides.length));
+
+// May the fall after this burst start before the burst is over? Only for a
+// plain burst of matched gems (no flights, beams or flips), and only if no
+// new power-up made here is about to fall away from where it is born.
+function canOverlap(step, next) {
+  if (!step || !isFallStep(next) || step.act || isFallStep(step)) return false;
+  if (!step.clears.length || step.flies.length || step.effects.length || step.flips.length) return false;
+  const born = new Set(step.powers.map((p) => key(p.at.x, p.at.y)));
+  return !next.falls.some((f) => f && isPos(f.from) && born.has(key(f.from.x, f.from.y)));
+}
+
+// The fall's picture with the burst's loose pieces and sparkles on top.
+function mergeOverlay(o, extra) {
+  const out = { ...(o || {}) };
+  for (const name of ['ghosts', 'flashes', 'sprites', 'fx']) {
+    if (extra[name] && extra[name].length) out[name] = [...(out[name] || []), ...extra[name]];
+  }
+  if (extra.hide && extra.hide.size) out.hide = new Set([...(out.hide || []), ...extra.hide]);
+  return out;
 }
 
 // Wait `ms` in time with the screen's refresh, drawing nothing.
@@ -386,8 +427,14 @@ function hitExtras(hits, before) {
 //      Gems matched into a new power-up slide into its cell instead and the
 //      power-up grows in; gems changed by a Magic Ball combo flip over one
 //      after another.
-async function playBurst(step, drawFrame, T) {
+async function playBurst(step, drawFrame, T, ctl = null) {
   const board = step.board;
+  if (ctl) {
+    // Once the fall has started, it draws; this burst only hands it its
+    // loose pieces and sparkles (see playEvents).
+    const real = drawFrame;
+    drawFrame = (b, o) => { ctl.last = o || null; if (!ctl.handed) real(b, o); };
+  }
   if (step.act) {
     // The curtain comes down, the scene changes, the curtain goes up.
     emit('act');
@@ -525,6 +572,7 @@ async function playBurst(step, drawFrame, T) {
     const ms = t * total;
     const tp = popMs > 0 ? clamp01(ms / popMs) : 1;
     if (tp >= 0.22) shatter();
+    if (ctl && tp >= FALL_OVERLAP) ctl.go();
     for (const p of pops) {
       if (p.gone) continue;
       if (p.into) {
@@ -576,7 +624,7 @@ async function playBurst(step, drawFrame, T) {
 // Distances are in cells, times in seconds, at Normal speed (Fast plays it
 // all quicker, theme.speedFactors).
 const FALL_GRAVITY = 90;      // cells per second, per second
-const FALL_START_SPEED = 5;   // cells per second when a piece lets go (0 = a hang before each drop)
+const FALL_START_SPEED = 2;   // cells per second when a piece lets go (5 in v42: a one-frame lurch; the hang it once hid is gone since v43 starts falls during the burst)
 const FALL_TOP_SPEED = 22;    // it stops speeding up here
 const LAND_S = 0.24;          // the squash and spring back after landing
 const LAND_SQUASH = 0.12;     // how flat a hard landing squashes (a short drop squashes less)
@@ -589,6 +637,9 @@ const SLIDE_S = 0.3;          // a piece sliding sideways (a Stage Left)
 const FALL_MIN_SQUEEZE = 0.55; // a long chain never plays falls faster than this share of their time
 // The share of the pop after which the gems are gone (they vanish at 0.52).
 const POP_END = 0.58;
+// The pieces above start to fall this far into the pop (the gems shatter at
+// 0.22): v43, so nothing hangs over the hole while it bursts.
+const FALL_OVERLAP = 0.22;
 
 // How far (cells) a piece falls in `t` seconds, and how fast it is going.
 function fallAt(t, g = FALL_GRAVITY) {
@@ -659,6 +710,13 @@ export function fallPlan(step, T, live) {
       s.stretch = d > 0 ? clamp01(fallAt(fallTime(d)).v / LAND_HARD) : 0; // how stretched it lands
       s.land = LAND_S * 1000 * scale;
     }
+  }
+  // The first piece lets go at once (a frame with nothing moving between a
+  // pop and its fall read as a stutter, v43).
+  let first = Infinity;
+  for (const s of starts.values()) if (!s.slide && Math.hypot(s.dx, s.dy) > 0) first = Math.min(first, s.delay);
+  for (const s of starts.values()) {
+    if (Number.isFinite(first) && !s.slide) s.delay = Math.max(0, s.delay - first);
     total = Math.max(total, s.delay + s.flight + s.land * LAND_KEEP);
   }
   return { starts, total, scale };

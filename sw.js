@@ -33,6 +33,7 @@ const FILES = [
   './config/obstacles.js',
   './config/rescue.js',
   './config/rivals.js',
+  './config/rotation.js',
   './config/shop.js',
   './config/team.js',
   './config/theme.js',

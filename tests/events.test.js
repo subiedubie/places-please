@@ -21,7 +21,7 @@ const MON = at(2026, 11, 16);
 function setup() {
   const save = defaultSave();
   const rewards = createRewards(() => save);
-  const events = createEvents(() => save, rewards);
+  const events = createEvents(() => save, rewards, EVENTS, null); // (the calendar rules: the rotation has its own tests)
   return { save, rewards, events };
 }
 
@@ -431,13 +431,13 @@ test('session: finish feeds the events and returns eventLines and newRewards', (
   let clock = MON + 9 * HOUR;
   const storage = fakeStorage();
   const session = createSession(storage, { now: () => clock });
-  assert.ok(session.events.list(clock).length >= 8);
+  assert.equal(session.events.list(clock).length, 7); // (v43 rotation: 4 competitions + 3 collectors)
   session.startLevel();
   session.game.status = 'won';
   session.game.tally.fired = { under: 2 };
   const won = session.finish();
   assert.ok(Array.isArray(won.newRewards));
-  assert.ok(won.eventLines.length >= 5);
+  assert.ok(won.eventLines.length >= 3);
   for (const line of won.eventLines) assert.ok(line.title && line.text);
   // A lost level: the next try at it is not a first attempt.
   session.startLevel();
@@ -456,7 +456,7 @@ test('an old save without the new fields still loads', () => {
   assert.equal(session.save.level, 40);
   assert.equal(session.save.settings.rivals, 'even');
   assert.equal(session.save.settings.speed, 'fast');
-  assert.ok(session.events.list(MON + HOUR).length >= 8);
+  assert.equal(session.events.list(MON + HOUR).length, 7);
   assert.deepEqual(session.rewards.tray(MON + HOUR), []);
   assert.equal(session.album(MON + HOUR).total, 81);
 });
@@ -474,7 +474,7 @@ test('a full week of play never throws and leaves a loadable save', () => {
     minutes.forEach((minute, i) => {
       clock = start + minute * MINUTE + i; // + i keeps times apart
       const list = session.events.list(clock);
-      assert.ok(list.length >= 6, `${list.length} events on day ${day}`);
+      assert.ok(list.length >= 3 && list.length <= 7, `${list.length} events on day ${day}`);
       // Press Start on anything on offer, and claim what is in the tray.
       for (const e of list) if (e.state === 'offer') session.events.start(e.id, clock);
       for (const item of session.rewards.tray(clock)) session.rewards.claim(item.id, clock);
@@ -500,5 +500,5 @@ test('a full week of play never throws and leaves a loadable save', () => {
   assert.equal(session.lastWriteOk, true);
   assert.deepEqual(loadSave(storage).save, session.save);
   const again = createSession(storage, { now: () => clock });
-  assert.ok(again.events.list(clock + DAY).length >= 6);
+  assert.ok(again.events.list(clock + DAY).length >= 3);
 });

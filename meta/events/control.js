@@ -97,7 +97,7 @@ export default {
     const base = {};
     for (const k of COUNTERS) base[k] = c[k] || 0;
     inst.data = { base, tasks: [], done: [], own: 0, grand: false, shown: [], shownGrand: false };
-    inst.data.tasks = drawTasks(inst, cfg, runningKeys(inst.startsAt));
+    inst.data.tasks = drawTasks(inst, cfg, ctx && ctx.runningKeys ? ctx.runningKeys() : runningKeys(inst.startsAt));
     inst.data.done = inst.data.tasks.map(() => false);
   },
 

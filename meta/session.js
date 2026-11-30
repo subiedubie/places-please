@@ -270,6 +270,7 @@ export function createSession(storage, { now = () => Date.now(), names = {} } = 
     start: (id, t) => saved(events.start(id, t)),
     act: (id, action, t) => saved(events.act(id, action, t)),
     watch: (t) => events.watch(t),
+    upcoming: (t) => events.upcoming(t), // when the next competitions come on (v43 rotation)
     count: (name, n, t) => saved(events.count(name, n, t)),
   };
   // The Box Office.
