@@ -29,7 +29,7 @@ export const CURVE = {
   colors: {
     early: 4, // number of colors on the early levels
     earlyThroughLevel: 0, // the last level that uses the `early` number
-    later: 5, // number of colors after that
+    later: 4, // number of colors after that (v56: 4, like Royal Match's boards; was 5)
     alwaysLaterFromTier: 2, // tiers this high or higher always use `later`
   },
 
@@ -955,7 +955,17 @@ export const CURVE = {
 
     // Safety rules for every level.
     freeTopRows: 2, // this many rows at the top never hold obstacles, so pieces can enter
-    minOrdinaryShare: 0.4, // at least this share of the board's cells stay ordinary (0.4 = 40%)
+    minOrdinaryShare: 0.3, // at least this share of the board's cells stay ordinary (0.3 = 30%; was 0.4 before v56)
+    // (v56) How much of the board the generator tries to cover with
+    // obstacles, per tier (0.45 = 45% of the playable cells). After the
+    // level's kinds are laid, more of its match-breakable kinds are added
+    // until this share is reached (or nothing more fits safely). Royal
+    // Match's boards in the Dec. 2026 recordings started 58-75% covered.
+    coverGoal: [0.42, 0.52, 0.6, 0.66],
+    // The plain blockers used for that filling, easiest first. A tier uses
+    // the first (tier + 1) of them (tier 0: crates only; tier 2: up to
+    // trunks). They are not targets.
+    coverFill: ['crate', 'hatbox', 'trunk'],
     maxSealedShare: 0.25, // at most this share of the cells may be cut off from falling pieces at the start
     bigBlockMinFedSides: 4, // a big match-only block (Planter, Dovecote) needs at least this many neighbours falling pieces can refill
 

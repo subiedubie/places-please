@@ -446,6 +446,31 @@ function buildObstacles(n, tier, cols, rows, holes, colors, kindLimit, targetLim
     }
   }
 
+  // (v56) Fill up to the tier's cover goal (curve.obstacles.coverGoal) with
+  // plain blockers that are only in the way (like Royal Match's boxes): they
+  // are NOT targets, the level is won without clearing them. The kinds come
+  // from `coverFill`, only those already introduced by this level. An
+  // introduction level is left alone, so the new kind stands out.
+  const goal = Math.floor(playable * ((o.coverGoal || [])[tier] || 0));
+  const fillKinds = (o.coverFill || []).filter((k) => OBSTACLES[k] && intro[k] !== undefined && intro[k] < n);
+  // Never on a sandbag or on the confetti floor.
+  const laid = new Set([...drops, ...floor].map((c) => `${c.x},${c.y}`));
+  if (!introduced && fillKinds.length) {
+    const taken = () => new Set(blockAt.values()).size === 0 ? 0 : [...blockAt.keys()].length;
+    for (let round = 0; round < 12 && taken() < goal && budget > 0; round++) {
+      const kind = fillKinds[rng.int(Math.min(fillKinds.length, 1 + tier))];
+      for (const [x, y] of o.patterns[rng.pick(patternNames)](cols, rows, rng)) {
+        if (taken() >= goal || budget <= 0) break;
+        if (!free(x, y) || laid.has(`${x},${y}`)) continue;
+        const b = { x, y, kind, filler: true };
+        blockAt.set(`${x},${y}`, b);
+        if (!placementIsSafe()) { blockAt.delete(`${x},${y}`); continue; }
+        blocks.push(b);
+        budget--;
+      }
+    }
+  }
+
   return { blocks, drops, floor, rng };
 }
 
@@ -469,6 +494,7 @@ function obstacleTargets(blocks, drops, floor, curve) {
   const b2 = curve.obstacles.batch2 || {};
   const counts = {};
   for (const b of blocks) {
+    if (b.filler) continue; // (v56) only in the way: not a target
     counts[b.kind] = (counts[b.kind] || 0) + 1;
     if (b.inside && b.inside.t === 'block') counts[b.inside.kind] = (counts[b.inside.kind] || 0) + 1;
   }
@@ -598,7 +624,8 @@ function plainLevel(n, curve, options) {
 
   const targets = [];
   let moves = curve.baseMoves[tier];
-  if (blocks.length + drops.length + floor.length > 0) {
+  // (v56) Filler blockers are only in the way; they do not make this an obstacle level.
+  if (blocks.filter((b) => !b.filler).length + drops.length + floor.length > 0) {
     // Obstacle level: clear ALL of every kind on the board (batch 2 has
     // its own counting rules, see obstacleTargets).
     targets.push(...obstacleTargets(blocks, drops, floor, curve));

@@ -64,7 +64,7 @@ test('colors and target counts follow the curve', () => {
     const want = n <= C.earlyThroughLevel && L.tier < C.alwaysLaterFromTier ? C.early : C.later;
     assert.equal(L.colors, want, `level ${n}`);
   }
-  for (let n = 21; n <= 100; n++) assert.equal(generateLevel(n).colors, 5);
+  for (let n = 21; n <= 100; n++) assert.equal(generateLevel(n).colors, CURVE.colors.later); // 4 since v56
   // Levels 1-2 use the small 7x8 board; after that boards are 8 or 9 wide and 9 to 11 tall.
   for (let n = 1; n <= 2; n++) assert.deepEqual([generateLevel(n).cols, generateLevel(n).rows], [7, 8]);
   for (let n = 3; n <= 200; n++) {
@@ -111,6 +111,7 @@ const isPowerOnly = (kind) => O.powerOnlyKinds.includes(kind);
 function kindCounts(L) {
   const counts = {};
   for (const b of L.blocks) {
+    if (b.filler) continue; // (v56) filler blockers are only in the way, never targets
     counts[b.kind] = (counts[b.kind] || 0) + 1;
     if (b.inside && b.inside.t === 'block') counts[b.inside.kind] = (counts[b.inside.kind] || 0) + 1;
   }
@@ -173,7 +174,8 @@ test('obstacles sit on free, playable cells below the top two rows', () => {
       used.add(key(c));
     }
     const playable = L.cols * L.rows - L.holes.length;
-    assert.ok(playable - used.size >= 0.4 * playable, `level ${n} under 40% ordinary cells`);
+    const share = CURVE.obstacles.minOrdinaryShare;
+    assert.ok(playable - used.size >= share * playable, `level ${n} under ${share * 100}% ordinary cells`);
   }
 });
 
