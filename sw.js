@@ -4,7 +4,7 @@
 // To publish an update:
 //   1. run `node tools/update-sw-list.js` (rewrites the list below)
 //   2. raise the version number in CACHE (v1 -> v2 -> ...)
-const CACHE = 'places-please-v53';
+const CACHE = 'places-please-v54';
 
 // The list between the two markers is written by tools/update-sw-list.js.
 // Do not edit it by hand.
@@ -55,6 +55,7 @@ const FILES = [
   './icons/icon-512.png',
   './index.html',
   './levels/generate.js',
+  './levels/reach.js',
   './levels/sets.js',
   './levels/twists.js',
   './manifest.webmanifest',
@@ -138,6 +139,7 @@ const FILES = [
   './ui/help.css',
   './ui/help.js',
   './ui/input.js',
+  './ui/level.css',
   './ui/live.js',
   './ui/main.js',
   './ui/render.js',

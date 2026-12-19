@@ -528,3 +528,26 @@ test('batch 2: target needs match the board; at most 3 targets; moves stay in ra
     assert.ok(Number.isInteger(L.moves) && L.moves >= CURVE.baseMoves[L.tier] && L.moves <= O.extraMoves.cap, `level ${n} moves ${L.moves}`);
   }
 });
+
+// Dec. 2026 (level 463 on the phone): a Dovecote with holes beside it left
+// cells under it that never refilled, and a few blocks could never be
+// reached by a match. Every level must pass the two reach rules.
+import { blocksAreReachable, blockSize as sizeOfBlock } from '../levels/reach.js';
+test('every block a match breaks can be reached, and big blocks have room (levels 1-1200)', () => {
+  const ob = CURVE.obstacles;
+  const isHard = (k) => ob.powerOnlyKinds.includes(k) || k === 'tophat' || k === 'popper' || k === 'curtain';
+  const cellsOf = (b) => {
+    const [w, h] = sizeOfBlock(b);
+    const out = [];
+    for (let dy = 0; dy < h; dy++) for (let dx = 0; dx < w; dx++) out.push([b.x + dx, b.y + dy]);
+    return out;
+  };
+  const bad = [];
+  for (let n = 1; n <= 1200; n++) {
+    const L = generate(n); // the real levels, batch 2 and twists included
+    const holes = new Set(L.holes.map((h) => h.x + ',' + h.y));
+    const board = { cols: L.cols, rows: L.rows, isHole: (x, y) => holes.has(x + ',' + y), blocks: L.blocks };
+    if (!blocksAreReachable(board, cellsOf, isHard, ob.bigBlockMinFedSides)) bad.push(n);
+  }
+  assert.deepEqual(bad, []);
+});

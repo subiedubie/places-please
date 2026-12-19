@@ -957,6 +957,7 @@ export const CURVE = {
     freeTopRows: 2, // this many rows at the top never hold obstacles, so pieces can enter
     minOrdinaryShare: 0.4, // at least this share of the board's cells stay ordinary (0.4 = 40%)
     maxSealedShare: 0.25, // at most this share of the cells may be cut off from falling pieces at the start
+    bigBlockMinFedSides: 4, // a big match-only block (Planter, Dovecote) needs at least this many neighbours falling pieces can refill
 
     // Obstacles that need a power-up to break. They are rationed.
     // (truss and ticketbooth are from batch 2; every cell they cover counts.)

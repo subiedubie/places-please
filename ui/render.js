@@ -11,7 +11,7 @@ import { drawArt, hasArt } from './art.js'; // the rendered pictures
 const TAU = Math.PI * 2;
 const GLOW = 'rgba(255, 255, 255, 0.45)'; // lighter detail drawn on a piece
 const MAX_CELL = 64;                      // cells never get bigger than this
-const BOARD_PAD = 5;                      // free space kept around the board
+const BOARD_PAD = 12;                     // free space kept around the board (v54: room for the gold frame; was 5)
 
 // Match the canvas's real pixel size to its size on the page.
 // Returns { ctx, w, h } with w and h in CSS pixels.
@@ -1973,6 +1973,22 @@ export function drawTray(ctx, board, layout, theme, shade) {
   ctx.fillStyle = ui.boardEdge || ui.text;
   ctx.fill('evenodd');
   ctx.restore();
+  // v54: a gilded frame round the tray (and round every hole): a dark gold
+  // rim, then a band of shaded gold. Half of each line lies outside the
+  // tray; the tray covers the inner half.
+  const band = Math.max(5, cell * 0.17);
+  const W = board.cols * cell;
+  const H = board.rows * cell;
+  const gold = ctx.createLinearGradient(originX, originY, originX + W, originY + H);
+  [['0', '#f8db7a'], ['0.3', '#c48c2c'], ['0.5', '#f7d877'], ['0.75', '#bd8429'], ['1', '#f5d470']].forEach(([at, c]) => gold.addColorStop(Number(at), c));
+  traceTray(ctx, board, layout);
+  ctx.strokeStyle = ui.boardEdge || ui.text;
+  ctx.lineWidth = band * 2 + 3;
+  ctx.stroke();
+  traceTray(ctx, board, layout);
+  ctx.strokeStyle = gold;
+  ctx.lineWidth = band * 2;
+  ctx.stroke();
   traceTray(ctx, board, layout);
   ctx.fillStyle = ui.board || ui.tray || ui.panel;
   ctx.fill('evenodd');

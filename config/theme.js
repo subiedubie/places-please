@@ -199,9 +199,9 @@ export const theme = {
     cell: '#ffffff',       // white squares elsewhere on the page (not the board)
     // The board. Only the cells you can play on get the tray; a spot where
     // gems never go (a "hole") shows the page background instead.
-    board: '#d6dded',      // the tray under the playable cells; shows as the thin grid lines between cells (was #8497bd, then #c8d2e5)
-    boardEdge: '#2b3654',  // the dark line around the tray, and around every hole
-    boardCell: '#f4f6fb',  // the faint square inside each playable cell (one colour; the board had a two-tone checker before v35)
+    board: '#ecd8bf',      // the tray under the playable cells; shows as the thin grid lines between cells (v54 warm; was #d6dded)
+    boardEdge: '#8f6220',  // the line around the tray, and around every hole (v54 dark gold; was navy #2b3654)
+    boardCell: '#fffaf2',  // the faint square inside each playable cell (v54 ivory; was #f4f6fb)
     text: '#1b2030',       // main text
     dim: '#5c6478',        // quieter text
     accent: '#c62f2f',     // the main button and highlights (curtain red)

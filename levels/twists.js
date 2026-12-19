@@ -1,6 +1,8 @@
 // Adds twists (config/twists.js) to a generated level.
 import { makeRng } from '../engine/rng.js';
 import { TWISTS } from '../config/twists.js';
+import { CURVE } from '../config/curve.js';
+import { blocksAreReachable, blockSize } from './reach.js';
 
 // Which twists level n has.
 export function twistsFor(n, tier, cfg = TWISTS) {
@@ -48,6 +50,28 @@ export function addTwists(level, cfg = TWISTS) {
     for (let y = top; y + h <= L.rows; y++) for (let x = 0; x + w <= L.cols; x++) if (clear(x, y, w, h)) out.push({ x, y });
     return out;
   };
+  // Would a block of `kind` at p leave every block reachable by a match
+  // (levels/reach.js)? If the level already fails without it, it is let be.
+  const holeSet = new Set(L.holes.map((h) => key(h.x, h.y)));
+  const cellsOf = (b) => {
+    const [w, h] = blockSize(b);
+    const out = [];
+    for (let dy = 0; dy < h; dy++) for (let dx = 0; dx < w; dx++) out.push([b.x + dx, b.y + dy]);
+    return out;
+  };
+  const ob = CURVE.obstacles;
+  const isHard = (k) => ob.powerOnlyKinds.includes(k) || k === 'tophat' || k === 'popper' || k === 'curtain';
+  const reachable = (blocks) =>
+    blocksAreReachable({ cols: L.cols, rows: L.rows, isHole: (x, y) => holeSet.has(key(x, y)), blocks }, cellsOf, isHard, ob.bigBlockMinFedSides);
+  const fits = (p, kind) => !reachable(L.blocks) || reachable(L.blocks.concat({ ...p, kind }));
+  // Pick a place for a block: the usual random pick, unless it fails `fits`;
+  // then a random one of the places that pass (null if none does).
+  const pickFor = (at, kind) => {
+    const p = rng.pick(at);
+    if (fits(p, kind)) return p;
+    const ok = at.filter((q) => fits(q, kind));
+    return ok.length ? rng.pick(ok) : null;
+  };
   const howMany = (kind) => cfg.counts[kind][0] + rng.int(cfg.counts[kind][1] - cfg.counts[kind][0] + 1);
   let extra = 0;
 
@@ -94,7 +118,8 @@ export function addTwists(level, cfg = TWISTS) {
       for (let i = 0; i < n; i++) {
         const at = spots(2, 2, 1).filter((p) => p.y <= L.rows / 2);
         if (!at.length) continue;
-        const p = rng.pick(at);
+        const p = pickFor(at, 'dovecote');
+        if (!p) continue;
         take(p.x, p.y, 2, 2);
         L.blocks.push({ ...p, kind: 'dovecote' });
         made++;
@@ -132,7 +157,9 @@ export function addTwists(level, cfg = TWISTS) {
       for (let i = 0; i < n; i++) {
         const at = spots(1, 1, 2);
         if (!at.length) continue;
-        const p = rng.pick(at);
+        const isBlock = kind !== 'propbomb' && kind !== 'chameleon';
+        const p = isBlock ? pickFor(at, kind) : rng.pick(at);
+        if (!p) continue;
         take(p.x, p.y, 1, 1);
         if (kind === 'propbomb') L.specials.push({ ...p, fuse: cfg.fuse });
         else if (kind === 'chameleon') L.specials.push({ ...p, mimic: true });

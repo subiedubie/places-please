@@ -166,7 +166,7 @@ export function createScreens(theme) {
   // ---- Level: the bar above the board ----
   // A small picture of a target (a piece or an obstacle) for the target list.
   function targetIcon(target) {
-    return iconCanvas(34, (ctx) => drawTargetIcon(ctx, target, 34, theme));
+    return iconCanvas(40, (ctx) => drawTargetIcon(ctx, target, 40, theme)); // v54: 40 (was 34)
   }
 
   let targetKey = '';   // which targets the chips were built for

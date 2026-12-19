@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="ui/shop.css">
   <link rel="stylesheet" href="ui/fancy.css">
   <link rel="stylesheet" href="ui/games/games.css">
+  <link rel="stylesheet" href="ui/level.css">
 </head>
 <body>
 <div id="app">
@@ -67,20 +68,29 @@
 
   <!-- LEVEL -->
   <section id="screen-level" class="screen" hidden>
+    <!-- v54: the level screen as a stage (ui/level.css): curtain swags
+         across the top, Moves in a gold medallion, the targets on a gold
+         plaque, the board in a gold frame, footlights under it. -->
     <header class="hud">
-      <div class="hud-row">
-        <div>
-          <div id="hud-tier" class="label"></div>
+      <div class="hud-row hud-top">
+        <!-- Pause: asks "Quit this level?" (ui/main.js). -->
+        <button id="level-quit" class="hud-round hud-pause" aria-label="Pause"><i></i><i></i></button>
+        <div class="hud-title">
           <div id="hud-level" class="mid"></div>
+          <div id="hud-tier" class="label"></div>
         </div>
         <!-- "?": the rules for the obstacles on this board (ui/help.js). -->
-        <button id="level-help" class="btn quiet help-q" aria-label="Rules for this board">?</button>
-        <div class="moves">
-          <div class="label">Moves</div>
-          <div id="hud-moves" class="big"></div>
-        </div>
+        <button id="level-help" class="hud-round help-q" aria-label="Rules for this board">?</button>
       </div>
-      <div id="hud-targets" class="targets" aria-label="Targets"></div>
+      <div class="hud-row hud-goals">
+        <div class="moves medal">
+          <div class="medal-face">
+            <div id="hud-moves" class="big"></div>
+            <div class="label">Moves</div>
+          </div>
+        </div>
+        <div id="hud-targets" class="targets" aria-label="Targets"></div>
+      </div>
       <!-- A timed boost that is running, with its time left (filled by ui/events.js). -->
       <div id="level-boost" hidden></div>
     </header>
@@ -90,7 +100,6 @@
     <!-- One line of help for the booster bar (filled by ui/boosters.js). -->
     <p id="booster-hint" class="note booster-hint" role="status"></p>
     <footer class="level-bottom">
-      <button id="level-quit" class="btn quiet">Quit</button>
       <!-- The four in-level boosters (filled by ui/boosters.js). -->
       <div id="booster-bar" class="booster-bar"></div>
     </footer>

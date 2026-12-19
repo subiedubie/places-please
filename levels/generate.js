@@ -1,5 +1,6 @@
 // Builds level number n. The result depends only on n and config/curve.js,
 // so level 37 is the same level every time, on every device.
+import { fedCells, blocksAreReachable, blockSize } from './reach.js';
 import { addTwists } from './twists.js';
 import { setFor, buildSet, FACTOR } from './sets.js';
 import { MOVES, BEYOND, LAST_MEASURED } from '../config/moves.js';
@@ -60,19 +61,7 @@ function introConfig(curve, ready) {
 // most kinds; big blocks take their size from config/obstacles.js when it
 // gives one, otherwise from curve.obstacles.batch2.sizes; a truss is as
 // wide as its own `w`.
-export function blockSize(b, curve = CURVE) {
-  const b2 = curve.obstacles.batch2 || {};
-  if (b.kind === 'truss') return [b.w || b2.truss.minWidth, 1];
-  if (b.w || b.h) return [b.w || 1, b.h || 1];
-  const given = OB.OBSTACLES2 && OB.OBSTACLES2[b.kind] ? OB.OBSTACLES2[b.kind].size : undefined;
-  if (Array.isArray(given) && given.length === 2 && given.every(Number.isInteger)) return [given[0], given[1]];
-  if (given && Number.isInteger(given.w) && Number.isInteger(given.h)) return [given.w, given.h];
-  if (typeof given === 'string') {
-    const m = /^(\d+)\s*[x×]\s*(\d+)$/.exec(given.trim());
-    if (m) return [Number(m[1]), Number(m[2])];
-  }
-  return (b2.sizes && b2.sizes[b.kind]) || [1, 1];
-}
+export { blockSize };
 
 // The names of the targets a kind brings with it. Most kinds are their own
 // target; generators and jars are counted by what they hand out, and a
@@ -111,24 +100,7 @@ export function introLevels(curve = CURVE, ready = READY) {
 // straight down (through holes), or diagonally from the row above.
 // Returns how many playable, non-barrier cells are NOT reachable.
 function countUnfed(cols, rows, isHole, isBarrier) {
-  const fed = new Set();
-  let unfed = 0;
-  for (let y = 0; y < rows; y++) {
-    for (let x = 0; x < cols; x++) {
-      if (isHole(x, y) || isBarrier(x, y)) continue;
-      // Nearest non-hole cell above; none means the cell is open to the top.
-      let above = y - 1;
-      while (above >= 0 && isHole(x, above)) above--;
-      const ok =
-        above < 0 ||
-        fed.has(`${x},${above}`) ||
-        fed.has(`${x - 1},${y - 1}`) ||
-        fed.has(`${x + 1},${y - 1}`);
-      if (ok) fed.add(`${x},${y}`);
-      else unfed++;
-    }
-  }
-  return unfed;
+  return fedCells(cols, rows, isHole, isBarrier).unfed;
 }
 
 // Choose the obstacles for level n. Returns { blocks, drops, floor }.
@@ -207,7 +179,11 @@ function buildObstacles(n, tier, cols, rows, holes, colors, kindLimit, targetLim
     });
     if (cutByPower > 0) return false;
     const sealed = countUnfed(cols, rows, isHole, (x, y) => blockAt.has(`${x},${y}`));
-    return sealed <= playable * o.maxSealedShare;
+    if (sealed > playable * o.maxSealedShare) return false;
+    // Rules 3 and 4 (levels/reach.js): every breakable block reachable,
+    // and big blocks with enough room around them.
+    const standing = [...new Set(blockAt.values())];
+    return blocksAreReachable({ cols, rows, isHole, blocks: standing }, cellsOf, isHard, o.bigBlockMinFedSides);
   };
 
   // Kinds a padlock on this level may hold: the level's other kinds that an

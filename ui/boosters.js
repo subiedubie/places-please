@@ -152,7 +152,7 @@ export function createBoosterUi({ session, theme, canvas, getLayout, isBusy, pla
     const b = document.createElement('button');
     b.className = 'booster' + (have === 0 ? ' empty' : '');
     b.setAttribute('aria-label', have > 0 ? `${nameOf(kind)}, ${have} left` : `Buy ${nameOf(kind)} for ${priceOf(kind)} coins`);
-    b.appendChild(iconCanvas(kind, 34, theme));
+    b.appendChild(iconCanvas(kind, 44, theme)); // v54: bigger, on round gold buttons
     const tag = document.createElement('span');
     tag.className = 'booster-count';
     tag.textContent = have > 0 ? String(have) : '+' + num(priceOf(kind));

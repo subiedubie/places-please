@@ -1,0 +1,171 @@
+/* THE LEVEL SCREEN AS A STAGE (v54; design "A, gilded proscenium", chosen
+   19 Dec. 2026 from three mockups).
+   Rose curtain swags across the top, thin curtains down the sides, Moves in a
+   gold medallion, the targets on a gold plaque, footlights and round gold
+   booster buttons under the board. The board's gold frame is drawn in
+   ui/render.js (drawTray); its colors are in config/theme.js (ui.board...).
+   Light on purpose: no dark backgrounds anywhere.
+   Change the colors here: */
+:root {
+  --lv-rose: #c9536d;        /* curtain, ribbon */
+  --lv-rose-dark: #9e3c55;   /* numbers, ribbon shadow */
+  --lv-gold: #d7a944;        /* rims of buttons, medallion, plaque */
+  --lv-gold-dark: #ad7f2a;   /* the shadow under gold things */
+  --lv-ivory: #fffaf2;       /* faces of buttons and plaque */
+  --lv-cream: #f3e4cc;       /* the shaded side of those faces */
+  --lv-top: #fbf4ea;         /* the backdrop, top ... */
+  --lv-mid: #f8ebe1;
+  --lv-bottom: #f3ddd3;      /* ... to bottom */
+}
+
+/* ---- The backdrop: swags, side curtains, warm wash ---- */
+/* (Only while the Level screen is showing.) */
+body:has(#screen-level:not([hidden])) {
+  background:
+    /* the swags: one 65 px piece, repeated across the top */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='65' height='58' viewBox='0 0 65 58'%3E%3Cdefs%3E%3ClinearGradient id='r' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23b9465f'/%3E%3Cstop offset='1' stop-color='%23dc6d86'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M0 0H65V24Q32.5 60 0 24Z' fill='url(%23r)'/%3E%3Cpath d='M12 30Q32.5 44 53 30' fill='none' stroke='%23a3405a' stroke-opacity='.35' stroke-width='2'/%3E%3Cpath d='M0 24Q32.5 60 65 24' fill='none' stroke='%23e2b04a' stroke-width='4'/%3E%3Cpath d='M0 28Q32.5 64 65 28' fill='none' stroke='%23e8b84a' stroke-width='6' stroke-dasharray='1.5 3.5'/%3E%3Ccircle cx='0' cy='25' r='5.5' fill='%23d9a73f'/%3E%3Ccircle cx='65' cy='25' r='5.5' fill='%23d9a73f'/%3E%3C/svg%3E")
+      center env(safe-area-inset-top, 0px) / 65px 58px repeat-x,
+    /* behind the status bar on a phone with a notch: plain curtain red */
+    linear-gradient(#b9465f, #b9465f) top / 100% env(safe-area-inset-top, 0px) no-repeat,
+    /* the side curtains: folds of light and dark rose */
+    repeating-linear-gradient(90deg, #cf5a74 0 4px, #e27890 4px 6px, #b9465f 6px 9px) left top / 10px 100% no-repeat,
+    repeating-linear-gradient(90deg, #b9465f 0 3px, #e27890 3px 5px, #cf5a74 5px 10px) right top / 10px 100% no-repeat,
+    /* a soft spotlight on the board, on a warm wash */
+    radial-gradient(ellipse 70% 45% at 50% 52%, rgba(255, 255, 255, .9), rgba(255, 255, 255, 0)),
+    linear-gradient(var(--lv-top), var(--lv-mid) 55%, var(--lv-bottom));
+}
+/* Room for the swags above the bar at the top. */
+#screen-level { padding-top: 22px; gap: 8px; }
+
+/* ---- The bar at the top: Pause, the level's name, "?" ---- */
+#screen-level .hud { gap: 8px; font-family: var(--game); }
+#screen-level .hud-top { align-items: center; }
+#screen-level .hud-round {
+  appearance: none; -webkit-appearance: none;
+  flex: none; width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0;
+  border-radius: 50%; border: 3px solid var(--lv-gold); outline: none;
+  background: radial-gradient(circle at 40% 35%, #fffdf8, var(--lv-cream));
+  box-shadow: 0 3px 0 var(--lv-gold-dark), 0 6px 10px rgba(150, 90, 40, .2);
+  display: flex; align-items: center; justify-content: center; gap: 5px;
+  color: var(--lv-rose-dark); font: 22px/1 var(--game);
+  touch-action: manipulation; cursor: pointer;
+}
+#screen-level .hud-round:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--lv-gold-dark); }
+#screen-level .hud-round:focus-visible { box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--lv-rose); }
+#screen-level .hud-pause i { display: block; width: 5px; height: 15px; border-radius: 2px; background: var(--lv-rose-dark); }
+
+/* The level number on a rose ribbon with notched tails; the tier
+   ("Medium level") as a small tag under it. */
+#screen-level .hud-title { display: flex; flex-direction: column; align-items: center; }
+#screen-level #hud-level {
+  position: relative; z-index: 0;
+  font: 20px/1 var(--game); color: #fff; letter-spacing: .2px;
+  padding: 6px 22px 8px; border-radius: 6px;
+  background: linear-gradient(#d86b83, #b64a62);
+  box-shadow: 0 3px 0 #8e3a4d;
+  text-shadow: 0 1px 0 rgba(90, 20, 40, .35);
+}
+#screen-level #hud-level::before, #screen-level #hud-level::after {
+  content: ''; position: absolute; z-index: -1; top: 7px; width: 16px; height: 24px; background: #a3405a;
+}
+#screen-level #hud-level::before { left: -11px; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 40% 50%); }
+#screen-level #hud-level::after { right: -11px; clip-path: polygon(0 0, 100% 0, 60% 50%, 100% 100%, 0 100%); }
+#screen-level #hud-tier { margin-top: 6px !important; font-size: 13px; padding: 2px 10px 3px; }
+
+/* ---- Moves in a gold medallion, the targets on a gold plaque ---- */
+#screen-level .hud-goals { align-items: center; gap: 12px; }
+#screen-level .medal {
+  flex: none; position: relative; width: 84px; height: 84px; border-radius: 50%; text-align: center;
+  background: conic-gradient(#f6d575, #c8922f, #f9e08f, #c8922f, #f6d575, #c8922f, #f9e08f, #c8922f, #f6d575);
+  box-shadow: 0 4px 0 #a77426, 0 9px 16px rgba(150, 90, 40, .25);
+}
+#screen-level .medal-face {
+  position: absolute; inset: 7px; border-radius: 50%;
+  background: radial-gradient(circle at 45% 35%, #fffdf7, var(--lv-cream));
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+}
+#screen-level #hud-moves { font: 32px/0.95 var(--game); color: var(--lv-rose-dark); }
+#screen-level #hud-moves.hurry { color: #d6103a; }
+#screen-level .medal .label {
+  font: 12px/1 var(--game); color: #9b7a45; letter-spacing: .3px; text-transform: none; margin-top: 2px;
+}
+#screen-level .targets {
+  flex: 1; min-width: 0; min-height: 66px; gap: 16px; padding: 6px 14px;
+  justify-content: center; align-items: center; flex-wrap: nowrap;
+  border-radius: 18px; border: 3px solid var(--lv-gold);
+  background: linear-gradient(#fffdf8, var(--lv-ivory));
+  box-shadow: 0 3px 0 var(--lv-gold-dark), 0 7px 12px rgba(150, 90, 40, .16);
+}
+#screen-level .target {
+  position: relative; padding: 0; min-height: 0; border: 0; border-radius: 0; background: none;
+}
+#screen-level .target canvas { width: 40px; height: 40px; }
+/* the number sits on the corner of its picture, white with a rose edge */
+#screen-level .target span {
+  position: absolute; right: -9px; bottom: -8px;
+  font: 18px/1 var(--game); color: #fff;
+  -webkit-text-stroke: 4px var(--lv-rose-dark); paint-order: stroke fill;
+}
+#screen-level .target.done { opacity: 1; }
+#screen-level .target.done canvas { opacity: .5; }
+#screen-level .target.done span { color: #fff; -webkit-text-stroke-color: #0b8a48; font-size: 20px; }
+/* four or more targets: a little smaller so they fit */
+#screen-level .targets:has(> :nth-child(4)) { gap: 12px; padding: 6px 10px; }
+#screen-level .targets:has(> :nth-child(4)) canvas { width: 34px; height: 34px; }
+
+/* ---- Under the board: footlights, then the boosters ---- */
+#screen-level .booster-hint { margin: 0; color: var(--lv-rose-dark); font: 15px/1.3 var(--game); }
+#screen-level .level-bottom {
+  display: block; position: relative;
+  margin: 0 -16px; padding: 22px 16px 2px;
+  /* a gold edge for the front of the stage, and a row of lit bulbs */
+  background:
+    radial-gradient(circle, #fff7d6 0 3.5px, rgba(255, 214, 110, .65) 4.5px, rgba(255, 214, 110, 0) 9px) center 4px / 30px 16px repeat-x,
+    linear-gradient(var(--lv-gold), var(--lv-gold)) top / 100% 3px no-repeat;
+}
+#screen-level .booster-bar { justify-content: space-evenly; gap: 6px; }
+#screen-level .booster {
+  width: 66px; height: 66px; border-radius: 50%;
+  border: 4px solid var(--lv-gold);
+  background: radial-gradient(circle at 45% 35%, #fffdf8, var(--lv-cream));
+  box-shadow: 0 4px 0 var(--lv-gold-dark), 0 8px 14px rgba(140, 80, 40, .2);
+  transition: transform 90ms ease-out;
+}
+#screen-level .booster:active { transform: translateY(2px) scale(.96); }
+#screen-level .booster canvas { width: 44px !important; height: 44px !important; }
+#screen-level .booster.empty canvas { opacity: .55; }
+#screen-level .booster.armed {
+  outline: none; border-color: var(--lv-rose);
+  background: radial-gradient(circle at 45% 35%, #fff, #ffe3ea);
+  box-shadow: 0 4px 0 #8e3a4d, 0 0 0 4px rgba(255, 255, 255, .9), 0 0 18px 6px rgba(255, 196, 80, .75);
+}
+#screen-level .booster-count {
+  right: -7px; top: -7px; bottom: auto; min-width: 26px; height: 26px; padding: 0 6px;
+  border-radius: 13px; border: 2px solid #fff;
+  background: var(--lv-rose); color: #fff; font: 15px/22px var(--game); text-align: center;
+  box-shadow: 0 2px 3px rgba(90, 20, 40, .25);
+}
+#screen-level .booster.empty .booster-count { background: #3f9a51; color: #fff; font-size: 13px; }
+
+/* Short phones (for example 375 x 667): smaller medallion and buttons. */
+@media (max-height: 700px) {
+  #screen-level { padding-top: 18px; gap: 6px; }
+  #screen-level .medal { width: 70px; height: 70px; }
+  #screen-level .medal-face { inset: 6px; }
+  #screen-level #hud-moves { font-size: 26px; }
+  #screen-level .targets { min-height: 56px; }
+  #screen-level .booster { width: 56px; height: 56px; }
+  #screen-level .booster canvas { width: 38px !important; height: 38px !important; }
+  #screen-level .level-bottom { padding-top: 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #screen-level .booster { transition: none; }
+}
+
+/* The live side-game counter (ui/watch.js) sits at the right end of the
+   goals row, its chips stacked, in the same gold as the plaque. */
+#screen-level .hud-goals .hud-watch { flex: none; flex-direction: column; gap: 5px; margin: 0; }
+#screen-level .hud-goals .watch-chip {
+  border: 2px solid var(--lv-gold); box-shadow: 0 2px 0 var(--lv-gold-dark);
+  background: linear-gradient(#fffdf8, var(--lv-ivory)); color: var(--lv-rose-dark);
+}
