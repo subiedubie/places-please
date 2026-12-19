@@ -20,6 +20,7 @@
 import { drawPowerIcon, drawPiece } from './render.js';
 import { flyTo } from './fly.js';
 import { drawArt, hasArt } from './art.js';
+import { picture } from './shop.js'; // (v55) atlas pictures for Home's tab bar
 import { drawEventIcon, eventColors } from './eventicons.js'; // the round picture badges
 import { theme } from '../config/theme.js';
 import { GAMES, useRewardChips } from './games/index.js'; // the side games' own play screens
@@ -540,6 +541,73 @@ export function createEvents(session, onChange) {
     return btn;
   }
 
+  // ---- Home (v55): the top bar and the tab bar ----
+  // A little picture from the atlas, put into a mount (emptied first).
+  function artInto(mount, name, px, fallback) {
+    if (!mount) return;
+    mount.textContent = '';
+    const pic = picture(name, px) || fallback;
+    if (pic) mount.appendChild(pic);
+  }
+  function drawBarAndTabs(t) {
+    // Lives: how many (or ∞) and the time to the next one; a tap opens the lives sheet.
+    const lv = getLives(t);
+    const livesBtn = $('home-lives');
+    if (livesBtn) {
+      livesBtn.hidden = !lv;
+      if (lv) {
+        artInto($('home-lives-pic'), 'heart', 44, eventIcon({ id: 'lives', type: 'lives' }, 44));
+        $('home-lives-n').textContent = lv.unlimited > 0 ? '∞' : String(lv.have);
+        const time = $('home-lives-time');
+        time.textContent = '';
+        if (lv.unlimited > 0) time.appendChild(countdown(t + lv.unlimited, '', 'home-pill-clock'));
+        else if (lv.nextIn > 0) time.appendChild(countdown(t + lv.nextIn, '', 'home-pill-clock'));
+        else time.textContent = 'Full';
+        livesBtn.setAttribute('aria-label', `Lives, ${lv.unlimited > 0 ? 'unlimited' : lv.have}`);
+        livesBtn.onclick = openLives;
+      }
+    }
+    // The Playbill tab: the album's picture, with a count bubble of cards owned.
+    const album = getAlbum(t);
+    const albumTab = $('home-tab-album');
+    if (albumTab) {
+      albumTab.hidden = !album;
+      if (album) {
+        const pic = albumTab.querySelector('.home-tab-pic');
+        pic.textContent = '';
+        pic.appendChild(eventIcon({ id: 'album', type: 'album' }, 48));
+        albumTab.setAttribute('aria-label', `${TEXT.album}, ${num(album.owned)} of ${num(album.total)} cards`);
+        albumTab.onclick = openAlbum;
+      }
+    }
+    // The Company tab, and you in the top-left corner: a red dot while
+    // castmates are asking for help.
+    const team = getTeam(t);
+    const asking = team ? getAsks(t).length : 0;
+    const teamTab = $('home-tab-team');
+    if (teamTab) {
+      teamTab.hidden = !team;
+      if (team) {
+        const pic = teamTab.querySelector('.home-tab-pic');
+        pic.textContent = '';
+        pic.appendChild(eventIcon({ id: 'team', type: 'team' }, 48));
+        if (asking) pic.appendChild(h('span', 'home-dot'));
+        teamTab.setAttribute('aria-label', `Your company${asking ? `, ${asking} asking for help` : ''}`);
+        teamTab.onclick = openTeam;
+      }
+    }
+    const me = $('home-me');
+    if (me) {
+      me.textContent = '';
+      const framed = team && team.frame !== null && team.frame !== undefined;
+      me.appendChild(framed ? youPic(team.avatar, team.frame, 56) : youPic(team ? team.avatar : '', null, 56));
+      me.onclick = team ? openTeam : null;
+    }
+    // The Home tab's picture (How to play draws its "?" in ui/home.css).
+    const tabs = document.querySelectorAll('.home-tabs .home-tab-pic');
+    artInto(tabs[1], 'badge-masks', 56);
+  }
+
   // ---- Home: the two columns of badges, and the boost banner ----
   // Rewards heads the left column and the Playbill album the right one; then
   // every event in the order the Session gives them (ending soonest first),
@@ -579,51 +647,10 @@ export function createEvents(session, onChange) {
       onTap: openTray,
     }));
 
-    // The Playbill album: the bubble is cards owned out of all cards.
-    const album = getAlbum(t);
-    if (album) {
-      grid.appendChild(badge({
-        ev: { id: 'album', type: 'album' },
-        name: TEXT.album,
-      part: album.total ? album.owned / album.total : 0,
-        bubble: `${shortNum(album.owned)}/${shortNum(album.total)}`,
-        time: countdown(album.endsAt, '', 'ev-b-time'),
-        label: `${TEXT.album}, ${num(album.owned)} of ${num(album.total)} cards`,
-        onTap: openAlbum,
-      }));
-    }
-
-    // Lives: the bubble is how many (or ∞); the time line is the next one.
-    const lv = getLives(t);
-    if (lv) {
-      grid.appendChild(badge({
-        ev: { id: 'lives', type: 'lives' },
-        name: 'Lives',
-        bubble: lv.unlimited > 0 ? '∞' : String(lv.have),
-        count: true,
-        time: lv.unlimited > 0 ? countdown(t + lv.unlimited, '', 'ev-b-time')
-          : lv.nextIn > 0 ? countdown(t + lv.nextIn, '', 'ev-b-time') : h('span', 'ev-b-time', 'Full'),
-        label: `Lives, ${lv.have}`,
-        onTap: openLives,
-      }));
-    }
-    // Your company: the bubble is how many castmates are asking for help.
-    const team = getTeam(t);
-    if (team) {
-      const asking = getAsks(t).length;
-      grid.appendChild(badge({
-        ev: { id: 'team', type: 'team' },
-        name: 'Company',
-        bubble: asking ? String(asking) : '',
-        dot: asking > 0,
-        count: true,
-        time: h('span', 'ev-b-time', 'Company'),
-        // (v52) once you have earned a frame, the button shows you in it
-        pic: team.frame !== null && team.frame !== undefined ? youPic(team.avatar, team.frame, BADGE_PX) : null,
-        label: `Your company${asking ? `, ${asking} asking for help` : ''}`,
-        onTap: openTeam,
-      }));
-    }
+    // (v55) The Playbill album, lives and your company no longer sit in the
+    // badge columns: lives are in the top bar, the album and the company in
+    // the tab bar along the bottom (see drawBarAndTabs).
+    drawBarAndTabs(t);
 
     const events = getEvents(t);
     for (const ev of events) grid.appendChild(eventBadge(ev));

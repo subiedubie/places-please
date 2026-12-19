@@ -20,15 +20,30 @@
   <link rel="stylesheet" href="ui/fancy.css">
   <link rel="stylesheet" href="ui/games/games.css">
   <link rel="stylesheet" href="ui/level.css">
+  <link rel="stylesheet" href="ui/home.css">
 </head>
 <body>
 <div id="app">
 
   <!-- HOME -->
   <section id="screen-home" class="screen" hidden>
-    <!-- Home is three columns: side-game badges down the left edge, the level
-         and Play button in the middle, more badges down the right edge.
-         The two badge columns are filled by ui/events.js. -->
+    <!-- v55: Home as the front of your own theatre (ui/home.css). A top bar
+         (you, lives, coins, settings), event badges down both sides (filled by
+         ui/events.js), the marquee and today's competition on the facade, the
+         Play button on the red carpet, and a tab bar along the bottom. -->
+    <div class="home-bar">
+      <button id="home-me" class="home-me" type="button" aria-label="Your company"></button>
+      <button id="home-lives" class="home-pill home-lives" type="button" aria-label="Lives">
+        <span id="home-lives-pic" class="home-pill-pic"></span><b id="home-lives-n">5</b><small id="home-lives-time"></small>
+      </button>
+      <div class="home-pill home-money">
+        <span id="home-coins-pic" class="home-pill-pic"></span><b id="home-coins"></b>
+        <button id="home-coins-plus" class="home-plus" type="button" aria-label="Get coins in the shop">+</button>
+      </div>
+      <button id="home-settings" class="home-gear" type="button" aria-label="Settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.4 13a7.7 7.7 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.7 7.7 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>
+      </button>
+    </div>
     <div id="home-body" class="home-body">
     <div id="home-left" class="home-side left"></div>
     <div class="home-mid">
@@ -47,23 +62,27 @@
       </header>
       <!-- The competition on the marquee (filled by ui/events.js). -->
       <div id="home-show"></div>
-      <div class="card level-card">
-        <div id="home-tier" class="label"></div>
-        <div id="home-level" class="big"></div>
-      </div>
-      <div class="card coins-card"><div><div class="label">Coins</div><div id="home-coins" class="mid"></div></div><button id="home-shop" class="home-shop" type="button">Shop</button></div>
-      <button id="home-play" class="btn primary tall">Play</button>
-      <!-- Timed boosts that are running (filled by ui/events.js). The side-game
-           badges themselves are in #home-left and #home-right. -->
+      <!-- Timed boosts that are running (filled by ui/events.js). -->
       <div id="home-events"></div>
     </div>
     <div id="home-right" class="home-side right"></div>
     </div>
-    <footer class="home-bottom">
-      <button id="home-settings" class="btn quiet">Settings</button>
+    <!-- Play: "Level 12" with the level's difficulty under it. A small tag on
+         top says Continue or Retry when that is what the tap does. -->
+    <button id="home-play" class="home-play" type="button">
+      <span id="home-play-word" class="home-play-word" hidden></span>
+      <span id="home-level" class="home-play-big"></span>
+      <span id="home-tier" class="home-play-small"></span>
+    </button>
+    <nav class="home-tabs" aria-label="Sections">
+      <!-- Filled by ui/shop.js: the shop picture and "Shop". -->
+      <button id="home-shop" class="home-tab" type="button">Shop</button>
+      <button id="home-tab-album" class="home-tab" type="button"><span class="home-tab-pic"></span>Playbill</button>
+      <span class="home-tab on" aria-current="page"><span class="home-tab-pic"></span>Home</span>
+      <button id="home-tab-team" class="home-tab" type="button"><span class="home-tab-pic"></span>Company</button>
       <!-- Opens the full rules sheet (ui/help.js). -->
-      <button id="home-help" class="btn quiet">How to play</button>
-    </footer>
+      <button id="home-help" class="home-tab" type="button"><span class="home-tab-pic"></span>How to play</button>
+    </nav>
   </section>
 
   <!-- LEVEL -->

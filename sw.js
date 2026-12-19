@@ -4,7 +4,7 @@
 // To publish an update:
 //   1. run `node tools/update-sw-list.js` (rewrites the list below)
 //   2. raise the version number in CACHE (v1 -> v2 -> ...)
-const CACHE = 'places-please-v54';
+const CACHE = 'places-please-v55';
 
 // The list between the two markers is written by tools/update-sw-list.js.
 // Do not edit it by hand.
@@ -19,6 +19,7 @@ const FILES = [
   './art/fonts/lilita-one.woff2',
   './art/fonts/limelight-OFL.txt',
   './art/fonts/limelight.woff2',
+  './art/home-front.webp',
   './art/rescue.js',
   './art/rescue.webp',
   './config/album.js',
@@ -138,6 +139,7 @@ const FILES = [
   './ui/games/tournament.js',
   './ui/help.css',
   './ui/help.js',
+  './ui/home.css',
   './ui/input.js',
   './ui/level.css',
   './ui/live.js',

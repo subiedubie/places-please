@@ -76,7 +76,11 @@ export function createScreens(theme) {
     stopCoinTick(); // a count-up still running would write over the new number
     $('home-coins').textContent = num(save.coins);
     // (The win streak has no box of its own: it shows as the gift card below.)
-    $('home-play').textContent = resuming ? 'Continue' : (retry ? 'Retry' : 'Play');
+    // (v55) The button shows the level; a tag on top says Continue or Retry.
+    const word = $('home-play-word');
+    word.textContent = resuming ? 'Continue' : (retry ? 'Retry' : '');
+    word.hidden = !resuming && !retry;
+    $('home-play').setAttribute('aria-label', `${resuming ? 'Continue' : retry ? 'Retry' : 'Play'} level ${num(save.level)}`);
 
     // The streak gift: the free power-ups the next level starts with, and
     // whether the Super Magic Ball is on.

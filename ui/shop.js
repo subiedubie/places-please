@@ -194,6 +194,11 @@ off`));
     b.appendChild(el('span', '', 'Shop'));
     if (session.market.view().gift.ready) b.appendChild(el('span', 'shop-dot'));
     b.onclick = open;
+    // (v55) The coins pill in Home's top bar: a coin, and a green + that opens the shop.
+    const coin = document.getElementById('home-coins-pic');
+    if (coin && !coin.firstChild) { const c = picture('coin', 44); if (c) coin.appendChild(c); }
+    const plus = document.getElementById('home-coins-plus');
+    if (plus) plus.onclick = open;
   }
 
   return { open, home };
