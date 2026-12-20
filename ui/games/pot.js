@@ -7,7 +7,7 @@
 // first; the player's tap (or a moment) sets the roll off.
 import {
   openGame, panel, bigText, ribbon, chest, burst, sparks, floaters, rays, backdrop, rr,
-  ease, clamp01, TAU,
+  ease, clamp01, TAU, HOUSE,
 } from './kit.js';
 import {
   youFace, faceOf, token, ordinal, num, clockText, drawReward, counter, seenNote, scroller, footer,
@@ -18,9 +18,24 @@ const MAX_W = 520;
 const ROW_H = 42;
 const REFRESH = 3;
 
+// v59: the screen's colors in one place. A light mint stage (the company's
+// green), an ivory marquee with gold bulbs, ivory rows with dark words.
+const LOOK = {
+  pageTop: '#f4fbf2', pageBottom: '#d8efdf', spot: 'rgba(255,255,255,.7)', // the page
+  rays: 'rgba(255,214,110,.24)',
+  marquee: HOUSE.ivory, bulbOn: '#ffc21a', bulbOff: '#ead6ac', bulbGlow: 'rgba(255,200,60,.35)',
+  number: HOUSE.roseDark, numberEdge: '#fff',     // the big total
+  green: '#2a7a4a',                               // quiet words in the company's green
+  track: HOUSE.cream, trackEdge: HOUSE.gold,      // the bar's empty part
+  youTop: ['#f2fff4', '#c9f0d4'],                 // your card when you are in the top places
+  row: ['#fffdf8', '#fbf1e2'], rowYou: '#d4f4dc', rowEdge: 'rgba(215,169,68,.45)',
+  awayWord: '#fff', awayEdge: '#1e7a46',
+  none: 'rgba(0,0,0,0)',
+};
+
 // A marquee board of light bulbs with the number on it.
 function marquee(ctx, x, y, w, h, text, t) {
-  panel(ctx, x, y, w, h, 18, ['#8a1030', '#3a0012']);
+  panel(ctx, x, y, w, h, 18, LOOK.marquee); // ivory with a gold rim
   const n = Math.floor((w + h) / 16);
   for (let i = 0; i < n * 2; i++) {
     const k = i / (n * 2);
@@ -32,16 +47,17 @@ function marquee(ctx, x, y, w, h, text, t) {
     else if (d < 2 * w + h) { bx = x + w - (d - w - h); by = y + h - 6; }
     else { bx = x + 6; by = y + h - (d - 2 * w - h); }
     const on = (Math.floor(t * 6) + i) % 3 !== 0;
-    ctx.fillStyle = on ? '#fff3a0' : '#8a5a20';
+    if (on) { ctx.fillStyle = LOOK.bulbGlow; ctx.beginPath(); ctx.arc(bx, by, 5.5, 0, TAU); ctx.fill(); }
+    ctx.fillStyle = on ? LOOK.bulbOn : LOOK.bulbOff;
     ctx.beginPath(); ctx.arc(bx, by, 3, 0, TAU); ctx.fill();
   }
-  bigText(ctx, text, x + w / 2, y + h / 2 + 2, Math.min(h * 0.62, (w - 30) / Math.max(3, text.length) * 1.6), '#fff3a0', '#5a1000');
+  bigText(ctx, text, x + w / 2, y + h / 2 + 2, Math.min(h * 0.62, (w - 30) / Math.max(3, text.length) * 1.6), LOOK.number, LOOK.numberEdge);
 }
 
 export function openPot(api) {
   let v = api.view();
   if (!v || !v.game) return null;
-  const g = openGame({ title: v.title, top: '#0e4a3a', bottom: '#06201a', onClose: () => api.changed() });
+  const g = openGame({ title: v.title, top: LOOK.pageTop, bottom: LOOK.pageBottom, onClose: () => api.changed() });
   const fx = [];
   const words = [];
   const orbs = [];
@@ -77,7 +93,7 @@ export function openPot(api) {
       setTimeout(() => {
         orbsDue = false;
         const gain = v.total.have - (before.total ?? 0);
-        words.push({ text: `+${num(gain)} while you were away`, x: g.w / 2, y: (L.counterY || 80) + 70, age: 0, size: 20, color: '#7affa0', stroke: '#063a1a', life: 2 });
+        words.push({ text: `+${num(gain)} while you were away`, x: g.w / 2, y: (L.counterY || 80) + 70, age: 0, size: 20, color: LOOK.awayWord, stroke: LOOK.awayEdge, life: 2 });
         launchOrbs(orbs, Math.min(18, Math.max(4, Math.round(gain / 3))), { x: g.w / 2, y: g.h, spread: g.w }, { x: g.w / 2, y: (L.counterY || 80) + 30 }, { delay: 0.2 });
       }, 350);
     }
@@ -92,7 +108,14 @@ export function openPot(api) {
     if (since > REFRESH) { since = 0; refresh(); if (!v) return; }
     const W = Math.min(g.w, MAX_W);
     const X = Math.round((g.w - W) / 2);
-    backdrop(ctx, g.w, g.h, '#0e4a3a', '#06201a', 'rgba(200,255,220,.14)');
+    // the page, then a soft white glow behind the marquee (its outer stop is
+    // see-through WHITE, so the glow never turns grey at its edge)
+    backdrop(ctx, g.w, g.h, LOOK.pageTop, LOOK.pageBottom, LOOK.none);
+    const glow = ctx.createRadialGradient(g.w / 2, g.h * 0.2, 0, g.w / 2, g.h * 0.2, Math.max(g.w, g.h) * 0.7);
+    glow.addColorStop(0, LOOK.spot);
+    glow.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, g.w, g.h);
     sc.step(dt);
     ctx.save();
     ctx.translate(0, -sc.y);
@@ -103,17 +126,20 @@ export function openPot(api) {
     // ---- the counter ----
     L.counterY = y;
     const shown = started ? total.step(dt) : total.v;
-    rays(ctx, X + W / 2, y + 50, 160, t, 'rgba(255,240,170,.12)', 16);
+    rays(ctx, X + W / 2, y + 50, 160, t, LOOK.rays, 16);
     marquee(ctx, X + 20, y, W - 40, 100, num(Math.round(shown)), t);
-    bigText(ctx, 'the company total', X + W / 2, y + 116, 14, '#c8ffe0', '#06301a');
+    bigText(ctx, 'the company total', X + W / 2, y + 116, 14, LOOK.green, LOOK.none);
     y += 140;
     // ---- the bar with its chests ----
     const goal = v.total.need;
     const bx = X + 30;
     const bw = W - 60;
     const by = y + 50;
-    ctx.fillStyle = 'rgba(0,0,0,.45)';
+    ctx.fillStyle = LOOK.track;
     rr(ctx, bx, by, bw, 22, 11); ctx.fill();
+    ctx.strokeStyle = LOOK.trackEdge;
+    ctx.lineWidth = 2;
+    rr(ctx, bx, by, bw, 22, 11); ctx.stroke();
     const part = clamp01(shown / goal);
     const fill = ctx.createLinearGradient(0, by, 0, by + 22);
     fill.addColorStop(0, '#fff3a0');
@@ -148,14 +174,14 @@ export function openPot(api) {
     // ---- you ----
     const rows = v.rows || [];
     const me = rows.find((r) => r.you);
-    panel(ctx, X + 16, y, W - 32, 86, 18, me && me.place <= G.topPlaces ? ['#2ec070', '#0a6a34'] : ['#1a8a5a', '#0a3a2a']);
+    panel(ctx, X + 16, y, W - 32, 86, 18, me && me.place <= G.topPlaces ? LOOK.youTop : HOUSE.ivory);
     token(ctx, youFace(G.avatar), X + 54, y + 43, 26, true, 0.3);
-    bigText(ctx, `You put in ${num(Math.round(started ? mine.step(dt) : mine.v))}`, X + 92, y + 26, 20, '#fff', '#06301a', 'left');
+    bigText(ctx, `You put in ${num(Math.round(started ? mine.step(dt) : mine.v))}`, X + 92, y + 26, 20, HOUSE.roseDark, LOOK.none, 'left');
     if (me) {
       const inTop = me.place <= G.topPlaces;
       const cut = rows[G.topPlaces - 1];
       const line = inTop ? `${ordinal(me.place)} in the company: top ${G.topPlaces} get a bonus!` : `${ordinal(me.place)}: ${num(Math.max(1, cut.score - me.score))} more for the top ${G.topPlaces}`;
-      bigText(ctx, line, X + 92, y + 52, 13, inTop ? '#e8ffe8' : '#ffe9a8', '#06301a', 'left');
+      bigText(ctx, line, X + 92, y + 52, 13, inTop ? LOOK.green : HOUSE.ink, LOOK.none, 'left');
       drawReward(ctx, G.topBonus, X + 92, y + 72, 14, 'left', 2);
     }
     y += 104;
@@ -164,14 +190,17 @@ export function openPot(api) {
     y += 36;
     rows.forEach((r, i) => {
       const ry = y + i * ROW_H;
-      ctx.fillStyle = r.you ? 'rgba(122,255,160,.28)' : i % 2 ? 'rgba(255,255,255,.05)' : 'rgba(255,255,255,.1)';
+      ctx.fillStyle = r.you ? LOOK.rowYou : LOOK.row[i % 2];
       rr(ctx, X + 14, ry, W - 28, ROW_H - 6, 12); ctx.fill();
+      ctx.strokeStyle = LOOK.rowEdge;
+      ctx.lineWidth = 1.5;
+      rr(ctx, X + 14, ry, W - 28, ROW_H - 6, 12); ctx.stroke();
       const mid = ry + (ROW_H - 6) / 2;
-      bigText(ctx, String(r.place), X + 36, mid, 15, r.place <= G.topPlaces ? '#ffe070' : '#fff');
+      bigText(ctx, String(r.place), X + 36, mid, 15, r.place <= G.topPlaces ? '#ffd45e' : '#fff', HOUSE.roseDark);
       token(ctx, r.you ? youFace(G.avatar) : faceOf(r.name), X + 72, mid, 14, r.you);
-      bigText(ctx, r.you ? 'You' : r.name, X + 94, mid, 15, '#fff', '#06301a', 'left');
-      if (r.place <= G.topPlaces) bigText(ctx, '★', X + W - 82, mid, 16, '#ffe070', '#5a3000');
-      bigText(ctx, num(r.score), X + W - 30, mid, 17, '#fff', '#06301a', 'right');
+      bigText(ctx, r.you ? 'You' : r.name, X + 94, mid, 15, HOUSE.ink, LOOK.none, 'left');
+      if (r.place <= G.topPlaces) bigText(ctx, '★', X + W - 82, mid, 16, '#ffc21a', HOUSE.goldDark);
+      bigText(ctx, num(r.score), X + W - 30, mid, 17, HOUSE.roseDark, LOOK.none, 'right');
     });
     y += rows.length * ROW_H + 10;
     sparks(ctx, fx, dt);

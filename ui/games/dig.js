@@ -7,11 +7,30 @@
 // a pulsing ring points at a good block to start on.
 import { drawArt, hasArt } from '../art.js';
 import {
-  openGame, panel, bigText, ribbon, chest, hammer, burst, sparks, floaters, rays, backdrop, rr,
+  openGame, panel, bigText, ribbon, chest, hammer, burst, sparks, floaters, rays, backdrop, rr, HOUSE,
   ease, clamp01, lerp, TAU, drawPrompt,
 } from './kit.js';
 import { seenNote } from './showkit.js';
 import { DIG_FRAMES } from '../../art/dig.js';
+
+// ---- Look (tunable): the light house page, in warm sandstone ----
+// The wooden blocks keep their own colour; everything around them is light.
+const LOOK = {
+  pageTop: '#fcf3e4', pageBottom: '#f0dcc0',     // the page behind the gate
+  slotFill: 'rgba(241,226,200,.75)',              // the empty cells in the tray
+  slotEdge: 'rgba(173,127,42,.55)',               // and their gold outline
+  trayWord: HOUSE.roseDark, trayWordEdge: '#fffaf0', // "Find these"
+  gateLine: 'rgba(173,127,42,.55)',               // the line joining the doors
+  gateRays: 'rgba(215,169,68,.35)',               // the glow behind this door
+  doorDone: ['#3ee07a', '#0a8a3a'], doorNow: ['#ff6a9a', '#b0103c'],
+  doorLater: ['#ecd7b2', '#c49a5e'],              // doors still to come: light wood
+  blockShadow: 'rgba(130,80,30,.28)',             // soft warm shadow under a block
+  holeLift: 'rgba(255,230,192,.5)',               // lightens the dug-out holes
+  holeIn: '#c99a68', holeOut: '#9a6a40',          // the flat hole (no art sheet)
+  holeLip: 'rgba(110,60,20,.22)',
+  veil: 'rgba(255,248,236,.72)',                  // behind the chest when a gate opens
+  prizeRays: 'rgba(240,180,60,.35)',
+};
 
 // ---- Feel (tunable) ----
 const SWING_S = 0.2;      // the hammer's swing, seconds
@@ -100,7 +119,7 @@ function stone(ctx, x, y, s, seed, hurt = 0) {
     const k = Math.floor(r(2) * 4) % 4;
     // a soft shadow under the block, then the block, then its cracks
     ctx.save();
-    ctx.fillStyle = 'rgba(20,6,0,.45)';
+    ctx.fillStyle = LOOK.blockShadow;
     rr(ctx, x + s * 0.06, y + s * 0.1, s * 0.9, s * 0.9, s * 0.16);
     ctx.fill();
     ctx.restore();
@@ -156,15 +175,22 @@ function stone(ctx, x, y, s, seed, hurt = 0) {
 }
 
 function hole(ctx, x, y, s) {
-  if (digPic(ctx, 'hole', x, y, s)) return;
+  if (digPic(ctx, 'hole', x, y, s)) {
+    // the rendered hole is dark wood; a warm wash keeps the gate light
+    ctx.save();
+    ctx.fillStyle = LOOK.holeLift;
+    ctx.fillRect(x, y, s, s);
+    ctx.restore();
+    return;
+  }
   ctx.save();
   const g = ctx.createRadialGradient(x + s / 2, y + s * 0.45, s * 0.05, x + s / 2, y + s / 2, s * 0.7);
-  g.addColorStop(0, '#5a3418');
-  g.addColorStop(1, '#22120a');
+  g.addColorStop(0, LOOK.holeIn);
+  g.addColorStop(1, LOOK.holeOut);
   ctx.fillStyle = g;
   rr(ctx, x + s * 0.03, y + s * 0.03, s * 0.94, s * 0.94, s * 0.12);
   ctx.fill();
-  ctx.fillStyle = 'rgba(0,0,0,.35)';
+  ctx.fillStyle = LOOK.holeLip;
   ctx.fillRect(x + s * 0.06, y + s * 0.05, s * 0.88, s * 0.1);
   ctx.restore();
 }
@@ -175,7 +201,7 @@ function paintHammerChip(c, cx, cy, s) { hammer(c, cx, cy + s * 0.06, s * 0.95, 
 export function openDig(api) {
   let v = api.view();
   if (!v || !v.game) return null;
-  const g = openGame({ title: v.title, top: '#4a1a6e', bottom: '#1a0622' });
+  const g = openGame({ title: v.title, top: LOOK.pageTop, bottom: LOOK.pageBottom });
   loadDigArt();
   const fx = [];
   const words = [];
@@ -385,20 +411,20 @@ export function openDig(api) {
 
   g.draw = (ctx, dt, t) => {
     const G = v.game;
-    backdrop(ctx, g.w, g.h, '#4a1a6e', '#1a0622');
+    backdrop(ctx, g.w, g.h, LOOK.pageTop, LOOK.pageBottom);
     ctx.save();
 
     // ---- the tray of gems to find ----
-    panel(ctx, 12, L.trayY, g.w - 24, L.trayH, 16, ['#2a0f5c', '#16063a']);
-    bigText(ctx, 'Find these', g.w / 2, L.trayY + 12, 15, '#ffe070', '#3a1000');
+    panel(ctx, 12, L.trayY, g.w - 24, L.trayH, 16); // ivory face, gold rim
+    bigText(ctx, 'Find these', g.w / 2, L.trayY + 12, 15, LOOK.trayWord, LOOK.trayWordEdge);
     G.gems.forEach((gm, i) => {
       const sl = L.slots[i];
       const isFlying = flying.some((f) => f.gem === i);
       // the outline cells
       ctx.save();
       for (let yy = 0; yy < gm.h; yy++) for (let xx = 0; xx < gm.w; xx++) {
-        ctx.fillStyle = 'rgba(255,255,255,.08)';
-        ctx.strokeStyle = 'rgba(255,240,180,.5)';
+        ctx.fillStyle = LOOK.slotFill;
+        ctx.strokeStyle = LOOK.slotEdge;
         ctx.lineWidth = 1.2;
         rr(ctx, sl.x + xx * L.unit + 1, sl.y + yy * L.unit + 1, L.unit - 2, L.unit - 2, 4);
         ctx.fill();
@@ -420,7 +446,7 @@ export function openDig(api) {
     const total = n * dw + (n - 1) * 10;
     let dx = (g.w - total) / 2;
     ctx.save();
-    ctx.strokeStyle = 'rgba(255,220,120,.6)';
+    ctx.strokeStyle = LOOK.gateLine;
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.moveTo(dx + dw / 2, L.gateY);
@@ -432,8 +458,8 @@ export function openDig(api) {
       const done = i < G.gate;
       const s = cur ? dw * 1.15 : dw;
       const cx = dx + dw / 2;
-      if (cur) rays(ctx, cx, L.gateY, s * 1.1, t, 'rgba(255,230,140,.25)', 10);
-      panel(ctx, cx - s / 2, L.gateY - s / 2, s, s, s * 0.3, done ? ['#3ee07a', '#0a8a3a'] : cur ? ['#ff6a9a', '#b0103c'] : ['#6a5a8a', '#3a2a5a'], true);
+      if (cur) rays(ctx, cx, L.gateY, s * 1.1, t, LOOK.gateRays, 10);
+      panel(ctx, cx - s / 2, L.gateY - s / 2, s, s, s * 0.3, done ? LOOK.doorDone : cur ? LOOK.doorNow : LOOK.doorLater, true);
       bigText(ctx, done ? '✓' : String(i + 1), cx, L.gateY + 1, s * 0.55);
       dx += dw + 10;
     }
@@ -590,10 +616,12 @@ export function openDig(api) {
     // ---- a gate opening: the chest in the middle ----
     if (gateOpen >= 0) {
       gateOpen += dt;
-      ctx.fillStyle = `rgba(10,2,30,${Math.min(0.6, gateOpen)})`;
+      ctx.globalAlpha = Math.min(1, gateOpen / 0.6);
+      ctx.fillStyle = LOOK.veil;
       ctx.fillRect(-10, -10, g.w + 20, g.h + 20);
+      ctx.globalAlpha = 1;
       const k = ease.outBack(clamp01(gateOpen / 0.45));
-      rays(ctx, g.w / 2, g.h * 0.48, 220 * k, t, 'rgba(255,230,140,.3)', 16);
+      rays(ctx, g.w / 2, g.h * 0.48, 220 * k, t, LOOK.prizeRays, 16);
       chest(ctx, g.w / 2, g.h * 0.48, 140 * k, clamp01((gateOpen - 0.5) / 0.4));
       if (gateOpen > 0.6 && !g._burstDone) {
         g._burstDone = true;

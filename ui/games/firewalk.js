@@ -8,9 +8,33 @@
 // has not shown yet when it opens (the rules keep `seen` for that).
 import {
   openGame, panel, bigText, ribbon, chest, coin, burst, sparks, floaters, rays, rr,
-  ease, clamp01, lerp, TAU,
+  ease, clamp01, lerp, TAU, HOUSE,
 } from './kit.js';
 import { addPicture } from '../eventicons.js';
+
+// v59: the screen's colors in one place. A light warm big top: pale rose and
+// cream tent stripes, a light wood stage floor, and a bed of glowing coals
+// (warm amber, with orange-red embers) instead of a black night.
+const LOOK = {
+  pageTop: '#fff3e6', pageBottom: '#f8dcc4',      // the page round the canvas
+  stripes: ['#fbe3dc', '#fff8ee'],                // tent stripes: pale rose, cream
+  tentWash: ['rgba(255,248,238,0)', 'rgba(255,236,214,.55)'], // a soft warm wash down the tent
+  valanceEdge: HOUSE.goldDark,
+  floor: ['#f7e2c0', '#efcd9c'], floorLine: 'rgba(150,95,40,.16)', // the light wood stage floor
+  pit: ['#ffe6c0', '#ffd3a0', '#ffbc80'],         // the coal bed: warm amber, hotter near you
+  coal: [[226, 96, 40], [200, 62, 30]],           // coal lumps (rgb ranges): orange-red embers
+  crack: '#ffe070',                               // the hot cracks in the coals
+  shore: ['#eabf86', '#d29a5c'], shoreEdge: '#fff0c8', shoreLine: 'rgba(130,70,20,.28)', // the near-shore planks
+  farDeck: ['#f6d6a4', '#dcaa6a'], pole: '#8a5a30', flag: '#ffc21a',
+  stone: ['#eee3d8', '#bfa898'], stoneEdge: '#86634e', stoneBase: '#9a6a4e', stoneSide: ['#b08a74', '#ff9a40'],
+  stoneCrack: 'rgba(100,60,40,.4)',
+  shadow: 'rgba(120,60,20,.32)',                  // the walker's shadow
+  hot: ['#ffa040', '#e0541a'],                    // the PLAYERS LEFT plaque
+  ember: ['#ffb02a', '#ff6a1a'],
+  slipRibbon: ['#c8b8cc', '#8e7a96'],             // "Back tomorrow": a soft lilac grey
+  veil: 'rgba(255,246,234,.78)',                  // behind the walker chooser
+  none: 'rgba(0,0,0,0)',
+};
 
 // ---- The walkers ----
 const LOOKS = {
@@ -253,13 +277,13 @@ function stoneRock(ctx, x, y, w, crossed, pulse, seed) {
   ctx.fillStyle = gl;
   ctx.fillRect(x - w, y - h, w * 2, h * 2.4);
   // side
-  ctx.fillStyle = '#2a1410';
+  ctx.fillStyle = LOOK.stoneBase;
   ctx.beginPath();
   ctx.ellipse(x, y + h * 0.28, w * 0.5, h * 0.55, 0, 0, TAU);
   ctx.fill();
   const side = ctx.createLinearGradient(0, y, 0, y + h * 0.8);
-  side.addColorStop(0, '#5a3a34');
-  side.addColorStop(1, '#ff7a20');
+  side.addColorStop(0, LOOK.stoneSide[0]);
+  side.addColorStop(1, LOOK.stoneSide[1]);
   ctx.fillStyle = side;
   ctx.beginPath();
   ctx.ellipse(x, y + h * 0.2, w * 0.48, h * 0.5, 0, 0, Math.PI);
@@ -267,16 +291,16 @@ function stoneRock(ctx, x, y, w, crossed, pulse, seed) {
   // top
   const top = ctx.createLinearGradient(0, y - h * 0.5, 0, y + h * 0.3);
   if (crossed) { top.addColorStop(0, '#fff0a8'); top.addColorStop(1, '#d08a20'); }
-  else { top.addColorStop(0, '#9a8a94'); top.addColorStop(1, '#4e4048'); }
+  else { top.addColorStop(0, LOOK.stone[0]); top.addColorStop(1, LOOK.stone[1]); }
   ctx.fillStyle = top;
-  ctx.strokeStyle = crossed ? '#7a4000' : '#2a1a20';
+  ctx.strokeStyle = crossed ? '#7a4000' : LOOK.stoneEdge;
   ctx.lineWidth = Math.max(1.5, w * 0.03);
   ctx.beginPath();
   ctx.ellipse(x, y, w * 0.48, h * 0.42, 0, 0, TAU);
   ctx.fill();
   ctx.stroke();
   // a crack and a highlight
-  ctx.strokeStyle = crossed ? 'rgba(120,60,0,.4)' : 'rgba(20,10,10,.4)';
+  ctx.strokeStyle = crossed ? 'rgba(120,60,0,.4)' : LOOK.stoneCrack;
   ctx.beginPath();
   ctx.moveTo(x - w * 0.2, y - h * 0.05 + (seed % 3) * 2);
   ctx.lineTo(x - w * 0.02, y + h * 0.08);
@@ -315,7 +339,7 @@ function paintCoinChip(c, cx, cy, s) { coin(c, cx, cy, s * 0.4); }
 export function openFirewalk(api) {
   let v = api.view();
   if (!v || !v.game) return null;
-  const g = openGame({ title: v.title, top: '#4a0a1a', bottom: '#1a0408' });
+  const g = openGame({ title: v.title, top: LOOK.pageTop, bottom: LOOK.pageBottom });
   const fx = [];
   const words = [];
   const embers = [];
@@ -376,7 +400,7 @@ export function openFirewalk(api) {
     for (let i = 0; i < n; i++) {
       const a0 = Math.PI * 0.18 + (Math.PI * 0.64 * i) / n;
       const a1 = Math.PI * 0.18 + (Math.PI * 0.64 * (i + 1)) / n;
-      b.fillStyle = i % 2 ? '#f6e4c8' : '#c8102e';
+      b.fillStyle = LOOK.stripes[i % 2];
       b.beginPath();
       b.moveTo(px, py);
       b.lineTo(px + Math.cos(a0) * H * 3, py + Math.sin(a0) * H * 3);
@@ -384,15 +408,24 @@ export function openFirewalk(api) {
       b.closePath();
       b.fill();
     }
-    // darken toward the bottom (the tent in shadow behind the fire)
+    // a soft warm wash toward the bottom (light, never a dark shadow)
     const dk = b.createLinearGradient(0, 0, 0, H);
-    dk.addColorStop(0, 'rgba(40,0,20,.35)');
-    dk.addColorStop(0.5, 'rgba(30,0,10,.7)');
-    dk.addColorStop(1, 'rgba(10,0,0,.95)');
+    dk.addColorStop(0, LOOK.tentWash[0]);
+    dk.addColorStop(1, LOOK.tentWash[1]);
     b.fillStyle = dk;
     b.fillRect(0, 0, W, H);
+    // the light wood stage floor the pit is set into
+    const fy = L.farY - 18;
+    const fl = b.createLinearGradient(0, fy, 0, H);
+    fl.addColorStop(0, LOOK.floor[0]);
+    fl.addColorStop(1, LOOK.floor[1]);
+    b.fillStyle = fl;
+    b.fillRect(0, fy, W, H - fy);
+    b.strokeStyle = LOOK.floorLine;
+    b.lineWidth = 1;
+    for (let y = fy + 22; y < H; y += 26) { b.beginPath(); b.moveTo(0, y); b.lineTo(W, y); b.stroke(); }
     // the gold valance with scallops along the top (behind the counters)
-    b.fillStyle = '#7a3c00';
+    b.fillStyle = LOOK.valanceEdge;
     b.fillRect(0, 0, W, 6);
     const sc = 26;
     for (let x = 0; x < W + sc; x += sc) {
@@ -415,13 +448,14 @@ export function openFirewalk(api) {
     b.lineTo(-20, bot);
     b.closePath();
     const pit = b.createLinearGradient(0, top, 0, bot);
-    pit.addColorStop(0, '#5a0c00');
-    pit.addColorStop(0.5, '#c83200');
-    pit.addColorStop(1, '#ff6a00');
+    pit.addColorStop(0, LOOK.pit[0]);
+    pit.addColorStop(0.5, LOOK.pit[1]);
+    pit.addColorStop(1, LOOK.pit[2]);
     b.fillStyle = pit;
     b.fill();
     b.clip();
-    // coal lumps with hot cracks
+    // coal lumps with hot cracks (glowing orange-red, not black)
+    const [c0, c1] = LOOK.coal;
     let s = 1234;
     const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
     for (let i = 0; i < 260; i++) {
@@ -429,12 +463,13 @@ export function openFirewalk(api) {
       const d = (y - top) / (bot - top);
       const x = rnd() * W;
       const r = lerp(3, 11, d) * (0.6 + rnd() * 0.6);
-      b.fillStyle = `rgba(${30 + rnd() * 30},${8 + rnd() * 10},${6},.9)`;
+      const m = rnd();
+      b.fillStyle = `rgba(${lerp(c0[0], c1[0], m)},${lerp(c0[1], c1[1], m)},${lerp(c0[2], c1[2], m)},.78)`;
       b.beginPath();
       b.ellipse(x, y, r, r * 0.6, 0, 0, TAU);
       b.fill();
       if (rnd() < 0.6) {
-        b.strokeStyle = `rgba(255,${120 + rnd() * 100},20,.8)`;
+        b.strokeStyle = LOOK.crack;
         b.lineWidth = 1;
         b.beginPath();
         b.moveTo(x - r * 0.5, y);
@@ -446,10 +481,10 @@ export function openFirewalk(api) {
     b.restore();
     // the far side: a little platform with a flag
     const far = L.spots[8];
-    panel(b, far.x - 70, far.y - 4, 140, 22, 8, ['#8a4a1a', '#4a1a08'], true);
-    b.fillStyle = '#5a2a10';
+    panel(b, far.x - 70, far.y - 4, 140, 22, 8, LOOK.farDeck, true);
+    b.fillStyle = LOOK.pole;
     b.fillRect(far.x + 52, far.y - 46, 3, 44);
-    b.fillStyle = '#ffc21a';
+    b.fillStyle = LOOK.flag;
     b.beginPath();
     b.moveTo(far.x + 55, far.y - 46);
     b.lineTo(far.x + 78, far.y - 39);
@@ -459,13 +494,13 @@ export function openFirewalk(api) {
     // the near shore: stage planks
     const ny = L.nearY;
     const planks = b.createLinearGradient(0, ny, 0, H);
-    planks.addColorStop(0, '#b0682a');
-    planks.addColorStop(1, '#5a2a0a');
+    planks.addColorStop(0, LOOK.shore[0]);
+    planks.addColorStop(1, LOOK.shore[1]);
     b.fillStyle = planks;
     b.fillRect(0, ny, W, H - ny);
-    b.fillStyle = '#ffd890';
+    b.fillStyle = LOOK.shoreEdge;
     b.fillRect(0, ny, W, 3);
-    b.strokeStyle = 'rgba(60,20,0,.5)';
+    b.strokeStyle = LOOK.shoreLine;
     b.lineWidth = 1;
     for (let x = 30; x < W; x += 46) { b.beginPath(); b.moveTo(x, ny + 3); b.lineTo(x - 8, H); b.stroke(); }
     bg = c;
@@ -569,15 +604,15 @@ export function openFirewalk(api) {
     await wait(180); // a beat of suspense before the number
     leftTo = left;
     leftBump = 1;
-    if (drop > 0) words.push({ text: `-${drop}!`, x: g.w / 2, y: L.hudY + L.hudH + 120, age: 0, size: 60, life: 1.6, color: '#ff5a3a', stroke: '#3a0000' });
-    else words.push({ text: 'Nobody fell!', x: g.w / 2, y: L.hudY + L.hudH + 120, age: 0, size: 28, life: 1.4 });
+    if (drop > 0) words.push({ text: `-${drop}!`, x: g.w / 2, y: L.hudY + L.hudH + 120, age: 0, size: 60, life: 1.6, color: '#ff5a3a', stroke: HOUSE.redShadow });
+    else words.push({ text: 'Nobody fell!', x: g.w / 2, y: L.hudY + L.hudH + 120, age: 0, size: 28, life: 1.4, color: '#fff', stroke: HOUSE.roseDark });
     await wait(700);
   }
 
   function slip() {
     return run('slip', 2.6).then(() => {
       shownStone = 0;
-      banner = { text: 'Slipped! Back tomorrow', color: ['#7a7a9a', '#3a3a5a'], age: 0 };
+      banner = { text: 'Slipped! Back tomorrow', color: LOOK.slipRibbon, age: 0 };
       return wait(900);
     });
   }
@@ -615,7 +650,7 @@ export function openFirewalk(api) {
         const out = api.act({ avatar: c.a });
         if (out && out.ok) {
           burst(fx, c.x, c.y, { n: 18, colors: ['#ffe070', '#fff', '#ff7ab0'], speed: 200, size: 5, kind: 'star', life: 0.8 });
-          words.push({ text: LOOKS[c.a].name + '!', x: c.x, y: c.y - c.r - 10, age: 0, size: 22 });
+          words.push({ text: LOOKS[c.a].name + '!', x: c.x, y: c.y - c.r - 10, age: 0, size: 22, color: '#fff', stroke: HOUSE.roseDark });
           setTimeout(() => { picking = false; refresh(); }, 450);
           v = api.view();
         }
@@ -674,7 +709,7 @@ export function openFirewalk(api) {
       e.y += e.vy * dt;
       const x = e.x + Math.sin(t * 2 + e.ph) * 8;
       ctx.globalAlpha = 1 - e.age / e.life;
-      ctx.fillStyle = e.r > 2 ? '#ffe070' : '#ff8a2a';
+      ctx.fillStyle = e.r > 2 ? LOOK.ember[0] : LOOK.ember[1];
       ctx.beginPath();
       ctx.arc(x, e.y, e.r, 0, TAU);
       ctx.fill();
@@ -689,14 +724,14 @@ export function openFirewalk(api) {
       const sp = L.spots[i];
       const next = G.state === 'running' && !busy && i === shownStone + 1;
       stoneRock(ctx, sp.x, sp.y, L.stoneW * sp.s, i <= reached, next ? 0.5 + 0.5 * Math.sin(t * 5) : 0, i);
-      if (next) bigText(ctx, String(i), sp.x, sp.y + L.stoneW * sp.s * 0.02, 14 * sp.s + 4, '#ffe070', '#3a1000');
+      if (next) bigText(ctx, String(i), sp.x, sp.y + L.stoneW * sp.s * 0.02, 14 * sp.s + 4, '#fff', HOUSE.roseDark);
     }
 
     // the pot waiting on the far side
     const far = L.spots[8];
     rays(ctx, far.x - 46, far.y - 18, 40, t, 'rgba(255,230,140,.25)', 10);
     chest(ctx, far.x - 46, far.y - 14, 34, celebrate > 0 ? clamp01(celebrate * 2) : 0);
-    bigText(ctx, fmt(G.pot), far.x + 34, far.y + 7, 13, '#ffe070', '#3a1000');
+    bigText(ctx, fmt(G.pot), far.x + 34, far.y + 7, 13, '#fff', HOUSE.roseDark);
 
     // the opening crowd: dots burst out of the shore, then fly to the counter
     if (crowdDots.length && anim) {
@@ -807,7 +842,7 @@ export function openFirewalk(api) {
             anim.puffed = true;
             burst(fx, pitX, pitY, { n: 26, colors: ['#d8d0e0', '#9a90a8', '#ffffff', '#6a6070'], speed: 160, size: 11, gravity: -120, life: 1.2 });
             burst(fx, pitX, pitY, { n: 12, colors: ['#ffe070', '#ff8a2a'], speed: 260, size: 3, life: 0.6 });
-            words.push({ text: 'Ouch!', x: pitX, y: pitY - 40, age: 0, size: 30, color: '#fff', stroke: '#3a0000' });
+            words.push({ text: 'Ouch!', x: pitX, y: pitY - 40, age: 0, size: 30, color: '#fff', stroke: HOUSE.redShadow });
             soot = 1;
           }
           ctx.globalAlpha = 0; // hidden in the smoke
@@ -853,8 +888,7 @@ export function openFirewalk(api) {
     }
     // shadow
     ctx.save();
-    ctx.globalAlpha = ctx.globalAlpha * 0.35;
-    ctx.fillStyle = '#000';
+    ctx.fillStyle = LOOK.shadow;
     const ground = walkerAt(shownStone);
     ctx.beginPath();
     ctx.ellipse(wx, Math.max(wy, ground.y) + 2, ws * 0.36, ws * 0.09, 0, 0, TAU);
@@ -888,18 +922,18 @@ export function openFirewalk(api) {
     if (Math.abs(leftShown - leftTo) > 0.01) leftShown = leftTo < leftShown ? Math.max(leftTo, leftShown - dt * Math.max(20, (leftShown - leftTo) * 3)) : leftTo;
     if (leftBump > 0) leftBump = Math.max(0, leftBump - dt * 2);
     const bump = 1 + 0.25 * ease.out(leftBump);
-    panel(ctx, 12, y0, pw, ph, 14, ['#6a1a3a', '#3a0a1a']);
-    bigText(ctx, 'POT', 12 + pw / 2, y0 + 14, 12, '#ffe070', '#3a1000');
+    panel(ctx, 12, y0, pw, ph, 14); // ivory with a gold rim
+    bigText(ctx, 'POT', 12 + pw / 2, y0 + 14, 12, HOUSE.roseDark, LOOK.none);
     coin(ctx, 12 + 16, y0 + 44, 9);
-    bigText(ctx, fmt(G.pot), 12 + pw / 2 + 8, y0 + 44, Math.min(22, pw * 0.2), '#fff', '#3a1000');
+    bigText(ctx, fmt(G.pot), 12 + pw / 2 + 8, y0 + 44, Math.min(22, pw * 0.2), '#fff', HOUSE.roseDark);
     const mx = 12 + pw + gap;
-    panel(ctx, mx, y0 - 4, pw, ph + 8, 16, ['#ff6a1a', '#a01a00']);
-    bigText(ctx, 'PLAYERS LEFT', mx + pw / 2, y0 + 10, Math.min(12, pw * 0.11), '#fff3c0', '#5a1000');
-    bigText(ctx, String(Math.round(G.state === 'offer' && !crowdDots.length ? G.players : leftShown)), mx + pw / 2, y0 + 42, 34 * bump, '#fff', '#5a1000');
+    panel(ctx, mx, y0 - 4, pw, ph + 8, 16, LOOK.hot);
+    bigText(ctx, 'PLAYERS LEFT', mx + pw / 2, y0 + 10, Math.min(12, pw * 0.11), '#fff', HOUSE.redShadow);
+    bigText(ctx, String(Math.round(G.state === 'offer' && !crowdDots.length ? G.players : leftShown)), mx + pw / 2, y0 + 42, 34 * bump, '#fff', HOUSE.redShadow);
     const rx = 12 + 2 * (pw + gap);
-    panel(ctx, rx, y0, pw, ph, 14, ['#6a1a3a', '#3a0a1a']);
-    bigText(ctx, 'TIME LEFT', rx + pw / 2, y0 + 14, 12, '#ffe070', '#3a1000');
-    bigText(ctx, timeLeft(G.endsAt - Date.now()), rx + pw / 2, y0 + 44, Math.min(20, pw * 0.18), '#fff', '#3a1000');
+    panel(ctx, rx, y0, pw, ph, 14);
+    bigText(ctx, 'TIME LEFT', rx + pw / 2, y0 + 14, 12, HOUSE.roseDark, LOOK.none);
+    bigText(ctx, timeLeft(G.endsAt - Date.now()), rx + pw / 2, y0 + 44, Math.min(20, pw * 0.18), '#fff', HOUSE.roseDark);
 
     // stone progress pips under the HUD
     const pipY = y0 + ph + 18;
@@ -908,8 +942,8 @@ export function openFirewalk(api) {
     for (let i = 0; i < 7; i++) {
       const on = i < reached;
       const x = px0 + i * (pipW + 6);
-      ctx.fillStyle = on ? '#ffc21a' : 'rgba(40,0,10,.65)';
-      ctx.strokeStyle = on ? '#7a4000' : 'rgba(255,220,160,.5)';
+      ctx.fillStyle = on ? '#ffc21a' : HOUSE.cream;
+      ctx.strokeStyle = on ? HOUSE.goldDark : HOUSE.gold;
       ctx.lineWidth = 1.5;
       rr(ctx, x, pipY - 6, pipW, 12, 6);
       ctx.fill();
@@ -922,7 +956,7 @@ export function openFirewalk(api) {
       if (G.state === 'offer') ribbon(ctx, 'Press Start to walk', g.w / 2, by, 210, 30, ['#ffb21a', '#b05a00']);
       else if (G.state === 'running' && !busy) ribbon(ctx, shownStone ? `Stone ${shownStone} of 7` : 'Win to hop on!', g.w / 2, by, 170, 30);
       else if (G.state === 'won') ribbon(ctx, `${fmt(G.share)} coins each`, g.w / 2, by, 200, 30, ['#3ee07a', '#0a8a3a']);
-      else if (G.state === 'lost') ribbon(ctx, 'Back tomorrow', g.w / 2, by, 170, 30, ['#7a7a9a', '#3a3a5a']);
+      else if (G.state === 'lost') ribbon(ctx, 'Back tomorrow', g.w / 2, by, 170, 30, LOOK.slipRibbon);
     }
     if (banner) {
       banner.age += dt;
@@ -943,23 +977,23 @@ export function openFirewalk(api) {
 
     // ---- the avatar chooser ----
     if (picking) {
-      ctx.fillStyle = 'rgba(10,2,20,.7)';
+      ctx.fillStyle = LOOK.veil;
       ctx.fillRect(0, 0, g.w, g.h);
       const cells = pickerCells();
       const top = cells[0].y - cells[0].r - 70;
-      panel(ctx, 16, top, g.w - 32, cells[0].r * 2 + 120, 20, ['#5b24b8', '#2a0b6e']);
-      bigText(ctx, 'Choose your walker', g.w / 2, top + 26, 22, '#ffe070', '#3a1000');
+      panel(ctx, 16, top, g.w - 32, cells[0].r * 2 + 120, 20); // ivory with a gold rim
+      bigText(ctx, 'Choose your walker', g.w / 2, top + 26, 22, '#fff', HOUSE.roseDark);
       for (const c of cells) {
         const mine = c.a === v.game.avatar;
         if (mine) rays(ctx, c.x, c.y, c.r * 1.2, t, 'rgba(255,230,140,.3)', 10);
-        ctx.fillStyle = mine ? 'rgba(255,230,140,.25)' : 'rgba(255,255,255,.08)';
+        ctx.fillStyle = mine ? 'rgba(255,214,110,.55)' : HOUSE.cream;
         ctx.beginPath();
         ctx.arc(c.x, c.y, c.r, 0, TAU);
         ctx.fill();
         drawWalker(ctx, c.a, c.x, c.y + c.r * 0.55, c.r * 1.35, { t, blink: 0 });
-        bigText(ctx, LOOKS[c.a].name, c.x, c.y + c.r + 16, 13, mine ? '#ffe070' : '#fff', '#2a0a5e');
+        bigText(ctx, LOOKS[c.a].name, c.x, c.y + c.r + 16, 13, mine ? '#fff' : HOUSE.roseDark, mine ? HOUSE.roseDark : LOOK.none);
       }
-      bigText(ctx, 'Tap one', g.w / 2, cells[0].y + cells[0].r + 40, 14, '#fff3c0', '#2a0a5e');
+      bigText(ctx, 'Tap one', g.w / 2, cells[0].y + cells[0].r + 40, 14, HOUSE.ink, LOOK.none);
     }
   };
 

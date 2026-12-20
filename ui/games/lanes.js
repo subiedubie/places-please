@@ -10,7 +10,7 @@
 // racers pass each other, so the new standings show without a tap.
 import {
   openGame, panel, bigText, ribbon, chest, burst, sparks, floaters, rays, backdrop, rr,
-  ease, clamp01, lerp, TAU,
+  ease, clamp01, lerp, TAU, HOUSE,
 } from './kit.js';
 import {
   youFace, faceOf, token, ordinal, num, clockText, drawReward, seenNote, startEvent, footer, bar,
@@ -22,10 +22,41 @@ const REFRESH = 2;
 const START_BEAT_MS = 600; // the old standings stay up this long before the climb
 const BADGE_POP_S = 0.45;  // a place badge swells this long when it changes
 
+// The colors of this screen (v59: a light stage of pale wood, never dark).
+const LOOK = {
+  pageTop: '#fcf5ea', pageBottom: '#f5e4d0',          // the page behind the lanes
+  lane: ['rgba(214,170,110,.30)', 'rgba(214,170,110,.12)'], // a lane of pale stage floor
+  laneYou: ['rgba(62,190,110,.32)', 'rgba(62,190,110,.10)'], // your lane, a mint tint
+  laneEdge: 'rgba(173,127,42,.35)',                   // the thin gold edge round a lane
+  rungTop: 'rgba(150,100,45,.28)',                     // the rungs on the floor
+  trailYou: 'rgba(47,178,74,.75)', trail: 'rgba(230,160,30,.65)', trailEnd: 'rgba(230,160,30,0)',
+  check: ['#fff', '#9e3c55'],                          // the finish line squares
+  rays: 'rgba(240,180,60,.30)', raysOpen: 'rgba(240,180,60,.45)', raysCur: 'rgba(240,180,60,.35)',
+  pipDone: ['#3ee07a', '#0a8a3a'], pipCur: ['#ff6a9a', '#b0103c'], pipLater: HOUSE.ivory,
+  prize: [['#ffcf3a', '#c07a00'], ['#e4e8f4', '#8a92ae'], ['#e8a060', '#9a4a18']], // gold, silver, bronze
+  badge: ['#ffd21a', '#d8dcea', '#e0904a', '#c9b8a0'], // place badges: 1st, 2nd, 3rd, the rest
+  name: HOUSE.ink, nameYou: '#1f8a44', count: HOUSE.roseDark, // words under the lanes
+  msg: HOUSE.roseDark, msgLead: '#1f8a44', since: HOUSE.brown, // the line at the bottom; the clock
+  tapSparks: ['#ffd45e', '#ff9ab0'],
+};
+const NO_EDGE = 'rgba(0,0,0,0)'; // bigText with no outline (dark words on the light page)
+
+// The light page with a soft white glow. backdrop()'s own glow fades to clear
+// BLACK, which greys the page in the browser, so it is turned off here and a
+// glow that fades to clear WHITE is painted instead.
+function page(ctx, w, h) {
+  backdrop(ctx, w, h, LOOK.pageTop, LOOK.pageBottom, 'rgba(255,255,255,0)');
+  const s = ctx.createRadialGradient(w / 2, h * 0.3, 0, w / 2, h * 0.3, Math.max(w, h) * 0.7);
+  s.addColorStop(0, 'rgba(255,255,255,.5)');
+  s.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = s;
+  ctx.fillRect(0, 0, w, h);
+}
+
 export function openLanes(api) {
   let v = api.view();
   if (!v || !v.game) return null;
-  const g = openGame({ title: v.title, top: '#2a0f5c', bottom: '#0e0428', onClose: () => api.changed() });
+  const g = openGame({ title: v.title, top: LOOK.pageTop, bottom: LOOK.pageBottom, onClose: () => api.changed() });
   const fx = [];
   const words = [];
   const seen = seenNote(api, v);
@@ -105,10 +136,10 @@ export function openLanes(api) {
   remember();
   if (!started) setTimeout(go, START_BEAT_MS);
 
-  g.onTap = (x, y) => burst(fx, x, y, { n: 8, colors: ['#fff', '#ffe070'], speed: 120, size: 3, gravity: 0, life: 0.4 });
+  g.onTap = (x, y) => burst(fx, x, y, { n: 8, colors: LOOK.tapSparks, speed: 120, size: 3, gravity: 0, life: 0.4 });
 
   function rung(ctx, x, y, w) {
-    ctx.fillStyle = 'rgba(255,220,150,.22)';
+    ctx.fillStyle = LOOK.rungTop;
     rr(ctx, x - w / 2, y - 2, w, 4, 2); ctx.fill();
   }
 
@@ -118,7 +149,7 @@ export function openLanes(api) {
     const G = v.game;
     const W = Math.min(g.w, MAX_W);
     const X = Math.round((g.w - W) / 2);
-    backdrop(ctx, g.w, g.h, '#2a0f5c', '#0e0428');
+    page(ctx, g.w, g.h);
     if (started) climb = Math.min(1, climb + dt / CLIMB_SECONDS);
     let settled = true; // every racer shown where they really are
     const list = ordered(racers());
@@ -132,16 +163,18 @@ export function openLanes(api) {
         const x = X + W / 2 + (i - (G.stages.length - 1) / 2) * 96;
         const cur = i === G.stage && v.state === 'running';
         const done = i < G.stage || v.state === 'won';
-        if (cur) rays(ctx, x, 24, 36, t, 'rgba(255,230,140,.25)', 10);
-        panel(ctx, x - 40, 10, 80, 30, 14, done ? ['#3ee07a', '#0a8a3a'] : cur ? ['#ff6a9a', '#b0103c'] : ['#6a5a8a', '#3a2a5a']);
-        bigText(ctx, done ? '✓' : `${s} in a row`, x, 26, 15);
+        if (cur) rays(ctx, x, 24, 36, t, LOOK.raysCur, 10);
+        panel(ctx, x - 40, 10, 80, 30, 14, done ? LOOK.pipDone : cur ? LOOK.pipCur : LOOK.pipLater);
+        // white words on the colored pips; rose words on an ivory (later) pip
+        if (done || cur) bigText(ctx, done ? '✓' : `${s} in a row`, x, 26, 15);
+        else bigText(ctx, `${s} in a row`, x, 26, 15, HOUSE.roseDark, NO_EDGE);
         const step = (v.steps || [])[i];
         if (step) drawReward(ctx, step.reward, x, 56, 15, 'center', 2);
       });
     } else {
       (v.prizes || []).slice(0, 3).forEach((p, i) => {
         const x = X + W / 2 + (i - 1) * 110;
-        panel(ctx, x - 50, 8, 100, 54, 14, i === 0 ? ['#ffcf3a', '#a05a00'] : i === 1 ? ['#c8d0e8', '#5a6080'] : ['#d0803a', '#6a2a08']);
+        panel(ctx, x - 50, 8, 100, 54, 14, LOOK.prize[Math.min(i, 2)]);
         bigText(ctx, ordinal(p.place), x, 22, 16);
         drawReward(ctx, p.reward, x, 46, 15, 'center', 2);
       });
@@ -157,7 +190,7 @@ export function openLanes(api) {
     ctx.save();
     for (let i = 0; i < Math.ceil((lw * n) / 10); i++) {
       for (let j = 0; j < 2; j++) {
-        ctx.fillStyle = (i + j) % 2 ? '#fff' : '#1a0a2a';
+        ctx.fillStyle = LOOK.check[(i + j) % 2 ? 0 : 1];
         ctx.fillRect(left + i * 10, laneTop - 10 + j * 5, 10, 5);
       }
     }
@@ -166,12 +199,12 @@ export function openLanes(api) {
     const cy = laneTop - 36;
     if (chestOpen >= 0) {
       chestOpen += dt;
-      rays(ctx, cx, cy, 70 * ease.out(clamp01(chestOpen / 0.4)), t, 'rgba(255,230,140,.35)', 12);
+      rays(ctx, cx, cy, 70 * ease.out(clamp01(chestOpen / 0.4)), t, LOOK.raysOpen, 12);
       chest(ctx, cx, cy, 52 * (1 + 0.25 * Math.sin(clamp01(chestOpen / 0.5) * Math.PI)), clamp01(chestOpen / 0.3));
       if (chestOpen > 0.25 && !L.popped) { L.popped = true; burst(fx, cx, cy, { n: 40, colors: ['#ffe070', '#fff', '#7affa0'], speed: 320, size: 6, kind: 'star', life: 1.2 }); }
       if (chestOpen > 2.2) { chestOpen = -1; L.popped = false; }
     } else {
-      rays(ctx, cx, cy, 52, t, 'rgba(255,230,140,.16)', 12);
+      rays(ctx, cx, cy, 52, t, LOOK.rays, 12);
       chest(ctx, cx, cy + Math.sin(t * 2) * 2, 50, 0);
     }
 
@@ -192,10 +225,12 @@ export function openLanes(api) {
       const x = left + lw * (i + 0.5);
       // the lane: a strip of stage floor
       const lg = ctx.createLinearGradient(0, laneTop, 0, laneTop + laneH);
-      lg.addColorStop(0, r.you ? 'rgba(62,224,122,.28)' : 'rgba(255,255,255,.1)');
-      lg.addColorStop(1, r.you ? 'rgba(62,224,122,.08)' : 'rgba(255,255,255,.03)');
+      const lc = r.you ? LOOK.laneYou : LOOK.lane;
+      lg.addColorStop(0, lc[0]);
+      lg.addColorStop(1, lc[1]);
       ctx.fillStyle = lg;
       rr(ctx, x - lw / 2 + 4, laneTop, lw - 8, laneH, 12); ctx.fill();
+      ctx.strokeStyle = LOOK.laneEdge; ctx.lineWidth = 1.5; ctx.stroke();
       for (let k = 1; k < need; k++) rung(ctx, x, laneTop + laneH - (laneH * k) / need, lw - 18);
       // where this racer was, and where they are now
       const key = r.you ? '@you' : r.name;
@@ -213,8 +248,8 @@ export function openLanes(api) {
       // the trail
       if (shown > 0) {
         const tg = ctx.createLinearGradient(0, ty, 0, laneTop + laneH);
-        tg.addColorStop(0, r.you ? 'rgba(122,255,160,.75)' : 'rgba(255,224,112,.5)');
-        tg.addColorStop(1, 'rgba(255,224,112,0)');
+        tg.addColorStop(0, r.you ? LOOK.trailYou : LOOK.trail);
+        tg.addColorStop(1, LOOK.trailEnd);
         ctx.fillStyle = tg;
         rr(ctx, x - 4, ty, 8, laneTop + laneH - ty, 4); ctx.fill();
       }
@@ -236,15 +271,15 @@ export function openLanes(api) {
         const br = 10 * (1 + 0.45 * k);
         const bx = x + tr * 0.8;
         const by = ty - tr * 1.8 - hop;
-        ctx.fillStyle = rank === 1 ? '#ffd21a' : rank === 2 ? '#d8dcea' : rank === 3 ? '#e0904a' : '#9a8ab8';
+        ctx.fillStyle = LOOK.badge[Math.min(rank, 4) - 1];
         ctx.beginPath(); ctx.arc(bx, by, br, 0, TAU); ctx.fill();
         if (r.place) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke(); }
         bigText(ctx, String(rank), bx, by + 1, 12 * (1 + 0.45 * k));
       }
       // name and count under the lane
       const nm = r.you ? 'You' : r.name;
-      bigText(ctx, nm.length > 8 ? nm.slice(0, 7) + '…' : nm, x, laneTop + laneH + 14, 12, r.you ? '#7affa0' : '#fff');
-      bigText(ctx, `${num(Math.round(shown))}/${need}`, x, laneTop + laneH + 32, 15, '#ffe070', '#3a1000');
+      bigText(ctx, nm.length > 8 ? nm.slice(0, 7) + '…' : nm, x, laneTop + laneH + 14, 13, r.you ? LOOK.nameYou : LOOK.name, NO_EDGE);
+      bigText(ctx, `${num(Math.round(shown))}/${need}`, x, laneTop + laneH + 32, 15, LOOK.count, NO_EDGE);
     });
 
     // ---- your line at the bottom ----
@@ -256,13 +291,13 @@ export function openLanes(api) {
           : v.state !== 'running' ? 'This race is over'
             : ahead === 0 ? `${list.some((r) => !r.you && r.have === me.have) ? 'Level at the front!' : 'You lead!'} ${me.need - me.have} more to the chest`
               : `${ahead} ahead of you · ${me.need - me.have} wins to the chest`;
-      bigText(ctx, msg, X + W / 2, g.h - 30, 17, ahead === 0 ? '#7affa0' : '#fff');
+      bigText(ctx, msg, X + W / 2, g.h - 30, 17, ahead === 0 ? LOOK.msgLead : LOOK.msg, NO_EDGE);
     }
     if (G.mode === 'dash' && G.startedAt && v.state === 'running') {
       // How long since the start (the rivals keep their own pace).
       const mins = Math.floor((Date.now() - G.startedAt) / 60000);
-      bigText(ctx, `${mins < 60 ? mins + 'm' : Math.floor(mins / 60) + 'h ' + (mins % 60) + 'm'}`, X + W - 14, laneTop - 40, 13, '#c8b8ff', '#2a0a5e', 'right');
-      bigText(ctx, 'since the start', X + W - 14, laneTop - 24, 11, '#c8b8ff', '#2a0a5e', 'right');
+      bigText(ctx, `${mins < 60 ? mins + 'm' : Math.floor(mins / 60) + 'h ' + (mins % 60) + 'm'}`, X + W - 14, laneTop - 40, 13, LOOK.since, NO_EDGE, 'right');
+      bigText(ctx, 'since the start', X + W - 14, laneTop - 24, 11, LOOK.since, NO_EDGE, 'right');
     }
     if (v.endsAt && G.mode === 'streak') clockText(ctx, v.endsAt, X + W - 12, laneTop - 30, 13, 'right');
 

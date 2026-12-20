@@ -4,7 +4,7 @@
 // game the same look as the board: gold rims, enamel buttons, the Limelight
 // marquee, Lilita One numbers, chests, coins and bursts of sparks.
 //
-//   const g = openGame({ title, top: '#2a0f5c', bottom: '#120430' });
+//   const g = openGame({ title });   // (top/bottom: the page colors; default HOUSE)
 //   g.draw = (ctx, dt, t) => { ... };      // called every frame
 //   g.onTap = (x, y) => { ... };            // CSS pixels inside the canvas
 //   g.onDrag = { start(x, y), move(x, y), end(x, y) };
@@ -53,7 +53,7 @@ const TAP_WAIT_MS = 4000;
 // ui/events.js hands over its reward chips, so the kit need not import it.
 export function useRewardChips(fn) { renderRewardFn = fn; }
 
-export function openGame({ title, top = '#3a1078', bottom = '#12052e', onClose = null } = {}) {
+export function openGame({ title, top = HOUSE.pageTop, bottom = HOUSE.pageBottom, onClose = null } = {}) {
   const show = takeShowStep();
   const root = el('div', 'mg');
   root.style.setProperty('--mg-top', top);
@@ -300,6 +300,72 @@ export function openGame({ title, top = '#3a1078', bottom = '#12052e', onClose =
   return g;
 }
 
+// v59: THE HOUSE COLORS for every mini-game's canvas: light, as the level
+// screen and Home (--lv-* in ui/level.css). No dark backgrounds anywhere.
+export const HOUSE = {
+  pageTop: '#fbf4ea', pageMid: '#f8ebe1', pageBottom: '#f3ddd3', // the light backdrop
+  ivory: ['#fffdf8', '#f8eedf'], // faces of plaques and panels
+  cream: '#f1e2c8',              // bar tracks, sunken wells, the shaded side
+  gold: '#d7a944', goldDark: '#ad7f2a', // rims, and the edge under them
+  rose: '#c9536d', roseDark: '#9e3c55', // ribbons; numbers and headings
+  ink: '#6a4a2a',                // plain words on ivory
+  brown: '#8a6a40',              // quieter words on ivory
+  shadow: 'rgba(150,90,40,.18)', // soft shadow under things on the page
+  red: ['#ff7a8a', '#e0283f', '#c41a32'], redShadow: '#8e1426', // the red pill
+  goldPill: ['#ffe27a', '#f2b51c', '#d08a00'], goldPillShadow: '#9a5a00',
+  green: ['#9af0a0', '#2fb24a'],  // bar fills
+};
+
+// An ivory plaque with a gold rim and a soft edge under it (the level HUD's look).
+export function plaque(ctx, x, y, w, h, r = 14) {
+  ctx.save();
+  ctx.fillStyle = HOUSE.shadow;
+  rr(ctx, x, y + 6, w, h, r);
+  ctx.fill();
+  ctx.fillStyle = HOUSE.goldDark;
+  rr(ctx, x, y + 3, w, h, r);
+  ctx.fill();
+  ctx.fillStyle = HOUSE.gold;
+  rr(ctx, x, y, w, h, r);
+  ctx.fill();
+  const g = ctx.createLinearGradient(0, y, 0, y + h);
+  g.addColorStop(0, HOUSE.ivory[0]);
+  g.addColorStop(1, HOUSE.ivory[1]);
+  ctx.fillStyle = g;
+  rr(ctx, x + 3, y + 3, w - 6, h - 6, Math.max(2, r - 3));
+  ctx.fill();
+  ctx.restore();
+}
+
+// Words on a chunky pill with a gold edge: red (default) or gold.
+// Returns the pill's width.
+export function pill(ctx, text, cx, cy, { size = 17, colors = HOUSE.red, shadow = HOUSE.redShadow, minW = 0 } = {}) {
+  ctx.save();
+  ctx.font = `${size}px ${GAME_FONT}`;
+  const h = Math.round(size * 2);
+  const w = Math.max(minW, Math.ceil(ctx.measureText(text).width) + size * 2.1);
+  const x = cx - w / 2, y = cy - h / 2;
+  ctx.fillStyle = shadow;
+  rr(ctx, x, y + 4, w, h, h / 2);
+  ctx.fill();
+  ctx.fillStyle = '#ffd45e';
+  rr(ctx, x - 3, y - 3, w + 6, h + 6, h / 2 + 3);
+  ctx.fill();
+  const g = ctx.createLinearGradient(0, y, 0, y + h);
+  g.addColorStop(0, colors[0]);
+  g.addColorStop(0.6, colors[1]);
+  g.addColorStop(1, colors[2]);
+  ctx.fillStyle = g;
+  rr(ctx, x, y, w, h, h / 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.35)';
+  rr(ctx, x + 8, y + 3, w - 16, h * 0.18, 3);
+  ctx.fill();
+  ctx.restore();
+  bigText(ctx, text, cx, cy + 1, size, '#fff', shadow);
+  return w;
+}
+
 // The "Tap to …" ring: two rings pulsing out from (x, y), a hand tapping,
 // and the words on a dark pill under it.
 export function drawPrompt(ctx, p, dt) {
@@ -309,7 +375,7 @@ export function drawPrompt(ctx, p, dt) {
   ctx.globalAlpha = clamp01(a / 0.25);
   for (const off of [0, 0.5]) {
     const k = (a + off) % 1;
-    ctx.strokeStyle = `rgba(255,236,150,${(1 - k) * 0.9})`;
+    ctx.strokeStyle = `rgba(215,169,68,${(1 - k) * 0.9})`;
     ctx.lineWidth = 4 * (1 - k) + 1;
     ctx.beginPath();
     ctx.arc(p.x, p.y, 14 + k * 30, 0, TAU);
@@ -321,7 +387,7 @@ export function drawPrompt(ctx, p, dt) {
   ctx.translate(p.x + 16, p.y + 18 - press * 7);
   ctx.rotate(-0.45);
   ctx.fillStyle = '#fff';
-  ctx.strokeStyle = '#3a1a4a';
+  ctx.strokeStyle = HOUSE.roseDark;
   ctx.lineWidth = 2;
   ctx.lineJoin = 'round';
   rr(ctx, -9, 2, 20, 18, 7); // the fist
@@ -335,13 +401,8 @@ export function drawPrompt(ctx, p, dt) {
     ctx.font = `18px ${GAME_FONT}`;
     const w = ctx.measureText(p.text).width + 28;
     const ty = p.y + 56;
-    ctx.fillStyle = 'rgba(20,6,50,.85)';
-    rr(ctx, p.x - w / 2, ty - 16, w, 32, 16);
-    ctx.fill();
-    ctx.strokeStyle = '#ffc83d';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    bigText(ctx, p.text, p.x, ty + 1, 18, '#fff3c0', '#2a0a5e');
+    plaque(ctx, p.x - w / 2, ty - 17, w, 34, 17);
+    bigText(ctx, p.text, p.x, ty + 1, 18, '#fff', HOUSE.roseDark);
   }
   ctx.restore();
 }
@@ -360,17 +421,17 @@ export function rr(ctx, x, y, w, h, r) {
 }
 
 // A panel with a gold rim, like the board's frame.
-export function panel(ctx, x, y, w, h, r, fill = ['#5b24b8', '#2a0b6e'], rim = true) {
+export function panel(ctx, x, y, w, h, r, fill = HOUSE.ivory, rim = true) {
   ctx.save();
   if (rim) {
-    ctx.fillStyle = 'rgba(20, 6, 50, .45)';
-    rr(ctx, x - 2, y + 4, w + 4, h + 4, r + 2);
+    ctx.fillStyle = HOUSE.shadow;
+    rr(ctx, x - 2, y + 5, w + 4, h + 4, r + 2);
     ctx.fill();
     const g = ctx.createLinearGradient(0, y, 0, y + h);
-    g.addColorStop(0, '#fff0a8');
-    g.addColorStop(0.45, '#ffc21a');
-    g.addColorStop(1, '#b06400');
-    ctx.fillStyle = '#4a2000';
+    g.addColorStop(0, '#f3d27a');
+    g.addColorStop(0.5, HOUSE.gold);
+    g.addColorStop(1, '#c08f30');
+    ctx.fillStyle = HOUSE.goldDark;
     rr(ctx, x - 4, y - 4, w + 8, h + 8, r + 4);
     ctx.fill();
     ctx.fillStyle = g;
@@ -386,8 +447,8 @@ export function panel(ctx, x, y, w, h, r, fill = ['#5b24b8', '#2a0b6e'], rim = t
   ctx.restore();
 }
 
-// Big game numbers / words: white with a dark outline.
-export function bigText(ctx, text, x, y, size, color = '#fff', stroke = '#2a0a5e', align = 'center') {
+// Big game numbers / words: white with a dark rose outline.
+export function bigText(ctx, text, x, y, size, color = '#fff', stroke = '#7a2c44', align = 'center') {
   ctx.save();
   ctx.font = `${size}px ${GAME_FONT}`;
   ctx.textAlign = align;
@@ -402,10 +463,10 @@ export function bigText(ctx, text, x, y, size, color = '#fff', stroke = '#2a0a5e
 }
 
 // A ribbon banner across, with words on it.
-export function ribbon(ctx, text, cx, cy, w, h = 34, color = ['#ff4f7a', '#b0103c']) {
+export function ribbon(ctx, text, cx, cy, w, h = 34, color = ['#ff6a80', '#d0203c']) {
   ctx.save();
   const x = cx - w / 2;
-  ctx.fillStyle = '#6a0024';
+  ctx.fillStyle = HOUSE.redShadow;
   for (const s of [-1, 1]) {
     ctx.beginPath();
     const ex = s < 0 ? x - h * 0.5 : x + w + h * 0.5;
@@ -421,15 +482,15 @@ export function ribbon(ctx, text, cx, cy, w, h = 34, color = ['#ff4f7a', '#b0103
   g.addColorStop(0, color[0]);
   g.addColorStop(1, color[1]);
   ctx.fillStyle = g;
-  ctx.strokeStyle = '#4a0018';
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#ffd45e';
+  ctx.lineWidth = 2.5;
   rr(ctx, x, cy - h / 2, w, h, 6);
   ctx.fill();
   ctx.stroke();
   ctx.fillStyle = 'rgba(255,255,255,.25)';
   ctx.fillRect(x + 4, cy - h / 2 + 3, w - 8, h * 0.18);
   ctx.restore();
-  bigText(ctx, text, cx, cy + 1, h * 0.58, '#fff', '#5a0020');
+  bigText(ctx, text, cx, cy + 1, h * 0.58, '#fff', HOUSE.redShadow);
 }
 
 // A treasure chest; open = 0 (shut) ... 1 (lid thrown back).
@@ -605,7 +666,7 @@ export function floaters(ctx, list, dt) {
     if (f.age > (f.life || 1.2)) { list.splice(i, 1); continue; }
     const t = f.age / (f.life || 1.2);
     ctx.globalAlpha = 1 - t * t;
-    bigText(ctx, f.text, f.x, f.y - 50 * ease.out(t), (f.size || 24) * (1 + 0.3 * (1 - ease.outBack(Math.min(1, t * 4)))), f.color || '#fff3a0', f.stroke || '#5a2a00');
+    bigText(ctx, f.text, f.x, f.y - 50 * ease.out(t), (f.size || 24) * (1 + 0.3 * (1 - ease.outBack(Math.min(1, t * 4)))), f.color || '#fff3a0', f.stroke || '#7a2c44');
   }
   ctx.globalAlpha = 1;
 }
@@ -627,8 +688,8 @@ export function rays(ctx, cx, cy, r, t, color = 'rgba(255,240,170,.22)', n = 14)
   ctx.restore();
 }
 
-// The deep stage backdrop: a gradient with a soft spotlight.
-export function backdrop(ctx, w, h, top = '#3a1078', bottom = '#12052e', spot = 'rgba(255,220,255,.18)') {
+// The page backdrop: a light gradient with a soft glow (v59: light, never dark).
+export function backdrop(ctx, w, h, top = HOUSE.pageTop, bottom = HOUSE.pageBottom, spot = 'rgba(255,255,255,.55)') {
   const g = ctx.createLinearGradient(0, 0, 0, h);
   g.addColorStop(0, top);
   g.addColorStop(1, bottom);
@@ -636,7 +697,7 @@ export function backdrop(ctx, w, h, top = '#3a1078', bottom = '#12052e', spot = 
   ctx.fillRect(0, 0, w, h);
   const s = ctx.createRadialGradient(w / 2, h * 0.3, 0, w / 2, h * 0.3, Math.max(w, h) * 0.7);
   s.addColorStop(0, spot);
-  s.addColorStop(1, 'rgba(0,0,0,0)');
+  s.addColorStop(1, 'rgba(255,255,255,0)');
   ctx.fillStyle = s;
   ctx.fillRect(0, 0, w, h);
 }

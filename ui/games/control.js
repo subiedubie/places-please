@@ -8,7 +8,7 @@
 // new cue's fader; the player's tap (or a moment) runs the cues.
 import {
   openGame, panel, bigText, ribbon, chest, coin, burst, sparks, floaters, rays, backdrop, rr,
-  ease, clamp01, lerp, TAU,
+  ease, clamp01, lerp, TAU, HOUSE, pill,
 } from './kit.js';
 import { addPicture } from '../eventicons.js';
 import { emoji, drawReward, bar, wrap, smallText, timeLeft, fitSize } from './teamkit.js';
@@ -43,6 +43,40 @@ addPicture('control', {
   },
 });
 
+// ---- The look of the play screen: a light lighting desk in the house
+// style (ivory cue cards with gold rims, a pale teal desk, teal and rose
+// words). Change colours here.
+const LOOK = {
+  pageTop: '#effaf8', pageBottom: '#d6eeea', spot: 'rgba(255,255,255,.6)', // pale turquoise page
+  ribbon: ['#3ec8c0', '#12867f'],        // the "Mission board" ribbon
+  ink: '#1d5e5a',                        // small teal words on the page and the desk
+  cue: '#16706c',                        // "CUE 1" on a card
+  words: HOUSE.ink, halo: HOUSE.ivory[0],// a card's words: ink with an ivory halo
+  card: HOUSE.ivory, cardDone: ['#f0fcf2', '#d2f1da'], // ivory; pale mint when done
+  barStroke: '#7a2c44',                  // outline of the numbers on a bar
+  stamp: '#2fa84a', stampText: '#4fd070', stampStroke: '#1f6a32', // the DONE stamp
+  doneWord: '#b0ffb0',
+  lampBezel: HOUSE.goldDark, lampOff: ['#f4f0f8', '#cfc6dc', '#9a90ae'], lampEdge: '#6a3a10',
+  desk: ['#f6fcfb', '#d9ecea'],          // the desk face (gold rim from panel())
+  brushed: 'rgba(90,150,150,.12)',       // brushed-metal strip lines
+  slot: '#c4dad7',                       // a fader's slot
+  knob: ['#ffffff', '#a6b2c0'],
+  ringTrack: 'rgba(90,140,140,.22)',     // unlit ring segments round the chest
+  rays: 'rgba(240,180,60,.28)',
+};
+
+// The light page: backdrop() with its spot turned off (its spot fades to
+// transparent BLACK, which greys the page edges), then a white spot that
+// fades to transparent white.
+function lightPage(ctx, w, h) {
+  backdrop(ctx, w, h, LOOK.pageTop, LOOK.pageBottom, 'rgba(255,255,255,0)');
+  const s = ctx.createRadialGradient(w / 2, h * 0.3, 0, w / 2, h * 0.3, Math.max(w, h) * 0.7);
+  s.addColorStop(0, LOOK.spot);
+  s.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = s;
+  ctx.fillRect(0, 0, w, h);
+}
+
 const ICON = { wins: '🏆', coins: 'coin', cards: '🎴', gems: '💎', pairs: '🎭', prizes: '🎁' };
 const LAMP = ['#ffb21a', '#ff4f7a', '#3ad0ff', '#9a6aff'];
 
@@ -57,12 +91,12 @@ function lamp(ctx, cx, cy, r, color, on, t) {
     ctx.beginPath(); ctx.arc(cx, cy, r * 3.2, 0, TAU); ctx.fill();
     ctx.globalAlpha = 1;
   }
-  ctx.fillStyle = '#1a1020';
+  ctx.fillStyle = LOOK.lampBezel;
   ctx.beginPath(); ctx.arc(cx, cy, r + 2.5, 0, TAU); ctx.fill();
   const g = ctx.createRadialGradient(cx - r * 0.3, cy - r * 0.3, 0, cx, cy, r);
-  g.addColorStop(0, on > 0 ? '#fff' : '#6a6080');
-  g.addColorStop(0.4, on > 0 ? color : '#4a4060');
-  g.addColorStop(1, on > 0 ? '#3a1000' : '#1a1428');
+  g.addColorStop(0, on > 0 ? '#fff' : LOOK.lampOff[0]);
+  g.addColorStop(0.4, on > 0 ? color : LOOK.lampOff[1]);
+  g.addColorStop(1, on > 0 ? LOOK.lampEdge : LOOK.lampOff[2]);
   ctx.fillStyle = g;
   ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.fill();
   ctx.restore();
@@ -71,7 +105,7 @@ function lamp(ctx, cx, cy, r, color, on, t) {
 export function openControl(api) {
   let v = api.view();
   if (!v || !v.game) return null;
-  const g = openGame({ title: v.title, top: '#0e3a4a', bottom: '#060e1c' });
+  const g = openGame({ title: v.title, top: LOOK.pageTop, bottom: LOOK.pageBottom });
   const fx = [];
   const words = [];
   const L = { cards: [] };
@@ -138,7 +172,7 @@ export function openControl(api) {
       anim[i].stamp = 0;
       const c = L.cards[i];
       burst(fx, c.x + c.w / 2, c.y + c.h / 2, { n: 30, colors: ['#7af07a', '#fff', LAMP[i]], speed: 300, size: 5, kind: 'star', life: 1 });
-      words.push({ text: 'DONE!', x: c.x + c.w / 2, y: c.y + c.h * 0.35, age: 0, size: 30, color: '#b0ffb0', stroke: '#0a4a1a' });
+      words.push({ text: 'DONE!', x: c.x + c.w / 2, y: c.y + c.h * 0.35, age: 0, size: 30, color: LOOK.doneWord, stroke: LOOK.stampStroke });
       await wait(350);
       anim[i].beam = 0;
       await wait(550);
@@ -194,23 +228,23 @@ export function openControl(api) {
     ctx.scale(k, k);
     ctx.translate(-c.w / 2, -c.h / 2);
     const done = tk.done && a.stamp !== null;
-    panel(ctx, 0, 0, c.w, c.h, 14, done ? ['#1a6a4a', '#0a3a2a'] : ['#1e3a5a', '#0c1a30']);
+    panel(ctx, 0, 0, c.w, c.h, 14, done ? LOOK.cardDone : LOOK.card);
     // the lamp and the icon
     const lit = done ? 1 : tk.have > 0 ? 0.6 : 0;
     lamp(ctx, 18, 18, 8, done ? '#5aff8a' : LAMP[i], lit, t + i);
     const icon = ICON[tk.counter] || '⭐';
     if (icon === 'coin') coin(ctx, c.w - 20, 20, 11);
     else emoji(ctx, icon, c.w - 20, 20, 20);
-    smallText(ctx, `CUE ${i + 1}`, 34, 19, 12, '#9ad8ff', 'left');
+    smallText(ctx, `CUE ${i + 1}`, 34, 19, 12, LOOK.cue, 'left');
     // the words
     const size = c.w < 150 ? 14 : 15;
     const lines = wrap(ctx, tk.text, c.w - 18, size).slice(0, 2);
-    lines.forEach((ln, j) => bigText(ctx, ln, c.w / 2, 44 + j * (size + 3), fitSize(ctx, ln, c.w - 14, size), '#fff', '#061428'));
+    lines.forEach((ln, j) => bigText(ctx, ln, c.w / 2, 44 + j * (size + 3), fitSize(ctx, ln, c.w - 14, size), LOOK.words, LOOK.halo));
     // the bar
     const by = c.h - 46;
     a.fader = lerp(a.fader, tk.have / tk.need, Math.min(1, dt * 4));
     bar(ctx, 10, by, c.w - 20, 14, done ? 1 : a.fader, done ? ['#9affb0', '#18a040'] : ['#ffe070', '#e08a00'], tk.have > 0 && !done ? t : 0);
-    bigText(ctx, `${tk.have.toLocaleString('en-US')}/${tk.need.toLocaleString('en-US')}`, c.w / 2, by + 7, 12, '#fff', '#1a0a00');
+    bigText(ctx, `${tk.have.toLocaleString('en-US')}/${tk.need.toLocaleString('en-US')}`, c.w / 2, by + 7, 12, '#fff', LOOK.barStroke);
     // the prize
     drawReward(ctx, tk.reward, c.w / 2, c.h - 16, 14, 'center', c.w - 16);
     // the DONE stamp
@@ -222,11 +256,11 @@ export function openControl(api) {
       ctx.rotate(-0.18);
       ctx.scale(s, s);
       ctx.globalAlpha = clamp01(a.stamp * 5) * 0.92;
-      ctx.strokeStyle = '#5aff8a';
+      ctx.strokeStyle = LOOK.stamp;
       ctx.lineWidth = 4;
       rr(ctx, -50, -18, 100, 36, 8);
       ctx.stroke();
-      bigText(ctx, 'DONE', 0, 1, 26, '#7aff9a', '#0a3a1a');
+      bigText(ctx, 'DONE', 0, 1, 26, LOOK.stampText, LOOK.stampStroke);
       ctx.restore();
     }
     ctx.restore();
@@ -237,17 +271,17 @@ export function openControl(api) {
     intro = Math.min(2, intro + dt);
     since += dt;
     if (since > 5 && !busy) { since = 0; refresh(); }
-    backdrop(ctx, g.w, g.h, '#0e3a4a', '#060e1c', 'rgba(120,255,240,.12)');
+    lightPage(ctx, g.w, g.h);
     // the board title and time left
-    ribbon(ctx, 'Mission board', g.w / 2, L.boardY + 10, Math.min(220, g.w - 120), 26, ['#2ab8b0', '#0a6a68']);
-    if (v.endsAt) smallText(ctx, `⏱ ${timeLeft(v.endsAt)}`, g.w - 14, L.boardY + 10, 13, '#bff', 'right');
+    ribbon(ctx, 'Mission board', g.w / 2, L.boardY + 10, Math.min(220, g.w - 120), 26, LOOK.ribbon);
+    if (v.endsAt) smallText(ctx, `⏱ ${timeLeft(v.endsAt)}`, g.w - 14, L.boardY + 10, 13, LOOK.ink, 'right');
     for (let i = 0; i < 4; i++) card(ctx, i, t, dt);
 
     // ---- the desk ----
     const dy = L.deskY;
-    panel(ctx, 8, dy, g.w - 16, L.deskH, 18, ['#2a2a3e', '#121220']);
+    panel(ctx, 8, dy, g.w - 16, L.deskH, 18, LOOK.desk);
     // brushed strip
-    ctx.fillStyle = 'rgba(255,255,255,.05)';
+    ctx.fillStyle = LOOK.brushed;
     for (let k = 0; k < 6; k++) ctx.fillRect(12, dy + 10 + k * 6, g.w - 24, 2);
     // four faders: two each side of the chest
     const fx0 = [g.w * 0.1, g.w * 0.22, g.w * 0.78, g.w * 0.9];
@@ -255,7 +289,7 @@ export function openControl(api) {
     const bot = dy + L.deskH - 26;
     G.tasks.forEach((tk, i) => {
       const x = fx0[i];
-      ctx.fillStyle = '#05050c';
+      ctx.fillStyle = LOOK.slot;
       rr(ctx, x - 4, top, 8, bot - top, 4);
       ctx.fill();
       const lvl = tk.done && anim[i].stamp !== null ? 1 : anim[i].fader;
@@ -267,10 +301,10 @@ export function openControl(api) {
       ctx.fillStyle = lg;
       rr(ctx, x - 3, ky, 6, bot - ky, 3);
       ctx.fill();
-      panel(ctx, x - 13, ky - 8, 26, 16, 5, ['#e8e8f0', '#8a8aa0'], false);
+      panel(ctx, x - 13, ky - 8, 26, 16, 5, LOOK.knob, false);
       ctx.fillStyle = LAMP[i];
       ctx.fillRect(x - 10, ky - 1, 20, 3);
-      smallText(ctx, String(i + 1), x, bot + 13, 12, '#9ad8ff');
+      smallText(ctx, String(i + 1), x, bot + 13, 12, LOOK.ink);
       // a beam running from the card to the chest
       const a = anim[i];
       if (a.beam !== null && a.beam < 1) {
@@ -282,7 +316,7 @@ export function openControl(api) {
         const bx = lerp(sx, L.chestX, p);
         const byy = lerp(sy, L.chestY, p);
         ctx.save();
-        ctx.globalCompositeOperation = 'lighter';
+        // (plain painting: 'lighter' washes out to white on the light desk)
         const rg = ctx.createRadialGradient(bx, byy, 0, bx, byy, 26);
         rg.addColorStop(0, '#ffffff');
         rg.addColorStop(0.3, LAMP[i]);
@@ -302,7 +336,7 @@ export function openControl(api) {
     for (let i = 0; i < 4; i++) {
       const a0 = -Math.PI / 2 + i * (TAU / 4) + 0.12;
       const a1 = a0 + TAU / 4 - 0.24;
-      ctx.strokeStyle = 'rgba(0,0,0,.5)';
+      ctx.strokeStyle = LOOK.ringTrack;
       ctx.lineWidth = 12;
       ctx.beginPath(); ctx.arc(L.chestX, L.chestY, R, a0, a1); ctx.stroke();
       const f = clamp01(ringShown - i);
@@ -316,7 +350,7 @@ export function openControl(api) {
       }
     }
     ctx.restore();
-    if (G.grandPaid || ring >= 4) rays(ctx, L.chestX, L.chestY, R * 1.5, t, 'rgba(255,230,140,.2)', 14);
+    if (G.grandPaid || ring >= 4) rays(ctx, L.chestX, L.chestY, R * 1.5, t, LOOK.rays, 14);
     if (opening > 0 && opening < 1) {
       opening = Math.min(1, opening + dt * 1.2);
       if (opening > 0.4 && !g._boom) {
@@ -328,7 +362,7 @@ export function openControl(api) {
     const breathe = G.grandPaid ? 1 : 1 + 0.03 * Math.sin(t * 3) * (ring / 4);
     const shakeX = !G.grandPaid && ring === 3 ? Math.sin(t * 40) * 1.2 : 0;
     chest(ctx, L.chestX + shakeX, L.chestY + 6, L.chestS * breathe, ease.out(opening), ['#ffcf4a', '#a05a00']);
-    bigText(ctx, 'Grand prize', L.chestX, dy + 16, 15, '#ffe070', '#3a1000');
+    pill(ctx, 'Grand prize', L.chestX, dy + 18, { size: 13 }); // the red house pill
     drawReward(ctx, G.grand, L.chestX, bot + 13, 14, 'center', g.w * 0.48);
 
     sparks(ctx, fx, dt);

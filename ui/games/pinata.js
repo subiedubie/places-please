@@ -8,7 +8,7 @@
 import { addPicture } from '../eventicons.js';
 import {
   openGame, panel, bigText, ribbon, burst, sparks, floaters, rays, rr,
-  ease, clamp01, lerp, TAU,
+  ease, clamp01, lerp, TAU, HOUSE,
 } from './kit.js';
 import { num, clockText, drawReward, seenNote, footer, bar, launchOrbs, drawOrbs } from './showkit.js';
 
@@ -19,6 +19,19 @@ const PAPER = [
   ['#ffd23a', '#ffb000', '#fff3a0', '#ff4f9a'],
 ];
 const CANDY = ['#ff3a5a', '#3a8bff', '#ffd23a', '#3ee07a', '#a64bff', '#ff7ab0'];
+// The colors of the party room (v59: a light room, never dark).
+const LOOK = {
+  roomTop: '#fff3ea', roomBottom: '#fbd9e2',  // a pale peach-to-pink party room
+  spot: 'rgba(255,255,255,.6)',               // the soft light on the big pinata
+  string: 'rgba(158,60,85,.55)',              // the bunting strings
+  rope: '#b8864a',                            // the big pinata's rope
+  rays: 'rgba(240,170,60,.35)', raysBig: 'rgba(240,170,60,.28)', // light behind the one to fill / smash
+  stepWord: HOUSE.roseDark, stepFull: '#1f8a44', // the words under the small pinatas
+  inside: HOUSE.roseDark,                     // "Inside:" on the candy card
+  candyBar: ['#ffb0d8', '#e0187a'],           // the candy bar fill
+  allDone: HOUSE.roseDark,                    // "All three smashed!"
+};
+const NO_EDGE = 'rgba(0,0,0,0)'; // bigText with no outline (dark words on the light room)
 const TIER_NAMES = ['Rehearsal', 'Preview', 'Opening Night', 'Command Perf.'];
 
 // A star pinata, `s` across, with crack lines (0..1) and a swing angle.
@@ -145,7 +158,7 @@ addPicture('pinata', {
 export function openPinata(api) {
   let v = api.view();
   if (!v || !v.game) return null;
-  const g = openGame({ title: v.title, top: '#7a1a8a', bottom: '#2a0638', onClose: () => api.changed() });
+  const g = openGame({ title: v.title, top: LOOK.roomTop, bottom: LOOK.roomBottom, onClose: () => api.changed() });
   const fx = [];
   const words = [];
   const orbs = [];
@@ -236,19 +249,19 @@ export function openPinata(api) {
     const X = Math.round((g.w - W) / 2);
     // ---- the party room ----
     const bg = ctx.createLinearGradient(0, 0, 0, g.h);
-    bg.addColorStop(0, '#7a1a8a');
-    bg.addColorStop(1, '#2a0638');
+    bg.addColorStop(0, LOOK.roomTop);
+    bg.addColorStop(1, LOOK.roomBottom);
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, g.w, g.h);
     const spot = ctx.createRadialGradient(g.w / 2, g.h * 0.4, 0, g.w / 2, g.h * 0.4, g.h * 0.6);
-    spot.addColorStop(0, 'rgba(255,220,255,.22)');
-    spot.addColorStop(1, 'rgba(0,0,0,0)');
+    spot.addColorStop(0, LOOK.spot);
+    spot.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.fillStyle = spot;
     ctx.fillRect(0, 0, g.w, g.h);
     // bunting
     for (let row = 0; row < 2; row++) {
       const yb = 16 + row * 22;
-      ctx.strokeStyle = 'rgba(255,255,255,.5)';
+      ctx.strokeStyle = LOOK.string;
       ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.moveTo(0, yb); ctx.quadraticCurveTo(g.w / 2, yb + 18, g.w, yb); ctx.stroke();
       for (let i = 0, x = row * 14; x < g.w; i++, x += 28) {
@@ -266,10 +279,10 @@ export function openPinata(api) {
       const full = i < G.step;
       const cur = i === (G.toSmash[0] ?? G.step);
       ctx.globalAlpha = smashed ? 0.35 : 1;
-      if (cur) rays(ctx, x, pyTop + 18, 40, t, 'rgba(255,240,170,.3)', 10);
+      if (cur) rays(ctx, x, pyTop + 18, 40, t, LOOK.rays, 10);
       pinata(ctx, x, pyTop + 18, 50, PAPER[Math.min(i, 2)], smashed ? 1 : 0, Math.sin(t * 2 + i) * 0.1, t);
       ctx.globalAlpha = 1;
-      bigText(ctx, smashed ? '✓' : full ? 'FULL!' : num(v.steps[i].need), x, pyTop + 56, 13, full && !smashed ? '#7affa0' : '#ffe9a8');
+      bigText(ctx, smashed ? '✓' : full ? 'FULL!' : num(v.steps[i].need), x, pyTop + 56, 14, full && !smashed ? LOOK.stepFull : LOOK.stepWord, NO_EDGE);
     }
 
     // ---- the big one ----
@@ -285,11 +298,11 @@ export function openPinata(api) {
     const ang = angle + idle;
     const ropeTop = pyTop + 78;
     const px = g.w / 2 + Math.sin(ang) * (L.py - ropeTop);
-    ctx.strokeStyle = '#d8b080';
+    ctx.strokeStyle = LOOK.rope;
     ctx.lineWidth = 3;
     ctx.beginPath(); ctx.moveTo(g.w / 2, ropeTop); ctx.lineTo(px, L.py - size * 0.3); ctx.stroke();
     if (burstAge < 0) {
-      if (G.toSmash.length) rays(ctx, px, L.py, size * 0.8, t * 1.5, 'rgba(255,240,170,.22)', 14);
+      if (G.toSmash.length) rays(ctx, px, L.py, size * 0.8, t * 1.5, LOOK.raysBig, 14);
       const shake = G.toSmash.length && hits > 0 ? (Math.random() - 0.5) * hits * 1.5 : 0;
       pinata(ctx, px + shake, L.py, size, PAPER[Math.min(cur, 2)], G.toSmash.length ? hits / G.hits : 0, ang * 0.6, t);
     } else burstAge += dt;
@@ -338,13 +351,13 @@ export function openPinata(api) {
     // ---- the candy count ----
     if (!G.toSmash.length && G.step < G.stepCount) {
       const cy = g.h - 78;
-      panel(ctx, X + 16, cy, W - 32, 68, 16, ['#5b24b8', '#2a0b6e']);
+      panel(ctx, X + 16, cy, W - 32, 68, 16); // ivory card, gold rim
       candy(ctx, X + 42, cy + 22, 10, CANDY[0], 0.3);
-      bar(ctx, X + 64, cy + 10, W - 100, 22, shownHave / G.need, ['#ffb0d8', '#e0187a'], `${num(Math.round(shownHave))} / ${num(G.need)} candies`, 14);
-      bigText(ctx, 'Inside:', X + 40, cy + 50, 13, '#ffe9a8', '#2a0a5e', 'left');
+      bar(ctx, X + 64, cy + 10, W - 100, 22, shownHave / G.need, LOOK.candyBar, `${num(Math.round(shownHave))} / ${num(G.need)} candies`, 14);
+      bigText(ctx, 'Inside:', X + 40, cy + 50, 13, LOOK.inside, NO_EDGE, 'left');
       drawReward(ctx, v.steps[G.step].reward, X + 96, cy + 50, 15, 'left');
     }
-    if (G.step >= G.stepCount && !G.toSmash.length) bigText(ctx, 'All three smashed!', X + W / 2, g.h - 40, 22, '#ffe070', '#3a1000');
+    if (G.step >= G.stepCount && !G.toSmash.length) bigText(ctx, 'All three smashed!', X + W / 2, g.h - 40, 22, LOOK.allDone, NO_EDGE);
     if (v.endsAt) clockText(ctx, v.endsAt, X + W - 14, 58, 13, 'right');
 
     drawOrbs(ctx, orbs, dt);

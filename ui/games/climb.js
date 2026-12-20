@@ -10,7 +10,7 @@
 // the big chest) first; the player's tap (or a moment) lets the orbs fly.
 import {
   openGame, panel, bigText, ribbon, chest, burst, sparks, floaters, rays, backdrop, rr,
-  ease, clamp01, lerp, TAU, GAME_FONT,
+  ease, clamp01, lerp, TAU, GAME_FONT, HOUSE,
 } from './kit.js';
 import {
   num, clockText, drawReward, counter, seenNote, scroller, footer, bar, powerIcon, pieceIcon,
@@ -22,10 +22,43 @@ const STEP_GAP = 104; // pixels between two steps of the climb
 const POWER_NAME = { spot: 'Missiles', 'spot-h': 'Missiles', under: 'Ninja Stars', show: 'Grenades', prism: 'Magic Balls' };
 const COLOR_NAME = ['Masks', 'Roses', 'Quills', 'Lanterns', 'Fans'];
 
+// THE CLIMB'S COLORS (v59: light, as the house). A pale lilac page keeps the
+// climb its own violet tint; the cards are ivory with a gold rim.
+const LOOK = {
+  pageTop: '#fbf4fa', pageBottom: '#efe2f1',   // the page: pale lilac
+  glowTop: 'rgba(255,255,255,.7)',            // a soft white glow high on the page
+  card: HOUSE.ivory,                           // the goal card at the top
+  head: HOUSE.roseDark,                        // outline of headings on the card
+  ink: HOUSE.ink, rose: HOUSE.roseDark,        // plain words / numbers on ivory
+  well: HOUSE.cream,                           // a mission's row on the card
+  doneWell: 'rgba(47,178,74,.2)',              // a mission done
+  good: '#1f9a40',                             // ticks and "done"
+  rope: 'rgba(173,127,42,.45)',                // the dotted rope between steps
+  glow: 'rgba(240,186,60,.28)',                // rays behind the current things
+  node: ['#ff6a9a', '#b0103c'],                // the current step
+  nodeDone: ['#3ee07a', '#0a8a3a'],            // a step passed
+  nodeAhead: ['#f1e9fb', '#c9b5e6'],           // a step still ahead: pale lilac
+  ringTrack: 'rgba(173,127,42,.25)', ringFill: '#2fb24a', // the progress ring
+  rungOff: 'rgba(173,127,42,.3)', rungOn: '#f2b51c',       // Encore's ring of rungs
+};
+const NONE = 'rgba(0,0,0,0)'; // no outline (plain words on ivory)
+
+// The page: the light lilac gradient, then a white glow. (The glow is drawn
+// here, fading to clear WHITE: backdrop()'s own spot fades to clear black,
+// which greys a light page, so it is handed a clear spot.)
+function page(ctx, w, h) {
+  backdrop(ctx, w, h, LOOK.pageTop, LOOK.pageBottom, 'rgba(255,255,255,0)');
+  const s = ctx.createRadialGradient(w / 2, h * 0.3, 0, w / 2, h * 0.3, Math.max(w, h) * 0.7);
+  s.addColorStop(0, LOOK.glowTop);
+  s.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = s;
+  ctx.fillRect(0, 0, w, h);
+}
+
 export function openClimb(api) {
   let v = api.view();
   if (!v || !v.game) return null;
-  const g = openGame({ title: v.title, top: '#3a1078', bottom: '#12052e', onClose: () => api.changed() });
+  const g = openGame({ title: v.title, top: LOOK.pageTop, bottom: LOOK.pageBottom, onClose: () => api.changed() });
   const fx = [];
   const words = [];
   const orbs = [];
@@ -145,18 +178,18 @@ export function openClimb(api) {
     if (G.mode === 'quota' && v.needs) {
       const rows = v.needs;
       const h = 56 + rows.length * 30;
-      panel(ctx, X + 12, y, W - 24, h, 18, ['#5b24b8', '#2a0b6e']);
-      bigText(ctx, `Stage ${G.step + 1} of ${G.stepCount}`, X + 30, y + 22, 18, '#ffe070', '#3a1000', 'left');
+      panel(ctx, X + 12, y, W - 24, h, 18, LOOK.card);
+      bigText(ctx, `Stage ${G.step + 1} of ${G.stepCount}`, X + 30, y + 22, 18, '#fff', LOOK.head, 'left');
       if (v.bonusEndsAt && v.bonusEndsAt > Date.now() && G.bonus) {
         clockText(ctx, v.bonusEndsAt, X + W - 30, y + 22, 13, 'right');
-        bigText(ctx, 'bonus', X + W - 150, y + 22, 12, '#ffe9a8', '#2a0a5e', 'right');
+        bigText(ctx, 'bonus', X + W - 150, y + 22, 12, LOOK.rose, NONE, 'right');
         drawReward(ctx, G.bonus, X + W - 146, y + 22, 14, 'left', 1);
       }
       rows.forEach((r, i) => {
         const ry = y + 52 + i * 30;
         powerIcon(ctx, r.kind, X + 40, ry, 24);
         bar(ctx, X + 62, ry - 9, W - 160, 18, r.have / r.need, r.have >= r.need ? ['#9affc0', '#18a050'] : ['#ffe070', '#d08000']);
-        bigText(ctx, r.have >= r.need ? '✓' : `${r.have}/${r.need}`, X + W - 52, ry, 16, r.have >= r.need ? '#7affa0' : '#fff');
+        bigText(ctx, r.have >= r.need ? '✓' : `${r.have}/${r.need}`, X + W - 52, ry, 16, r.have >= r.need ? LOOK.good : LOOK.rose, NONE);
       });
       L.orbTarget = { x: X + W / 2, y: y + 40 };
       return y + h + 8;
@@ -166,41 +199,41 @@ export function openClimb(api) {
       const today = v.missions.slice(-3);
       const showList = [...today, ...open.filter((m) => !today.includes(m))].slice(0, 5);
       const h = 64 + showList.length * 30;
-      panel(ctx, X + 12, y, W - 24, h, 18, ['#5b24b8', '#2a0b6e']);
+      panel(ctx, X + 12, y, W - 24, h, 18, LOOK.card);
       emoji(ctx, '📜', X + 38, y + 24, 24);
-      bigText(ctx, `${num(G.scrolls)} scroll${G.scrolls === 1 ? '' : 's'}`, X + 58, y + 24, 22, '#ffe070', '#3a1000', 'left');
-      if (stepNeed) bigText(ctx, `${Math.max(0, stepNeed - G.have)} to the next prize`, X + W - 28, y + 24, 13, '#ffe9a8', '#2a0a5e', 'right');
+      bigText(ctx, `${num(G.scrolls)} scroll${G.scrolls === 1 ? '' : 's'}`, X + 58, y + 24, 22, '#fff', LOOK.head, 'left');
+      if (stepNeed) bigText(ctx, `${Math.max(0, stepNeed - G.have)} to the next prize`, X + W - 28, y + 24, 13, LOOK.rose, NONE, 'right');
       showList.forEach((m, i) => {
         const ry = y + 58 + i * 30;
-        ctx.fillStyle = m.done ? 'rgba(62,224,122,.25)' : 'rgba(255,255,255,.08)';
+        ctx.fillStyle = m.done ? LOOK.doneWell : LOOK.well;
         rr(ctx, X + 22, ry - 13, W - 44, 26, 9); ctx.fill();
-        bigText(ctx, m.done ? '✓' : '•', X + 34, ry, 15, m.done ? '#7affa0' : '#ffe070');
+        bigText(ctx, m.done ? '✓' : '•', X + 34, ry, 15, m.done ? LOOK.good : LOOK.rose, NONE);
         const label = `${m.text}${today.includes(m) ? '' : ` (${m.day})`}`;
-        bigText(ctx, label.length > 34 ? label.slice(0, 33) + '…' : label, X + 46, ry, 13, '#fff', '#2a0a5e', 'left');
-        bigText(ctx, m.done ? 'done' : `${num(m.have)}/${num(m.need)}`, X + W - 32, ry, 13, m.done ? '#7affa0' : '#fff', '#2a0a5e', 'right');
+        bigText(ctx, label.length > 34 ? label.slice(0, 33) + '…' : label, X + 46, ry, 13, LOOK.ink, NONE, 'left');
+        bigText(ctx, m.done ? 'done' : `${num(m.have)}/${num(m.need)}`, X + W - 32, ry, 13, m.done ? LOOK.good : LOOK.rose, NONE, 'right');
       });
       L.orbTarget = { x: X + 60, y: y + 24 };
       return y + h + 8;
     }
     // ladder (and the one-step chest uses its own big picture below)
     const h = 92;
-    panel(ctx, X + 12, y, W - 24, h, 18, ['#5b24b8', '#2a0b6e']);
+    panel(ctx, X + 12, y, W - 24, h, 18, LOOK.card);
     const ix = X + 52;
     const iy = y + 46;
-    rays(ctx, ix, iy, 40, t, 'rgba(255,230,140,.2)', 10);
+    rays(ctx, ix, iy, 40, t, LOOK.glow, 10);
     const c = G.collect;
     if (c && c.made !== undefined) powerIcon(ctx, c.made, ix, iy, 50);
     else if (c && Number.isInteger(c.color)) pieceIcon(ctx, c.color, ix, iy, 52);
     else emoji(ctx, '⭐', ix, iy, 40);
     if (stepNeed) {
-      bigText(ctx, `Step ${Math.min(shownStep, G.stepCount - 1) + 1} of ${G.stepCount}`, X + 92, y + 24, 16, '#ffe070', '#3a1000', 'left');
-      bigText(ctx, `${num(have)}`, X + 92, y + 52, 28, '#fff', '#2a0a5e', 'left');
+      bigText(ctx, `Step ${Math.min(shownStep, G.stepCount - 1) + 1} of ${G.stepCount}`, X + 92, y + 24, 16, '#fff', LOOK.head, 'left');
+      bigText(ctx, `${num(have)}`, X + 92, y + 52, 28, '#fff', LOOK.head, 'left');
       ctx.save(); ctx.font = `28px ${GAME_FONT}`; const wd = ctx.measureText(num(have)).width; ctx.restore();
       const curNeed = v.steps[Math.min(shownStep, v.steps.length - 1)].need;
-      bigText(ctx, ` / ${num(curNeed)}`, X + 92 + wd, y + 54, 18, '#e8d8ff', '#2a0a5e', 'left');
+      bigText(ctx, ` / ${num(curNeed)}`, X + 92 + wd, y + 54, 18, LOOK.rose, NONE, 'left');
       bar(ctx, X + 92, y + 68, W - 128, 14, have / curNeed);
     } else {
-      bigText(ctx, 'All steps done!', X + 92, y + 40, 24, '#7affa0', '#063a1a', 'left');
+      bigText(ctx, 'All steps done!', X + 92, y + 40, 24, '#fff', '#0a6a2a', 'left');
       drawReward(ctx, G.grand, X + 92, y + 70, 18, 'left');
     }
     L.orbTarget = { x: X + 92 + (W - 128) * clamp01(have / Math.max(1, stepNeed || 1)), y: y + 75 };
@@ -236,7 +269,7 @@ export function openClimb(api) {
     ctx.clip();
     ctx.translate(0, top - sc.y);
     // the rope between the steps
-    ctx.strokeStyle = 'rgba(255,220,150,.35)';
+    ctx.strokeStyle = LOOK.rope;
     ctx.lineWidth = 6;
     ctx.setLineDash([2, 12]);
     ctx.lineCap = 'round';
@@ -247,7 +280,7 @@ export function openClimb(api) {
     // the grand prize at the top
     if (G.grand && n > 1) {
       const p = posOf(n);
-      rays(ctx, p.x, p.y, 70, t, 'rgba(255,230,140,.22)', 14);
+      rays(ctx, p.x, p.y, 70, t, LOOK.glow, 14);
       chest(ctx, p.x, p.y, 64, shownStep >= n ? 1 : 0, ['#ffcf3a', '#a05a00']);
       ribbon(ctx, 'Grand prize', p.x, p.y + 46, 120, 24);
       drawReward(ctx, G.grand, p.x, p.y + 72, 15);
@@ -265,35 +298,35 @@ export function openClimb(api) {
       const cxp = p.x + side * 74;
       if (pa !== undefined) {
         popAt.set(k, pa + 1 / 60);
-        rays(ctx, cxp, p.y, 50 * ease.out(clamp01(pa / 0.3)), t, 'rgba(255,230,140,.35)', 10);
+        rays(ctx, cxp, p.y, 50 * ease.out(clamp01(pa / 0.3)), t, LOOK.glow, 10);
         if (pa < 0.05) { burst(fx, cxp, p.y - sc.y + top, { n: 30, colors: ['#ffe070', '#fff', '#7affa0'], speed: 300, size: 5, kind: 'star', life: 1 }); words.push({ text: 'Paid!', x: cxp, y: p.y - sc.y + top - 20, age: 0, size: 22, color: '#7affa0', stroke: '#063a1a' }); }
       }
       chest(ctx, cxp, p.y - 4, cur ? 44 : 36, done ? (pa !== undefined ? clamp01(pa / 0.3) : 1) : 0);
       drawReward(ctx, s.reward, cxp, p.y + 30, 13, 'center', 2);
       // the node
       if (cur) {
-        rays(ctx, p.x, p.y, 54, t, 'rgba(255,230,140,.3)', 12);
+        rays(ctx, p.x, p.y, 54, t, LOOK.glow, 12);
         ctx.save();
         ctx.shadowColor = '#ffe070';
         ctx.shadowBlur = 18 + 8 * Math.sin(t * 4);
-        panel(ctx, p.x - 30, p.y - 30, 60, 60, 30, ['#ff6a9a', '#b0103c']);
+        panel(ctx, p.x - 30, p.y - 30, 60, 60, 30, LOOK.node);
         ctx.restore();
         // the progress ring
         const part = clamp01(shownHave.v / Math.max(1, stepSize(k)));
-        ctx.strokeStyle = 'rgba(0,0,0,.35)';
+        ctx.strokeStyle = LOOK.ringTrack;
         ctx.lineWidth = 6;
         ctx.beginPath(); ctx.arc(p.x, p.y, 38, 0, TAU); ctx.stroke();
-        ctx.strokeStyle = '#7affa0';
+        ctx.strokeStyle = LOOK.ringFill;
         ctx.beginPath(); ctx.arc(p.x, p.y, 38, -Math.PI / 2, -Math.PI / 2 + TAU * part); ctx.stroke();
         bigText(ctx, String(k + 1), p.x, p.y + 1, 28);
       } else {
-        panel(ctx, p.x - 22, p.y - 22, 44, 44, 22, done ? ['#3ee07a', '#0a8a3a'] : ['#6a5a8a', '#3a2a5a']);
+        panel(ctx, p.x - 22, p.y - 22, 44, 44, 22, done ? LOOK.nodeDone : LOOK.nodeAhead);
         bigText(ctx, done ? '✓' : String(k + 1), p.x, p.y + 1, 20);
       }
-      bigText(ctx, `${num(s.need)}`, p.x, p.y + (cur ? 50 : 36), 12, '#ffe9a8');
+      bigText(ctx, `${num(s.need)}`, p.x, p.y + (cur ? 50 : 36), 13, LOOK.rose, NONE);
     }
     ctx.restore();
-    if (sc.y > 4 && shownStep > 0) bigText(ctx, '▲ more steps above', g.w / 2, top + 12, 12, 'rgba(255,240,200,.7)');
+    if (sc.y > 4 && shownStep > 0) bigText(ctx, '▲ more steps above', g.w / 2, top + 12, 13, LOOK.rose, NONE);
   }
 
   // Encore: one big chest filling ring by ring.
@@ -303,13 +336,13 @@ export function openClimb(api) {
     const cy = g.h * 0.42;
     const r = Math.min(W * 0.38, g.h * 0.3);
     const pa = popAt.get(0);
-    rays(ctx, cx, cy, r * 1.3, t, 'rgba(255,230,140,.18)', 16);
+    rays(ctx, cx, cy, r * 1.3, t, LOOK.glow, 16);
     // the ring of rungs: one per level won
     const have = shownHave.step(1 / 60);
     for (let i = 0; i < G.need; i++) {
       const a = -Math.PI / 2 + (i / G.need) * TAU;
       const lit = i < Math.floor(have);
-      ctx.fillStyle = lit ? '#ffe070' : 'rgba(255,255,255,.15)';
+      ctx.fillStyle = lit ? LOOK.rungOn : LOOK.rungOff;
       ctx.beginPath(); ctx.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r, lit ? 6 : 4.5, 0, TAU); ctx.fill();
     }
     let open = 0;
@@ -326,16 +359,16 @@ export function openClimb(api) {
     chest(ctx, 0, 0, r * 0.95, open, ['#ffcf3a', '#a05a00']);
     ctx.restore();
     bigText(ctx, `${Math.floor(have)}/${G.need}`, cx, cy + r * 0.72, 30);
-    bigText(ctx, 'levels won', cx, cy + r * 0.72 + 26, 14, '#ffe9a8');
+    bigText(ctx, 'levels won', cx, cy + r * 0.72 + 26, 14, LOOK.rose, NONE);
     drawReward(ctx, G.reward, cx, cy - r - 30, 18);
-    bigText(ctx, `${num(G.count)} wins so far · ${Math.floor(G.count / G.need)} chest${Math.floor(G.count / G.need) === 1 ? '' : 's'} earned`, cx, g.h - 24, 14, '#c8b8ff');
+    bigText(ctx, `${num(G.count)} wins so far · ${Math.floor(G.count / G.need)} chest${Math.floor(G.count / G.need) === 1 ? '' : 's'} earned`, cx, g.h - 24, 14, LOOK.ink, NONE);
     L.orbTarget = { x: cx, y: cy };
   }
 
   g.draw = (ctx, dt, t) => {
     const W = Math.min(g.w, MAX_W);
     const X = Math.round((g.w - W) / 2);
-    backdrop(ctx, g.w, g.h, '#3a1078', '#12052e');
+    page(ctx, g.w, g.h);
     sc.step(dt);
     if (v.game.mode === 'chest') bigChest(ctx, t, X, W);
     else {

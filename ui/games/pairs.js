@@ -6,8 +6,45 @@
 import { addPicture } from '../eventicons.js';
 import {
   openGame, panel, bigText, ribbon, chest, coin, burst, sparks, floaters, rays, backdrop, rr,
-  ease, clamp01, lerp, TAU, GAME_FONT, SHOW_FONT,
+  ease, clamp01, lerp, TAU, GAME_FONT, SHOW_FONT, HOUSE,
 } from './kit.js';
+
+// ---- The look of the play screen: a light wardrobe room in the house
+// style (ivory, gold rims, rose words). The card backs stay red velvet.
+// Change colours here.
+const LOOK = {
+  pageTop: '#fdf3ee', pageBottom: '#f5dcd6', spot: 'rgba(255,255,255,.6)', // pale blush page
+  swag: 'rgba(214,52,84,.30)',          // the soft velvet curtain edges at the sides
+  stepLine: 'rgba(173,127,42,.55)',     // the gold line under the fifteen steps
+  stepRays: 'rgba(215,169,68,.35)',     // rays behind the current step
+  stepDone: ['#8ae896', '#2fa84a'], stepNow: ['#ff7a9a', '#d0284c'],
+  stepLater: ['#fbeadb', '#ecd2b6'],    // steps still to come: warm cream
+  stepLaterText: HOUSE.roseDark,
+  hanger: '#a8875a',                    // hangers on the rail (brass on ivory)
+  emptySlot: 'rgba(173,127,42,.14)',    // where a costume will hang
+  pipOn: '#4fd08a', pipOff: HOUSE.cream, pipEdge: '#1f7a4a', pipOffEdge: HOUSE.goldDark,
+  quickText: '#2a7a50', railText: HOUSE.roseDark,
+  cardShadow: 'rgba(140,60,50,.26)',
+  matched: 'rgba(120,70,50,.14)',       // a matched card is dimmed a touch
+  glow: '230,165,40',                   // rgb of the gold glow round a card
+  spotVeil: '120,60,60',                // rgb of the soft dim while the spotlight is on
+  spotTrack: HOUSE.cream, spotFill: '#f2b51c',
+  note: HOUSE.roseDark,                 // small words on the page
+  finaleVeil: 'rgba(255,248,238,.72)', finaleRays: 'rgba(240,175,50,.32)',
+  wordStroke: '#8e1426', goldStroke: '#7a4000', greenStroke: '#1f7a4a',
+};
+
+// The light page: backdrop() with its spot turned off (its spot fades to
+// transparent BLACK, which greys the page edges), then a white spot that
+// fades to transparent white.
+function lightPage(ctx, w, h) {
+  backdrop(ctx, w, h, LOOK.pageTop, LOOK.pageBottom, 'rgba(255,255,255,0)');
+  const s = ctx.createRadialGradient(w / 2, h * 0.3, 0, w / 2, h * 0.3, Math.max(w, h) * 0.7);
+  s.addColorStop(0, LOOK.spot);
+  s.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = s;
+  ctx.fillRect(0, 0, w, h);
+}
 
 // ---- The wardrobe: one painter per costume piece, drawn in a box of side
 // s centred on (0, 0). `tint` is the pale card colour behind each piece, so
@@ -429,7 +466,7 @@ function paintTicketChip(c, cx, cy, s) { ticket(c, cx, cy, s * 1.05, -0.3); }
 // A brass costume rail with a hanger.
 function hanger(ctx, x, y, s) {
   ctx.save();
-  ctx.strokeStyle = '#d8d0c0';
+  ctx.strokeStyle = LOOK.hanger;
   ctx.lineWidth = Math.max(1.4, s * 0.06);
   ctx.lineCap = 'round';
   ctx.beginPath();
@@ -458,7 +495,7 @@ function prizeWords(r) {
 export function openPairs(api) {
   let v = api.view();
   if (!v || !v.game) return null;
-  const g = openGame({ title: v.title, top: '#3e0f5e', bottom: '#12041e' });
+  const g = openGame({ title: v.title, top: LOOK.pageTop, bottom: LOOK.pageBottom });
   const fx = [];
   const words = [];
   let cards = []; // local copy of the board: { face, up, t, matched, seen, spot, glow, wob, pop }
@@ -595,9 +632,9 @@ export function openPairs(api) {
       G.tickets = out.tickets;
       G.open = c;
       g.chip(String(out.tickets), paintTicketChip);
-      words.push({ text: '-1 ticket', x: r.x + r.w / 2, y: r.y + r.h * 0.2, age: 0, size: 16, color: '#ffb0c0', stroke: '#5a0018', life: 0.9 });
+      words.push({ text: '-1 ticket', x: r.x + r.w / 2, y: r.y + r.h * 0.2, age: 0, size: 16, color: '#ffb0c0', stroke: LOOK.wordStroke, life: 0.9 });
       burst(fx, r.x + r.w / 2, r.y + r.h / 2, { n: 8, colors: ['#fff3a0', '#ffc21a'], speed: 120, size: 3, gravity: 0, life: 0.4 });
-      if (out.spot) words.push({ text: 'Spotlight card!', x: r.x + r.w / 2, y: r.y, age: 0, size: 18, color: '#fff070' });
+      if (out.spot) words.push({ text: 'Spotlight card!', x: r.x + r.w / 2, y: r.y, age: 0, size: 18, color: '#fff070', stroke: LOOK.goldStroke });
       note();
       api.changed();
       return;
@@ -645,7 +682,7 @@ export function openPairs(api) {
     flying.push({ face: out.face, from: { x: rb.x + rb.w / 2, y: rb.y + rb.h / 2, s: Math.min(rb.w, rb.h) * 0.8 }, slot, age: 0 });
     if (out.quick) {
       setTimeout(() => {
-        words.push({ text: `Quick change! +${out.quick}`, x: g.w / 2, y: L.by + L.bh * 0.45, age: 0, size: 28, color: '#7affc8', stroke: '#003a2a', life: 1.5 });
+        words.push({ text: `Quick change! +${out.quick}`, x: g.w / 2, y: L.by + L.bh * 0.45, age: 0, size: 28, color: '#7affc8', stroke: LOOK.greenStroke, life: 1.5 });
         burst(fx, g.w - 40, 6, { n: 16, colors: ['#ff8aa8', '#ffe070', '#fff'], speed: 180, size: 5, kind: 'star', life: 0.8 });
         g.chip(String(out.tickets), paintTicketChip);
       }, 350);
@@ -655,7 +692,7 @@ export function openPairs(api) {
 
     if (out.reveal && out.reveal.length) {
       // Spotlight: a short wind-up, then every face for a moment.
-      words.push({ text: 'SPOTLIGHT!', x: g.w / 2, y: L.by + L.bh / 2, age: 0, size: 38, color: '#fff070', stroke: '#5a2a00', life: 1.1 });
+      words.push({ text: 'SPOTLIGHT!', x: g.w / 2, y: L.by + L.bh / 2, age: 0, size: 38, color: '#fff070', stroke: LOOK.goldStroke, life: 1.1 });
       reveal = { age: 0, cells: out.reveal, phase: 0, ms: G.spotlightMs };
       for (const x of out.reveal) cards[x.cell].face = x.face;
       return; // the frame loop finishes the reveal and calls back
@@ -695,14 +732,14 @@ export function openPairs(api) {
   }
 
   g.draw = (ctx, dt, t) => {
-    backdrop(ctx, g.w, g.h, '#3e0f5e', '#12041e', 'rgba(255,200,230,.14)');
+    lightPage(ctx, g.w, g.h);
     // curtain swags at the sides
     ctx.save();
     for (const side of [-1, 1]) {
       const x0 = side < 0 ? 0 : g.w;
       const gr = ctx.createLinearGradient(x0, 0, x0 - side * 26, 0);
-      gr.addColorStop(0, 'rgba(160,10,40,.75)');
-      gr.addColorStop(1, 'rgba(160,10,40,0)');
+      gr.addColorStop(0, LOOK.swag);
+      gr.addColorStop(1, 'rgba(214,52,84,0)');
       ctx.fillStyle = gr;
       ctx.fillRect(side < 0 ? 0 : g.w - 26, 0, 26, g.h);
     }
@@ -714,7 +751,7 @@ export function openPairs(api) {
     const span = n * ds + (n - 1) * 4;
     let dx = (g.w - span) / 2;
     ctx.save();
-    ctx.strokeStyle = 'rgba(255,220,120,.45)';
+    ctx.strokeStyle = LOOK.stepLine;
     ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(dx + ds / 2, L.stepsY); ctx.lineTo(dx + span - ds / 2, L.stepsY); ctx.stroke();
     ctx.restore();
@@ -724,19 +761,21 @@ export function openPairs(api) {
       const cur = i === G.step && !G.over;
       const done = i < G.step || G.over;
       const s = cur ? ds * 1.35 : ds;
-      if (cur) rays(ctx, cx, L.stepsY, s * 1.2, t, 'rgba(255,230,140,.25)', 10);
+      if (cur) rays(ctx, cx, L.stepsY, s * 1.2, t, LOOK.stepRays, 10);
       if (chests.has(i)) {
         chest(ctx, cx, L.stepsY + 1, s * 1.15, done ? 1 : 0, done ? ['#3ee07a', '#0a6a2a'] : undefined);
       } else {
-        panel(ctx, cx - s / 2, L.stepsY - s / 2, s, s, s * 0.3, done ? ['#3ee07a', '#0a8a3a'] : cur ? ['#ff6a9a', '#b0103c'] : ['#6a5a8a', '#3a2a5a'], cur);
-        bigText(ctx, done ? '✓' : String(i + 1), cx, L.stepsY + 1, s * 0.6);
+        panel(ctx, cx - s / 2, L.stepsY - s / 2, s, s, s * 0.3, done ? LOOK.stepDone : cur ? LOOK.stepNow : LOOK.stepLater, cur);
+        // steps still to come: rose numbers on cream; the rest white on colour
+        if (done || cur) bigText(ctx, done ? '✓' : String(i + 1), cx, L.stepsY + 1, s * 0.6);
+        else bigText(ctx, String(i + 1), cx, L.stepsY + 1, s * 0.6, LOOK.stepLaterText, HOUSE.ivory[0]);
       }
       dx += ds + 4;
     }
 
     // ---- the costume rail ----
     const railBarY = L.railY + 6;
-    panel(ctx, 12, L.railY - 2, g.w - 24, L.railH + 14, 14, ['#2a0f4c', '#16062c']);
+    panel(ctx, 12, L.railY - 2, g.w - 24, L.railH + 14, 14); // ivory, gold rim
     ctx.save();
     ctx.fillStyle = grad(ctx, railBarY - 3, railBarY + 3, ['#fff0a8', '#d89a20', '#7a4a00']);
     rr(ctx, L.railX0 - 6, railBarY - 3, L.railX1 - L.railX0 + 12, 6, 3);
@@ -755,7 +794,7 @@ export function openPairs(api) {
         costume(ctx, face, 0, 0, L.slotS);
         ctx.restore();
       } else if (!face) {
-        ctx.fillStyle = 'rgba(255,255,255,.07)';
+        ctx.fillStyle = LOOK.emptySlot;
         ctx.beginPath(); ctx.arc(p.x, p.y + 2, L.slotS * 0.3, 0, TAU); ctx.fill();
       }
     }
@@ -766,19 +805,19 @@ export function openPairs(api) {
       for (let i = 0; i < qe; i++) {
         const px = g.w - 30 - (qe - 1 - i) * 13;
         const py = L.railY + L.railH + 2;
-        ctx.fillStyle = i < have ? '#7affc8' : 'rgba(255,255,255,.18)';
-        ctx.strokeStyle = '#0a3a2a';
+        ctx.fillStyle = i < have ? LOOK.pipOn : LOOK.pipOff;
+        ctx.strokeStyle = i < have ? LOOK.pipEdge : LOOK.pipOffEdge;
         ctx.lineWidth = 1.5;
         ctx.beginPath(); ctx.arc(px, py, 5, 0, TAU); ctx.fill(); ctx.stroke();
       }
       ctx.save();
       ctx.font = `12px ${GAME_FONT}`;
-      ctx.fillStyle = 'rgba(200,255,230,.85)';
+      ctx.fillStyle = LOOK.quickText;
       ctx.textAlign = 'right';
       ctx.textBaseline = 'middle';
       ctx.fillText('quick change', g.w - 30 - qe * 13, L.railY + L.railH + 2);
       ctx.textAlign = 'left';
-      ctx.fillStyle = '#ffe9a8';
+      ctx.fillStyle = LOOK.railText;
       ctx.fillText(`${railShown.length}/${G.pairs} on the rail`, 24, L.railY + L.railH + 2);
       ctx.restore();
     }
@@ -807,14 +846,14 @@ export function openPairs(api) {
       ctx.translate(x + r.w / 2 + wobX, y + r.h / 2 - lift);
       ctx.scale(Math.max(0.02, sx) * (1 + k.pop * 0.06), 1 + k.pop * 0.06);
       // shadow
-      ctx.fillStyle = 'rgba(0,0,0,.3)';
+      ctx.fillStyle = LOOK.cardShadow;
       rr(ctx, -r.w / 2 + 2, -r.h / 2 + 4 + lift, r.w, r.h, r.w * 0.12);
       ctx.fill();
       if (showFace) {
         const pic = cached(`f:${k.face}:${k.spot ? 1 : 0}`, r.w, r.h, paintFace(k.face, k.spot));
         blit(ctx, pic, -r.w / 2, -r.h / 2);
         if (k.matched) {
-          ctx.fillStyle = 'rgba(40,10,60,.18)';
+          ctx.fillStyle = LOOK.matched;
           rr(ctx, -r.w / 2, -r.h / 2, r.w, r.h, r.w * 0.12); ctx.fill();
         }
       } else {
@@ -823,7 +862,7 @@ export function openPairs(api) {
       }
       if (k.glow > 0) {
         k.glow = Math.max(0, k.glow - dt * 1.2);
-        ctx.strokeStyle = `rgba(255,250,190,${k.glow})`;
+        ctx.strokeStyle = `rgba(${LOOK.glow},${k.glow})`;
         ctx.lineWidth = 4;
         rr(ctx, -r.w / 2 - 2, -r.h / 2 - 2, r.w + 4, r.h + 4, r.w * 0.14);
         ctx.stroke();
@@ -834,7 +873,7 @@ export function openPairs(api) {
     if (G.open >= 0 && cards[G.open] && !busy) {
       const r = cellRect(G.open);
       ctx.save();
-      ctx.strokeStyle = `rgba(255,240,150,${0.5 + 0.4 * Math.sin(t * 6)})`;
+      ctx.strokeStyle = `rgba(${LOOK.glow},${0.5 + 0.4 * Math.sin(t * 6)})`;
       ctx.lineWidth = 3;
       rr(ctx, r.x - 3, r.y - 9, r.w + 6, r.h + 6, r.w * 0.15);
       ctx.stroke();
@@ -859,8 +898,8 @@ export function openPairs(api) {
         const k = reveal.phase === 0 ? reveal.age / wind : reveal.phase === 1 ? 1 : 1 - (reveal.age - wind - hold) / 0.25;
         const sweep = reveal.phase === 0 ? lerp(-0.6, 0, ease.out(k)) : 0;
         ctx.save();
-        // darken the house, light a cone on the board
-        ctx.fillStyle = `rgba(5,0,15,${0.35 * k})`;
+        // dim the house a little, light a cone on the board
+        ctx.fillStyle = `rgba(${LOOK.spotVeil},${0.22 * k})`;
         ctx.fillRect(0, 0, g.w, g.h);
         ctx.translate(g.w / 2, -20);
         ctx.rotate(sweep);
@@ -876,9 +915,9 @@ export function openPairs(api) {
         if (reveal.phase === 1) {
           // the time left of the look, as a shrinking gold bar
           const left = 1 - (reveal.age - wind) / hold;
-          ctx.fillStyle = 'rgba(0,0,0,.4)';
+          ctx.fillStyle = LOOK.spotTrack;
           rr(ctx, L.bx, L.by - 10, L.bw, 6, 3); ctx.fill();
-          ctx.fillStyle = '#ffe070';
+          ctx.fillStyle = LOOK.spotFill;
           rr(ctx, L.bx, L.by - 10, L.bw * clamp01(left), 6, 3); ctx.fill();
         }
       }
@@ -920,7 +959,7 @@ export function openPairs(api) {
       if (G.hasSpot) {
         ctx.save();
         ctx.font = `12px ${GAME_FONT}`;
-        ctx.fillStyle = 'rgba(255,240,170,.85)';
+        ctx.fillStyle = LOOK.note;
         ctx.textAlign = 'center';
         ctx.fillText('★ one pair here is a spotlight', g.w / 2, Math.min(g.h - 6, cy + 24));
         ctx.restore();
@@ -931,25 +970,27 @@ export function openPairs(api) {
     if (!busy && !finale && G.tickets < 1 && G.open < 0 && !G.over && dealIn >= 1) {
       const bob = Math.sin(t * 3) * 3;
       const w = Math.min(g.w - 40, 300);
-      panel(ctx, (g.w - w) / 2, L.by + L.bh / 2 - 34 + bob, w, 68, 16, ['#ff4f7a', '#8a0a3a']);
+      panel(ctx, (g.w - w) / 2, L.by + L.bh / 2 - 34 + bob, w, 68, 16); // ivory, gold rim
       bigText(ctx, 'Out of tickets', g.w / 2, L.by + L.bh / 2 - 12 + bob, 24);
-      bigText(ctx, `Win a level for ${G.ticketsPerWin[0]}+ more`, g.w / 2, L.by + L.bh / 2 + 16 + bob, 16, '#ffe9a8', '#5a0020');
+      bigText(ctx, `Win a level for ${G.ticketsPerWin[0]}+ more`, g.w / 2, L.by + L.bh / 2 + 16 + bob, 16, HOUSE.roseDark, HOUSE.ivory[0]);
     }
 
     // ---- a full rail: the rail glows, a chest bursts on chest steps ----
     if (finale) {
       finale.age += dt;
       ctx.save();
-      ctx.strokeStyle = `rgba(255,240,150,${0.6 + 0.4 * Math.sin(t * 10)})`;
+      ctx.strokeStyle = `rgba(${LOOK.glow},${0.6 + 0.4 * Math.sin(t * 10)})`;
       ctx.lineWidth = 4;
       rr(ctx, 10, L.railY - 4, g.w - 20, L.railH + 18, 16);
       ctx.stroke();
       ctx.restore();
       if (finale.chest) {
-        ctx.fillStyle = `rgba(10,2,30,${Math.min(0.6, finale.age)})`;
+        ctx.fillStyle = LOOK.finaleVeil;
+        ctx.globalAlpha = Math.min(1, finale.age / 0.6);
         ctx.fillRect(0, 0, g.w, g.h);
+        ctx.globalAlpha = 1;
         const k = ease.outBack(clamp01(finale.age / 0.45));
-        rays(ctx, g.w / 2, g.h * 0.48, 220 * k, t, 'rgba(255,230,140,.3)', 16);
+        rays(ctx, g.w / 2, g.h * 0.48, 220 * k, t, LOOK.finaleRays, 16);
         // a wobble before it bursts
         const shake = finale.age > 0.45 && finale.age < 0.9 ? Math.sin(finale.age * 60) * 4 : 0;
         chest(ctx, g.w / 2 + shake, g.h * 0.48, 140 * k, clamp01((finale.age - 0.9) / 0.35));

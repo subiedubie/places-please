@@ -11,12 +11,27 @@
 import { addPicture } from '../eventicons.js';
 import {
   openGame, panel, bigText, ribbon, chest, burst, sparks, floaters, rays, rr,
-  ease, clamp01, lerp, TAU,
+  ease, clamp01, lerp, TAU, HOUSE,
 } from './kit.js';
 import { youFace, emoji, num, clockText, drawReward, seenNote, footer, bar } from './showkit.js';
 
 const MAX_W = 520;
 const GAP = 150; // sky pixels between two clouds
+// v59: the screen's colors in one place. The sky stays light all the way
+// up (pale sky blue to a soft lavender dusk); hsl values are [hue, sat, light]
+// at the bottom of the climb and at the top.
+const LOOK = {
+  pageTop: '#cfe9ff', pageBottom: '#ffe0ea',      // the page round the canvas
+  skyHigh: [[205, 80, 72], [255, 62, 84]],        // the top of the screen, start -> the top cloud
+  skyLow: [[330, 90, 90], [285, 60, 90]],         // the bottom of the screen, start -> the top cloud
+  twinkle: [255, 196, 60],                        // gold twinkles near the top (rgb)
+  line: 'rgba(110,120,190,.3)',                   // the dotted height lines
+  hill: '#a6dc92', deck: '#c08a5a',               // the ground at the start
+  string: 'rgba(110,90,140,.65)',                 // the balloon strings
+  numNext: HOUSE.rose, numPassed: '#3ee07a',      // the clouds' number discs
+  none: 'rgba(0,0,0,0)',
+};
+const hsl = (a, b, k) => `hsl(${lerp(a[0], b[0], k)}, ${lerp(a[1], b[1], k)}%, ${lerp(a[2], b[2], k)}%)`;
 const COLORS = [['#ff3a5a', '#a0102c'], ['#3a8bff', '#1a4aa0'], ['#ffb21a', '#a06000'], ['#18c060', '#087a3a'], ['#a64bff', '#5a1aa0']];
 
 function balloon(ctx, x, y, r, c, squash = 0) {
@@ -93,7 +108,7 @@ addPicture('balloonrise', {
 export function openBalloon(api) {
   let v = api.view();
   if (!v || !v.game) return null;
-  const g = openGame({ title: v.title, top: '#3a8bff', bottom: '#ffb0c8', onClose: () => api.changed() });
+  const g = openGame({ title: v.title, top: LOOK.pageTop, bottom: LOOK.pageBottom, onClose: () => api.changed() });
   const fx = [];
   const words = [];
   const seen = seenNote(api, v);
@@ -187,13 +202,13 @@ export function openBalloon(api) {
     // ---- the painted sky (colour shifts as you rise) ----
     const k = clamp01(pos / G.stepCount);
     const sky = ctx.createLinearGradient(0, 0, 0, g.h);
-    sky.addColorStop(0, `hsl(${lerp(205, 250, k)}, ${lerp(80, 60, k)}%, ${lerp(62, 30, k)}%)`);
-    sky.addColorStop(1, `hsl(${lerp(330, 280, k)}, ${lerp(90, 60, k)}%, ${lerp(84, 55, k)}%)`);
+    sky.addColorStop(0, hsl(LOOK.skyHigh[0], LOOK.skyHigh[1], k));
+    sky.addColorStop(1, hsl(LOOK.skyLow[0], LOOK.skyLow[1], k));
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, g.w, g.h);
-    // stars come out near the top
+    // gold twinkles come out near the top
     if (k > 0.4) {
-      ctx.fillStyle = `rgba(255,255,255,${(k - 0.4) * 1.4})`;
+      ctx.fillStyle = `rgba(${LOOK.twinkle.join(',')},${(k - 0.4) * 1.4})`;
       for (let i = 0; i < 30; i++) {
         const sx = (i * 97.3) % g.w;
         const sy = (i * 53.7) % (g.h * 0.6);
@@ -210,9 +225,9 @@ export function openBalloon(api) {
     // the ground at the start
     const gy = toScreen(worldY(0)) + 60;
     if (gy < g.h + 40) {
-      ctx.fillStyle = '#5ab84a';
+      ctx.fillStyle = LOOK.hill;
       ctx.beginPath(); ctx.ellipse(g.w / 2, gy + 60, g.w, 80, 0, Math.PI, 0); ctx.fill();
-      ctx.fillStyle = '#7a4a2a';
+      ctx.fillStyle = LOOK.deck;
       ctx.fillRect(g.w / 2 - 40, gy - 6, 80, 10);
     }
 
@@ -227,7 +242,7 @@ export function openBalloon(api) {
       const next = c === Math.floor(pos + 1e-6) + 1;
       cloud(ctx, cx, sy, 54, next ? 0.6 + 0.3 * Math.sin(t * 3) : 0);
       // the dotted height line across to the basket's column
-      ctx.strokeStyle = 'rgba(255,255,255,.35)';
+      ctx.strokeStyle = LOOK.line;
       ctx.setLineDash([4, 8]);
       ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(X + 20, sy - 46); ctx.lineTo(X + W - 20, sy - 46); ctx.stroke();
@@ -238,14 +253,14 @@ export function openBalloon(api) {
         cloudOpen.set(c, age + dt);
         if (age === 0) {
           burst(fx, cx, sy - 18, { n: 34, colors: ['#ffe070', '#fff', '#ff7ab0'], speed: 300, size: 6, kind: 'star', life: 1.1 });
-          words.push({ text: last ? 'THE TOP!' : `Cloud ${c}!`, x: cx, y: sy - 50, age: 0, size: 26 });
+          words.push({ text: last ? 'THE TOP!' : `Cloud ${c}!`, x: cx, y: sy - 50, age: 0, size: 26, color: '#fff', stroke: HOUSE.roseDark });
         }
       }
       const open = passed ? (age !== undefined ? clamp01(age / 0.3) : 1) : 0;
       if (open > 0 && age !== undefined && age < 1.5) rays(ctx, cx, sy - 20, 50, t, 'rgba(255,240,170,.35)', 10);
       chest(ctx, cx, sy - 20, last ? 46 : 34, open, last ? ['#ffcf3a', '#a05a00'] : undefined);
       // the cloud's number
-      ctx.fillStyle = passed ? '#3ee07a' : '#7a4bd8';
+      ctx.fillStyle = passed ? LOOK.numPassed : LOOK.numNext;
       ctx.beginPath(); ctx.arc(cx - side * 52, sy - 6, 15, 0, TAU); ctx.fill();
       ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.stroke();
       bigText(ctx, String(c), cx - side * 52, sy - 5, 16);
@@ -266,7 +281,7 @@ export function openBalloon(api) {
     for (let i = 0; i < maxB; i++) {
       if (i >= held && !(popping >= 0 && i === poppedIdx)) continue;
       const s = spots[i];
-      ctx.strokeStyle = 'rgba(255,255,255,.85)';
+      ctx.strokeStyle = LOOK.string;
       ctx.lineWidth = 1.4;
       ctx.beginPath(); ctx.moveTo(bx, byy - 30); ctx.quadraticCurveTo((bx + s.x) / 2 + 6, (byy - 30 + s.y) / 2, s.x, s.y + 24); ctx.stroke();
       let r = 22 * (i >= held - (inflate < 1 ? maxB : 0) ? ease.outBack(inflate) : 1);
@@ -298,13 +313,13 @@ export function openBalloon(api) {
 
     // ---- the status card at the bottom ----
     const cy = g.h - 74;
-    panel(ctx, X + 14, cy, W - 28, 62, 16, ['#5b24b8', '#2a0b6e']);
+    panel(ctx, X + 14, cy, W - 28, 62, 16); // ivory with a gold rim
     if (G.step >= G.stepCount) {
-      bigText(ctx, 'Top of the sky!', X + W / 2, cy + 22, 22, '#ffe070', '#3a1000');
-      bigText(ctx, 'Every prize is in your tray', X + W / 2, cy + 46, 14, '#e8d8ff');
+      bigText(ctx, 'Top of the sky!', X + W / 2, cy + 22, 22, '#fff', HOUSE.roseDark);
+      bigText(ctx, 'Every prize is in your tray', X + W / 2, cy + 46, 14, HOUSE.ink, LOOK.none);
       if (!doneCheer) { doneCheer = true; burst(fx, g.w / 2, g.h * 0.4, { n: 60, colors: ['#ffe070', '#fff', '#ff7ab0', '#7ad8ff'], speed: 420, size: 6, kind: 'star', life: 1.5 }); }
     } else {
-      bigText(ctx, `Cloud ${G.step + 1} of ${G.stepCount}`, X + 30, cy + 18, 15, '#ffe070', '#3a1000', 'left');
+      bigText(ctx, `Cloud ${G.step + 1} of ${G.stepCount}`, X + 30, cy + 18, 15, HOUSE.roseDark, LOOK.none, 'left');
       bar(ctx, X + 30, cy + 32, W - 150, 18, G.have / G.need, ['#9ad8ff', '#1a7ad8'], `${G.have}/${G.need}`, 13);
       // the balloons left, small
       for (let i = 0; i < maxB; i++) {

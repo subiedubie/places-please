@@ -2,7 +2,7 @@
 // Mission Pursuit, the Company Tournament, the Grand Circuit, the Battle of
 // the Companies): avatars, reward lines drawn on the canvas, progress bars,
 // a flick-scroll list, time left and a counter that rolls up.
-import { GAME_FONT, TAU, rr, coin, bigText, clamp01, ease } from './kit.js';
+import { GAME_FONT, TAU, rr, coin, bigText, clamp01, ease, HOUSE } from './kit.js';
 
 // Castmate avatars (the same emoji as the team page in ui/events.js).
 export const AVATAR = { piggy: '🐷', cat: '🐱', fox: '🦊', owl: '🦉', bunny: '🐰', bear: '🐻', frog: '🐸', panda: '🐼' };
@@ -19,9 +19,9 @@ export function emoji(ctx, ch, x, y, size) {
 }
 
 // A round avatar badge with a ring.
-export function avatarDisc(ctx, id, cx, cy, r, ring = '#ffc21a', fill = '#fff3d8') {
+export function avatarDisc(ctx, id, cx, cy, r, ring = HOUSE.gold, fill = '#fffaf0') {
   ctx.save();
-  ctx.fillStyle = 'rgba(0,0,0,.3)';
+  ctx.fillStyle = HOUSE.shadow;
   ctx.beginPath(); ctx.arc(cx, cy + r * 0.12, r, 0, TAU); ctx.fill();
   ctx.fillStyle = ring;
   ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.fill();
@@ -75,7 +75,7 @@ export function drawReward(ctx, reward, cx, cy, size = 16, align = 'center', max
     const b = bits[i];
     if (b.icon === 'coin') coin(ctx, x + size * 0.5, cy, size * 0.5);
     else emoji(ctx, b.icon, x + size * 0.5, cy, size * 0.95);
-    bigText(ctx, b.text, x + size * 1.1, cy + 1, size, '#fff', '#2a0a5e', 'left');
+    bigText(ctx, b.text, x + size * 1.1, cy + 1, size, '#fff', '#7a2c44', 'left');
     x += widths[i];
   }
   ctx.restore();
@@ -85,13 +85,13 @@ export function drawReward(ctx, reward, cx, cy, size = 16, align = 'center', max
 // A progress bar with a gold rim; frac 0..1. `glow` adds a moving shine.
 export function bar(ctx, x, y, w, h, frac, fill = ['#7af07a', '#18a040'], t = 0) {
   ctx.save();
-  ctx.fillStyle = '#4a2000';
+  ctx.fillStyle = HOUSE.goldDark;
   rr(ctx, x - 2, y - 2, w + 4, h + 4, h / 2 + 2);
   ctx.fill();
-  ctx.fillStyle = '#ffc21a';
+  ctx.fillStyle = HOUSE.gold;
   rr(ctx, x - 1, y - 1, w + 2, h + 2, h / 2 + 1);
   ctx.fill();
-  ctx.fillStyle = 'rgba(20,6,50,.85)';
+  ctx.fillStyle = HOUSE.cream;
   rr(ctx, x, y, w, h, h / 2);
   ctx.fill();
   const f = clamp01(frac);
@@ -187,7 +187,7 @@ export function wrap(ctx, text, maxW, size) {
 }
 
 // Plain small text (not outlined), for notes on panels.
-export function smallText(ctx, text, x, y, size, color = '#ffe9a8', align = 'center') {
+export function smallText(ctx, text, x, y, size, color = HOUSE.ink, align = 'center') {
   ctx.save();
   ctx.font = `${size}px ${GAME_FONT}`;
   ctx.textAlign = align;

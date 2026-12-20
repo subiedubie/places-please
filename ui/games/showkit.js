@@ -1,7 +1,7 @@
 // SHOW KIT: the pieces shared by the play screens of the "list" side games
 // (leaderboards, lanes, ladders, the company pot, balloons, the pinata and
 // the long tour). Built on ui/games/kit.js; nothing here reads the rules.
-import { bigText, coin, rr, TAU, GAME_FONT, ease, clamp01, lerp } from './kit.js';
+import { bigText, coin, rr, TAU, GAME_FONT, ease, clamp01, lerp, HOUSE } from './kit.js';
 import { drawPiece, drawPowerIcon } from '../render.js';
 import { theme } from '../../config/theme.js';
 
@@ -39,7 +39,7 @@ export function token(ctx, face, x, y, r, you = false, glow = 0) {
     ctx.fillStyle = g;
     ctx.beginPath(); ctx.arc(x, y, r * 2, 0, TAU); ctx.fill();
   }
-  ctx.fillStyle = 'rgba(10,0,30,.35)';
+  ctx.fillStyle = HOUSE.shadow;
   ctx.beginPath(); ctx.arc(x, y + r * 0.12, r + 2, 0, TAU); ctx.fill();
   const rim = ctx.createLinearGradient(0, y - r, 0, y + r);
   rim.addColorStop(0, you ? '#b8ffcf' : '#fff0a8');
@@ -84,14 +84,17 @@ export function clockText(ctx, endsAt, x, y, size = 15, align = 'center') {
   const w = ctx.measureText(text).width + size * 1.6;
   ctx.restore();
   const left = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
-  ctx.fillStyle = 'rgba(0,0,0,.35)';
+  ctx.fillStyle = HOUSE.gold;
+  rr(ctx, left - 2, y - size * 0.8 - 2, w + 4, size * 1.6 + 4, size * 0.8 + 2);
+  ctx.fill();
+  ctx.fillStyle = HOUSE.ivory[0];
   rr(ctx, left, y - size * 0.8, w, size * 1.6, size * 0.8);
   ctx.fill();
-  ctx.strokeStyle = '#ffe9a8';
+  ctx.strokeStyle = HOUSE.roseDark;
   ctx.lineWidth = 1.6;
   ctx.beginPath(); ctx.arc(left + size * 0.75, y, size * 0.42, 0, TAU); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(left + size * 0.75, y); ctx.lineTo(left + size * 0.75, y - size * 0.28); ctx.moveTo(left + size * 0.75, y); ctx.lineTo(left + size * 0.95, y); ctx.stroke();
-  bigText(ctx, text, left + size * 1.3, y, size, '#fff', '#2a0a5e', 'left');
+  bigText(ctx, text, left + size * 1.3, y, size, HOUSE.roseDark, 'rgba(0,0,0,0)', 'left');
 }
 
 // ---- Rewards, drawn on the canvas ----
@@ -145,7 +148,7 @@ export function drawReward(ctx, reward, x, y, size = 20, align = 'center', max =
   let px = align === 'center' ? x - total / 2 : align === 'right' ? x - total : x;
   parts.forEach((p, i) => {
     p.paint(ctx, px + size / 2, y, size);
-    bigText(ctx, p.text, px + size + 3, y + 1, size * 0.8, '#fff', '#2a0a5e', 'left');
+    bigText(ctx, p.text, px + size + 3, y + 1, size * 0.8, '#fff', '#7a2c44', 'left');
     px += widths[i] + gap;
   });
   return total;
@@ -269,9 +272,9 @@ export function scroller() {
 
 // A thick progress bar with a shine; part 0..1.
 export function bar(ctx, x, y, w, h, part, fill = ['#9affc0', '#18a050'], label = '', labelSize = null) {
-  ctx.fillStyle = 'rgba(0,0,0,.4)';
+  ctx.fillStyle = HOUSE.cream;
   rr(ctx, x, y, w, h, h / 2); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,240,180,.7)';
+  ctx.strokeStyle = HOUSE.gold;
   ctx.lineWidth = 2;
   rr(ctx, x, y, w, h, h / 2); ctx.stroke();
   const p = clamp01(part);

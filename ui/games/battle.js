@@ -7,7 +7,7 @@
 // company's shield first; the player's tap (or a moment) rolls the count.
 import {
   openGame, panel, bigText, ribbon, burst, sparks, floaters, rays, backdrop, rr,
-  ease, clamp01, lerp, TAU,
+  ease, clamp01, lerp, TAU, HOUSE, pill,
 } from './kit.js';
 import { addPicture } from '../eventicons.js';
 import { ordinal } from '../../meta/events/util.js';
@@ -68,12 +68,43 @@ addPicture('battle', {
   },
 });
 
-const MEDAL = ['#ffd23a', '#d8e0f0', '#e09050'];
+const MEDAL = ['#ffd23a', '#c8d0e0', '#e09050'];
+
+// ---- The look of the play screen: a light heraldic hall in the house style
+// (ivory plaques with gold rims, rose numbers, red shields). Change colours here.
+const LOOK = {
+  pageTop: '#fdf1ef', pageBottom: '#f4d9d6', spot: 'rgba(255,255,255,.6)', // pale rose page
+  rays: 'rgba(215,169,68,.28)',          // rays behind the header when in the paid places
+  title: HOUSE.roseDark, count: HOUSE.roseDark, halo: HOUSE.ivory[0], // rose words on ivory
+  good: '#2a8a4a', plain: HOUSE.roseDark, // place words: paid (green) or not yet (rose)
+  timer: HOUSE.brown,
+  tabOn: ['#ffcf4a', '#c07000'], tabOnStroke: '#9a5a00',
+  tabOff: ['#f8ecdf', '#ead4bd'], tabOffText: HOUSE.brown, // the tab not chosen: cream
+  list: HOUSE.ivory,                     // the list's plaque
+  you: 'rgba(255,200,60,', youEdge: HOUSE.gold, // your row (alpha added when drawn)
+  paidRow: 'rgba(60,190,110,.16)', rowA: 'rgba(173,127,42,.06)', rowB: 'rgba(173,127,42,.12)',
+  medalEdge: HOUSE.goldDark,
+  name: HOUSE.ink, nameYou: HOUSE.roseDark, score: HOUSE.roseDark,
+  numStroke: '#7a2c44',                  // outline of white place numbers
+  paidLine: 'rgba(47,160,80,.65)',       // the line under the last paid place
+};
+
+// The light page: backdrop() with its spot turned off (its spot fades to
+// transparent BLACK, which greys the page edges), then a white spot that
+// fades to transparent white.
+function lightPage(ctx, w, h) {
+  backdrop(ctx, w, h, LOOK.pageTop, LOOK.pageBottom, 'rgba(255,255,255,0)');
+  const s = ctx.createRadialGradient(w / 2, h * 0.3, 0, w / 2, h * 0.3, Math.max(w, h) * 0.7);
+  s.addColorStop(0, LOOK.spot);
+  s.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = s;
+  ctx.fillRect(0, 0, w, h);
+}
 
 export function openBattle(api) {
   let v = api.view();
   if (!v || !v.game) return null;
-  const g = openGame({ title: v.title, top: '#5a1020', bottom: '#14040a' });
+  const g = openGame({ title: v.title, top: LOOK.pageTop, bottom: LOOK.pageBottom });
   const fx = [];
   const words = [];
   const L = {};
@@ -155,16 +186,16 @@ export function openBattle(api) {
       reported = Math.round(count.shown);
       api.act({ seen: reported });
     }
-    if (G.teamPlace <= 5) rays(ctx, cx, L.headY + 48, 140, t, 'rgba(255,220,140,.14)', 12);
-    panel(ctx, 14, L.headY, g.w - 28, L.headH, 18, ['#8a1a30', '#3a0614']);
+    if (G.teamPlace <= 5) rays(ctx, cx, L.headY + 48, 140, t, LOOK.rays, 12);
+    panel(ctx, 14, L.headY, g.w - 28, L.headH, 18); // ivory, gold rim
     shield(ctx, 52, L.headY + 50, 58 * (rolling ? 1 + 0.05 * Math.sin(t * 30) : 1));
     const name = G.team;
-    bigText(ctx, name, 92, L.headY + 24, fitSize(ctx, name, g.w - 130, 17), '#fff3a0', '#2a0008', 'left');
-    bigText(ctx, fmt(count.shown), 92, L.headY + 56, 34, '#fff', '#2a0008', 'left');
-    smallText(ctx, `${ordinal(G.teamPlace)} of ${G.teams.length} companies`, 92, L.headY + 84, 13, G.teamPlace <= 5 ? '#b0ffc0' : '#ffd0d8', 'left');
-    if (v.endsAt) smallText(ctx, `⏱ ${timeLeft(v.endsAt)}`, g.w - 26, L.headY + 16, 12, '#ffd0d8', 'right');
+    bigText(ctx, name, 92, L.headY + 24, fitSize(ctx, name, g.w - 130, 17), LOOK.title, LOOK.halo, 'left');
+    bigText(ctx, fmt(count.shown), 92, L.headY + 56, 34, LOOK.count, LOOK.halo, 'left');
+    smallText(ctx, `${ordinal(G.teamPlace)} of ${G.teams.length} companies`, 92, L.headY + 84, 13, G.teamPlace <= 5 ? LOOK.good : LOOK.plain, 'left');
+    if (v.endsAt) smallText(ctx, `⏱ ${timeLeft(v.endsAt)}`, g.w - 26, L.headY + 16, 12, LOOK.timer, 'right');
     // your place inside it
-    smallText(ctx, `you: ${ordinal(G.myPlace)}`, g.w - 26, L.headY + 84, 13, G.myPlace <= 3 ? '#b0ffc0' : '#ffd0d8', 'right');
+    smallText(ctx, `you: ${ordinal(G.myPlace)}`, g.w - 26, L.headY + 84, 13, G.myPlace <= 3 ? LOOK.good : LOOK.plain, 'right');
   }
 
   function tabs(ctx) {
@@ -172,8 +203,8 @@ export function openBattle(api) {
     [['teams', 'Companies'], ['members', 'Your company']].forEach(([k, label], i) => {
       const x = 14 + i * (w + 8);
       const on = tab === k;
-      panel(ctx, x, L.tabY, w, L.tabH, 12, on ? ['#ffcf4a', '#c07000'] : ['#4a1a3a', '#2a0a1a'], on);
-      bigText(ctx, label, x + w / 2, L.tabY + L.tabH / 2 + 1, 16, on ? '#fff' : '#d8b0c0', on ? '#5a2a00' : '#1a0010');
+      panel(ctx, x, L.tabY, w, L.tabH, 12, on ? LOOK.tabOn : LOOK.tabOff, on);
+      bigText(ctx, label, x + w / 2, L.tabY + L.tabH / 2 + 1, 16, on ? '#fff' : LOOK.tabOffText, on ? LOOK.tabOnStroke : LOOK.halo);
     });
   }
 
@@ -182,17 +213,17 @@ export function openBattle(api) {
     since += dt;
     intro = Math.min(3, intro + dt);
     if (since > 6) { since = 0; refresh(); }
-    backdrop(ctx, g.w, g.h, '#5a1020', '#14040a', 'rgba(255,190,190,.14)');
+    lightPage(ctx, g.w, g.h);
     header(ctx, t, dt);
     tabs(ctx);
 
     const s = lists[tab];
     s.step(dt);
+    // the list sits on an ivory plaque with a gold rim
+    panel(ctx, 10, L.listY, g.w - 20, L.listH, 14, LOOK.list);
     ctx.save();
     rr(ctx, 10, L.listY, g.w - 20, L.listH, 14);
     ctx.clip();
-    ctx.fillStyle = 'rgba(20,4,10,.55)';
-    ctx.fillRect(10, L.listY, g.w - 20, L.listH);
     const list = rows();
     const paidUpTo = tab === 'teams' ? Math.max(0, ...G.teamPrizes.map((p) => p.to ?? p.place)) : Math.max(0, ...G.memberPrizes.map((p) => p.to ?? p.place));
     list.forEach((row, i) => {
@@ -203,31 +234,36 @@ export function openBattle(api) {
       ctx.translate(lerp(g.w * 0.6, 0, k), 0);
       ctx.globalAlpha = clamp01(k * 1.5);
       if (row.you) {
-        ctx.fillStyle = `rgba(255,210,80,${0.3 + 0.1 * Math.sin(t * 4)})`;
+        ctx.fillStyle = `${LOOK.you}${0.3 + 0.1 * Math.sin(t * 4)})`;
         rr(ctx, 14, y, g.w - 28, L.rowH - 5, 12);
         ctx.fill();
-        ctx.strokeStyle = '#ffd23a';
+        ctx.strokeStyle = LOOK.youEdge;
         ctx.lineWidth = 2;
         ctx.stroke();
       } else {
-        ctx.fillStyle = row.place <= paidUpTo ? 'rgba(80,220,140,.16)' : i % 2 ? 'rgba(255,255,255,.04)' : 'rgba(255,255,255,.08)';
+        ctx.fillStyle = row.place <= paidUpTo ? LOOK.paidRow : i % 2 ? LOOK.rowA : LOOK.rowB;
         rr(ctx, 14, y, g.w - 28, L.rowH - 5, 12);
         ctx.fill();
       }
       const my = y + (L.rowH - 5) / 2;
-      if (row.place <= 3) { ctx.fillStyle = MEDAL[row.place - 1]; ctx.beginPath(); ctx.arc(34, my, 13, 0, TAU); ctx.fill(); }
-      bigText(ctx, String(row.place), 34, my, 15, '#fff', '#2a0a1a');
+      if (row.place <= 3) {
+        ctx.fillStyle = LOOK.medalEdge;
+        ctx.beginPath(); ctx.arc(34, my, 14.5, 0, TAU); ctx.fill();
+        ctx.fillStyle = MEDAL[row.place - 1];
+        ctx.beginPath(); ctx.arc(34, my, 13, 0, TAU); ctx.fill();
+      }
+      bigText(ctx, String(row.place), 34, my, 15, '#fff', LOOK.numStroke);
       let nx = 54;
       if (tab === 'members') { avatarDisc(ctx, row.avatar, 70, my, 15, row.you ? '#ffd23a' : '#c8a0b0'); nx = 92; }
       else { shield(ctx, 66, my, 24, row.you ? ['#ffd23a', '#c07000'] : ['#ff4f7a', '#9a1030']); nx = 84; }
       const name = row.you && tab === 'members' ? 'You' : row.name;
-      bigText(ctx, name, nx, my - (row.prize ? 8 : 0), fitSize(ctx, name, g.w - nx - 84, 15), row.you ? '#ffe070' : '#fff', '#14040a', 'left');
+      bigText(ctx, name, nx, my - (row.prize ? 8 : 0), fitSize(ctx, name, g.w - nx - 84, 15), row.you ? LOOK.nameYou : LOOK.name, LOOK.halo, 'left');
       if (row.prize) drawReward(ctx, row.prize, nx, my + 10, 11, 'left', g.w - nx - 84);
-      bigText(ctx, fmt(row.score), g.w - 28, my, 16, '#fff', '#14040a', 'right');
+      bigText(ctx, fmt(row.score), g.w - 28, my, 16, LOOK.score, LOOK.halo, 'right');
       ctx.restore();
       // a line under the last paid place
       if (row.place === paidUpTo && i < list.length - 1) {
-        ctx.fillStyle = 'rgba(120,255,170,.6)';
+        ctx.fillStyle = LOOK.paidLine;
         ctx.fillRect(22, y + L.rowH - 3, g.w - 44, 2);
       }
     });
@@ -240,8 +276,8 @@ export function openBattle(api) {
       ctx.save();
       ctx.translate(g.w / 2, by + 18);
       ctx.scale(pulse, pulse);
-      panel(ctx, -150, -18, 300, 36, 12, ['#ff7a4a', '#b0281a']);
-      bigText(ctx, `${G.needMore} more shield${G.needMore === 1 ? '' : 's'} to be paid`, 0, 1, 16);
+      // the red house pill with a gold edge
+      pill(ctx, `${G.needMore} more shield${G.needMore === 1 ? '' : 's'} to be paid`, 0, 0, { size: 16, minW: 300 });
       ctx.restore();
     }
 

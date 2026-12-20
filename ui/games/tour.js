@@ -12,13 +12,37 @@
 import { addPicture } from '../eventicons.js';
 import {
   openGame, panel, bigText, ribbon, chest, burst, sparks, floaters, rays, backdrop, rr,
-  ease, clamp01, lerp, TAU,
+  ease, clamp01, lerp, TAU, HOUSE,
 } from './kit.js';
 import { youFace, emoji, num, clockText, drawReward, seenNote, footer, scroller } from './showkit.js';
 
 const MAX_W = 520;
 const PER_ROW = 4; // stops in one row of the road
 const ROW_H = 78;
+
+// ---- Look (tunable): the light house page; the tour crosses pale meadows ----
+// Big surfaces are pale or ivory; strong colours stay on small things (the
+// towns, the wagon, the coin bags, the tile backs). Words on ivory are rose
+// or ink with a thin ivory edge; white words keep a dark rose outline.
+const LOOK = {
+  pageTop: '#f7f9ee', pageBottom: '#e3efd6',   // the meadow behind the road
+  road: '#dcb888', roadDash: 'rgba(255,255,255,.75)',
+  edge: '#fffaf0', numEdge: '#7a2c44',
+  word: HOUSE.ink, quiet: HOUSE.brown, num: HOUSE.roseDark, good: '#1f8a3e',
+  chipDone: ['#3ee07a', '#1a9a4a'], chipNow: ['#ff6a9a', '#c0204c'],
+  chipLater: ['#eadcf2', '#b89ad2'],           // a stage still to come
+  townLit: ['#ff6a9a', '#c0204c'], townDim: ['#eadcf2', '#b89ad2'],
+  roof: '#b04060', door: '#7a3a3a', townRays: 'rgba(230,170,60,.32)',
+  stopPassed: '#ffe070', stopPassedEdge: '#b07a10',
+  stopLater: '#fff8ea', stopLaterEdge: '#c0a070', // a stop still ahead
+  card: HOUSE.ivory,                            // your line, the grid's prize list
+  veil: 'rgba(250,248,240,.82)',                // behind the prize grid
+  dotEmpty: HOUSE.cream, dotEdge: 'rgba(173,127,42,.5)',
+  winEdge: '#2fb24a',
+  tileBack: ['#c9a2f2', '#8c54d8'], tileLine: 'rgba(255,236,170,.8)', // face-down tiles
+  tileFace: ['#fff6e0', '#ecd2ae'], tileMatch: ['#9affc0', '#18a050'],
+};
+
 const TIER_COLORS = [['#f0a060', '#8a4010'], ['#f4f6ff', '#7a84a8'], ['#fff07a', '#c08000']];
 
 // A coin bag in a tier's colours.
@@ -56,11 +80,11 @@ function bag(ctx, x, y, s, tier) {
 // A little touring theatre: the town at the end of a stage.
 function town(ctx, x, y, s, lit, flag) {
   ctx.save();
-  if (lit) rays(ctx, x, y, s * 1.1, performance.now() / 1000, 'rgba(255,230,140,.25)', 12);
-  ctx.fillStyle = '#5a1a2a';
+  if (lit) rays(ctx, x, y, s * 1.1, performance.now() / 1000, LOOK.townRays, 12);
+  ctx.fillStyle = LOOK.roof;
   ctx.beginPath(); ctx.moveTo(x - s * 0.55, y - s * 0.1); ctx.lineTo(x, y - s * 0.55); ctx.lineTo(x + s * 0.55, y - s * 0.1); ctx.closePath(); ctx.fill();
-  panel(ctx, x - s * 0.48, y - s * 0.12, s * 0.96, s * 0.6, s * 0.06, lit ? ['#ff6a9a', '#a0103c'] : ['#8a7aa8', '#4a3a6a'], true);
-  ctx.fillStyle = '#2a0a1a';
+  panel(ctx, x - s * 0.48, y - s * 0.12, s * 0.96, s * 0.6, s * 0.06, lit ? LOOK.townLit : LOOK.townDim, true);
+  ctx.fillStyle = LOOK.door;
   rr(ctx, x - s * 0.14, y + s * 0.12, s * 0.28, s * 0.36, s * 0.12); ctx.fill();
   if (flag) {
     ctx.strokeStyle = '#4a2000';
@@ -108,7 +132,7 @@ addPicture('longtour', {
 export function openTour(api) {
   let v = api.view();
   if (!v || !v.game) return null;
-  const g = openGame({ title: v.title, top: '#4a2a6e', bottom: '#1a0a2a', onClose: () => api.changed() });
+  const g = openGame({ title: v.title, top: LOOK.pageTop, bottom: LOOK.pageBottom, onClose: () => api.changed() });
   const fx = [];
   const words = [];
   const sc = scroller();
@@ -212,26 +236,28 @@ export function openTour(api) {
   function drawGrid(ctx, t) {
     const G = v.game;
     const grid = G.grid;
-    ctx.fillStyle = 'rgba(10,2,30,.72)';
+    ctx.fillStyle = LOOK.veil;
     ctx.fillRect(0, 0, g.w, g.h);
     const W = Math.min(g.w, MAX_W);
     const X = Math.round((g.w - W) / 2);
     // the tiers, what they pay and how many are showing
     const shownTier = grid.tiles.map((x, i) => (x !== -1 ? x : flips.has(i) && flips.get(i).age > 0.15 ? flips.get(i).tier : -1));
     const top = 12;
-    panel(ctx, X + 14, top, W - 28, 34 + G.tiers.length * 30, 16, ['#5b24b8', '#2a0b6e']);
-    bigText(ctx, `Stage ${grid.stage + 1} prize grid`, X + W / 2, top + 16, 17, '#ffe070', '#3a1000');
+    panel(ctx, X + 14, top, W - 28, 34 + G.tiers.length * 30, 16, LOOK.card);
+    bigText(ctx, `Stage ${grid.stage + 1} prize grid`, X + W / 2, top + 16, 17, '#fff', LOOK.numEdge);
     G.tiers.forEach((name, ti) => {
       const y = top + 42 + ti * 30;
       const have = shownTier.filter((x) => x === ti).length;
       bag(ctx, X + 40, y, 24, ti);
-      bigText(ctx, name, X + 60, y, 15, '#fff', '#2a0a5e', 'left');
+      bigText(ctx, name, X + 60, y, 15, LOOK.word, LOOK.edge, 'left');
       for (let k = 0; k < 3; k++) {
-        ctx.fillStyle = k < have ? TIER_COLORS[Math.min(ti, 2)][0] : 'rgba(255,255,255,.18)';
-        ctx.beginPath(); ctx.arc(X + 136 + k * 18, y, 6, 0, TAU); ctx.fill();
+        ctx.fillStyle = k < have ? TIER_COLORS[Math.min(ti, 2)][0] : LOOK.dotEmpty;
+        ctx.strokeStyle = LOOK.dotEdge;
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.arc(X + 136 + k * 18, y, 6, 0, TAU); ctx.fill(); ctx.stroke();
       }
       const glow = won && won.tier === ti;
-      if (glow) { ctx.strokeStyle = '#7affa0'; ctx.lineWidth = 3; rr(ctx, X + 22, y - 13, W - 44, 26, 9); ctx.stroke(); }
+      if (glow) { ctx.strokeStyle = LOOK.winEdge; ctx.lineWidth = 3; rr(ctx, X + 22, y - 13, W - 44, 26, 9); ctx.stroke(); }
       drawReward(ctx, grid.prizes[ti], X + W - 30, y, 15, 'right', 2);
     });
     // the tiles
@@ -260,27 +286,27 @@ export function openTour(api) {
       if (dim) ctx.globalAlpha = 0.45;
       if (showFace) {
         const match = won && won.tier === tier && !dim;
-        panel(ctx, -L.tile / 2, -L.tile / 2, L.tile, L.tile, 14, match ? ['#9affc0', '#18a050'] : ['#fff6e0', '#e8c8a0']);
+        panel(ctx, -L.tile / 2, -L.tile / 2, L.tile, L.tile, 14, match ? LOOK.tileMatch : LOOK.tileFace);
         bag(ctx, 0, 4, L.tile * 0.7, tier);
       } else {
         const hover = Math.sin(t * 3 + i) * 1.5;
-        panel(ctx, -L.tile / 2, -L.tile / 2 + hover, L.tile, L.tile, 14, ['#7a3ad8', '#3a137e']);
-        ctx.strokeStyle = 'rgba(255,220,120,.5)';
+        panel(ctx, -L.tile / 2, -L.tile / 2 + hover, L.tile, L.tile, 14, LOOK.tileBack);
+        ctx.strokeStyle = LOOK.tileLine;
         ctx.lineWidth = 2;
         rr(ctx, -L.tile / 2 + 8, -L.tile / 2 + 8, L.tile - 16, L.tile - 16, 10); ctx.stroke();
-        bigText(ctx, '?', 0, 2, L.tile * 0.42, '#ffe070', '#3a1000');
+        bigText(ctx, '?', 0, 2, L.tile * 0.42, '#fff', LOOK.numEdge);
       }
       ctx.restore();
       if (f && f.age < 0.02) burst(fx, x + L.tile / 2, y + L.tile / 2, { n: 10, colors: [TIER_COLORS[Math.min(f.tier, 2)][0], '#fff'], speed: 160, size: 4, kind: 'star', gravity: 0, life: 0.5 });
     }
-    if (G.waiting > 1) bigText(ctx, `${G.waiting - 1} more grid${G.waiting > 2 ? 's' : ''} after this one`, g.w / 2, g.h - 10, 12, '#c8b8ff');
+    if (G.waiting > 1) bigText(ctx, `${G.waiting - 1} more grid${G.waiting > 2 ? 's' : ''} after this one`, g.w / 2, g.h - 10, 12, LOOK.quiet, LOOK.edge);
   }
 
   g.draw = (ctx, dt, t) => {
     const G = v.game;
     const W = Math.min(g.w, MAX_W);
     const X = Math.round((g.w - W) / 2);
-    backdrop(ctx, g.w, g.h, '#4a2a6e', '#1a0a2a');
+    backdrop(ctx, g.w, g.h, LOOK.pageTop, LOOK.pageBottom);
     // ---- the wagon's trip since the last look ----
     if (!started) { /* held until the tap: the wagon stays put */ }
     else if (wait > 0) wait -= dt;
@@ -328,9 +354,9 @@ export function openTour(api) {
       const x = X + W / 2 + (i - (G.stages.length - 1) / 2) * 104;
       const cur = i === G.stage && G.cleared < G.stages.length;
       const done = i < G.cleared;
-      panel(ctx, x - 44, 8, 88, 40, 14, done ? ['#3ee07a', '#0a8a3a'] : cur ? ['#ff6a9a', '#b0103c'] : ['#6a5a8a', '#3a2a5a']);
+      panel(ctx, x - 44, 8, 88, 40, 14, done ? LOOK.chipDone : cur ? LOOK.chipNow : LOOK.chipLater);
       bigText(ctx, G.mode === 'plain' ? 'The run' : `Stage ${i + 1}`, x, 21, 14);
-      bigText(ctx, done ? '✓ cleared' : `${s} in a row`, x, 38, 11, '#ffe9a8');
+      bigText(ctx, done ? '✓ cleared' : `${s} in a row`, x, 38, 11, '#fff', LOOK.numEdge);
     });
     if (v.endsAt) clockText(ctx, v.endsAt, X + W - 12, top + 14, 12, 'right');
 
@@ -338,14 +364,14 @@ export function openTour(api) {
     ctx.save();
     ctx.beginPath(); ctx.rect(0, top, g.w, viewH); ctx.clip();
     ctx.translate(0, top - sc.y);
-    ctx.strokeStyle = '#c8a070';
+    ctx.strokeStyle = LOOK.road;
     ctx.lineWidth = 18;
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
     ctx.beginPath();
     for (let k = 0; k <= n; k++) { const p = point(k, W, X, contentH); if (k === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); }
     ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,.45)';
+    ctx.strokeStyle = LOOK.roadDash;
     ctx.lineWidth = 2;
     ctx.setLineDash([8, 10]);
     ctx.stroke();
@@ -364,12 +390,12 @@ export function openTour(api) {
           if (G.reward) drawReward(ctx, G.reward, p.x, p.y + 38, 13, 'center', 2);
         } else {
           bag(ctx, p.x + 38, p.y - 4, 28, Math.min(ti, 2));
-          bigText(ctx, cleared ? 'grid won' : 'prize grid', p.x, p.y + 34, 12, cleared ? '#7affa0' : '#ffe9a8');
+          bigText(ctx, cleared ? 'grid won' : 'prize grid', p.x, p.y + 34, 12, cleared ? LOOK.good : LOOK.num, LOOK.edge);
         }
       } else {
         const passed = k <= Math.floor(shown + 1e-6);
-        ctx.fillStyle = passed ? '#ffe070' : '#5a3a7a';
-        ctx.strokeStyle = passed ? '#8a4a00' : '#c8b8ff';
+        ctx.fillStyle = passed ? LOOK.stopPassed : LOOK.stopLater;
+        ctx.strokeStyle = passed ? LOOK.stopPassedEdge : LOOK.stopLaterEdge;
         ctx.lineWidth = 2.5;
         ctx.beginPath(); ctx.arc(p.x, p.y, 10, 0, TAU); ctx.fill(); ctx.stroke();
       }
@@ -383,8 +409,8 @@ export function openTour(api) {
     let line;
     if (G.cleared >= G.stages.length) line = G.grid ? 'Tour complete! Reveal your prizes.' : 'Tour complete!';
     else line = `${G.have}/${need} in a row · ${need - G.have} to ${G.mode === 'plain' ? 'the prize' : `town ${G.stage + 1}`}`;
-    panel(ctx, X + 30, g.h - 44, W - 60, 34, 14, ['#5b24b8', '#2a0b6e']);
-    bigText(ctx, line, X + W / 2, g.h - 26, 15);
+    panel(ctx, X + 30, g.h - 44, W - 60, 34, 14, LOOK.card);
+    bigText(ctx, line, X + W / 2, g.h - 26, 15, LOOK.num, LOOK.edge);
 
     // the grid comes up once the wagon has arrived
     if (G.grid && gridIn < 0 && wait <= 0 && !backTrip && Math.abs(shown - target) < 0.01) {

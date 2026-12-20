@@ -12,7 +12,7 @@
 import { addPicture } from '../eventicons.js';
 import {
   openGame, panel, bigText, ribbon, chest, coin, burst, sparks, floaters, rays, backdrop, rr,
-  ease, clamp01, lerp, TAU,
+  ease, clamp01, lerp, TAU, HOUSE,
 } from './kit.js';
 import { stepBall, launch, aimAt, aimPath } from '../../meta/events/voyage.js';
 
@@ -20,6 +20,41 @@ import { stepBall, launch, aimAt, aimPath } from '../../meta/events/voyage.js';
 
 const CARD = '#5a3418'; // the brown edge of the cardboard
 const INK = '#2a160a';
+
+// The colors of the play screen (v59: a daytime matinee, light, never dark).
+const LOOK = {
+  curtain: ['#e4687e', '#f59aaa', '#d9566e'], curtainFold: 'rgba(150,40,60,.15)', // side curtains (wide screens)
+  sky: ['#bfe6fb', '#eef9ff'],       // the painted backcloth: a pale daytime sky
+  sea: ['#8fe3e0', '#5cc5d3'],       // and a pale turquoise sea under it
+  sun: '#fff3b0', sunGlow: 'rgba(255,236,150,.55)', // a painted sun where the moon was
+  cloud: 'rgba(255,255,255,.9)', cloudEdge: 'rgba(120,170,200,.25)', // painted clouds where the stars were
+  waveBack: [['#7fd8dd', '#3fb0c4'], ['#94e6e8', '#4cbccd']], // the two back wave rows
+  waveFront: ['#aaf0f2', '#4cbccd'], // the front wave row, over the hull
+  flyLine: 'rgba(110,80,50,.35)',     // the lines the props hang from
+  aim: HOUSE.roseDark,               // the aiming dots and the bounce ring
+  smear: 'rgba(80,70,70,.18)',       // the short smear behind a flying ball
+  tap: ['#ffd45e', '#ff9ab0'],       // sparks where a ball touches something
+  hudTrack: 'rgba(173,127,42,.45)',  // the dashed voyage line
+  pipDone: '#ffc21a', pipCur: '#ff5a8a', pipLater: HOUSE.cream, pipEdge: HOUSE.goldDark,
+  round: HOUSE.roseDark,             // "Round 3"
+  barTrack: HOUSE.cream, barEdge: HOUSE.gold, barFill: ['#7affb0', '#10a050'],
+  outTitle: HOUSE.roseDark, outWords: HOUSE.ink, // the "Out of shots!" sign words
+  veil: '255,248,236',               // the light veil behind the big chest (r,g,b)
+  chestRays: 'rgba(240,170,60,.42)',
+};
+const NO_EDGE = 'rgba(0,0,0,0)'; // bigText with no outline (dark words on ivory)
+
+// The light page with a soft white glow. backdrop()'s own glow fades to clear
+// BLACK, which greys the page in the browser, so it is turned off here and a
+// glow that fades to clear WHITE is painted instead.
+function page(ctx, w, h) {
+  backdrop(ctx, w, h, HOUSE.pageTop, HOUSE.pageBottom, 'rgba(255,255,255,0)');
+  const s = ctx.createRadialGradient(w / 2, h * 0.3, 0, w / 2, h * 0.3, Math.max(w, h) * 0.7);
+  s.addColorStop(0, 'rgba(255,255,255,.5)');
+  s.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = s;
+  ctx.fillRect(0, 0, w, h);
+}
 
 // A cannonball: dark iron with a shine.
 function ball(ctx, x, y, r) {
@@ -365,7 +400,7 @@ export function openCannon(api) {
   let signWobble = 0;
   let shots = G.shots;
 
-  const g = openGame({ title: v.title, top: '#241056', bottom: '#0a0420', onClose: flushAll });
+  const g = openGame({ title: v.title, top: HOUSE.pageTop, bottom: HOUSE.pageBottom, onClose: flushAll });
 
   const L = {};
   function layout() {
@@ -464,7 +499,7 @@ export function openCannon(api) {
     c.flash = 1;
     const x = X(b.x);
     const y = Y(b.y);
-    if (fx.length < 500) burst(fx, x, y, { n: 5, colors: ['#fff', '#ffe070'], speed: 140, size: 3, gravity: 0, life: 0.28 });
+    if (fx.length < 500) burst(fx, x, y, { n: 5, colors: LOOK.tap, speed: 140, size: 3, gravity: 0, life: 0.28 });
     if (c.hp === 0) pop(c);
     if (phase === 'play' && crit.every((k) => k.hp <= 0)) phase = 'clearing';
   }
@@ -547,7 +582,7 @@ export function openCannon(api) {
 
   // ---- drawing ----
   function stage(ctx, t) {
-    backdrop(ctx, g.w, g.h, '#241056', '#0a0420');
+    page(ctx, g.w, g.h); // the light house page
     const F = G.field;
     // side curtains when the screen is wider than the stage
     if (L.ox > 2) {
@@ -555,48 +590,59 @@ export function openCannon(api) {
         const x0 = s ? L.ox + L.fw : 0;
         const w = L.ox;
         const cg = ctx.createLinearGradient(x0, 0, x0 + w, 0);
-        cg.addColorStop(0, '#7a0a24');
-        cg.addColorStop(0.5, '#c0203e');
-        cg.addColorStop(1, '#5a0618');
+        cg.addColorStop(0, LOOK.curtain[0]);
+        cg.addColorStop(0.5, LOOK.curtain[1]);
+        cg.addColorStop(1, LOOK.curtain[2]);
         ctx.fillStyle = cg;
         ctx.fillRect(x0, L.hud - 4, w, g.h);
-        ctx.fillStyle = 'rgba(0,0,0,.18)';
+        ctx.fillStyle = LOOK.curtainFold;
         for (let k = 1; k < 4; k++) ctx.fillRect(x0 + (w * k) / 4, L.hud - 4, 3, g.h);
       }
     }
-    // the painted backcloth: night sky over a painted sea
+    // the painted backcloth: a daytime sky over a painted sea
     const hz = Y(F.bottom + 8);
     const sky = ctx.createLinearGradient(0, L.oy, 0, hz);
-    sky.addColorStop(0, '#0e1650');
-    sky.addColorStop(1, '#2a5a9a');
+    sky.addColorStop(0, LOOK.sky[0]);
+    sky.addColorStop(1, LOOK.sky[1]);
     ctx.fillStyle = sky;
     ctx.fillRect(L.ox, L.oy, L.fw, hz - L.oy);
     const sea = ctx.createLinearGradient(0, hz, 0, g.h);
-    sea.addColorStop(0, '#1a6a9a');
-    sea.addColorStop(1, '#0a2a5a');
+    sea.addColorStop(0, LOOK.sea[0]);
+    sea.addColorStop(1, LOOK.sea[1]);
     ctx.fillStyle = sea;
     ctx.fillRect(L.ox, hz, L.fw, g.h - hz);
-    // a painted moon and stars
-    ctx.fillStyle = 'rgba(255,248,210,.85)';
+    // a painted sun (a soft glow round a pale disc), where the moon was
+    const glow = ctx.createRadialGradient(X(84), Y(12), 0, X(84), Y(12), 12 * L.s);
+    glow.addColorStop(0, LOOK.sunGlow);
+    glow.addColorStop(1, 'rgba(255,236,150,0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(X(84), Y(12), 12 * L.s, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = LOOK.sun;
     ctx.beginPath();
     ctx.arc(X(84), Y(12), 6 * L.s, 0, TAU);
     ctx.fill();
-    ctx.fillStyle = '#0e1650';
-    ctx.beginPath();
-    ctx.arc(X(86.5), Y(10.5), 5.2 * L.s, 0, TAU);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,230,.8)';
-    for (let i = 0; i < 18; i++) {
-      const sx = ((i * 37) % 97) + 1.5;
-      const sy = ((i * 53) % 80) + 3;
-      const tw = 0.6 + 0.4 * Math.sin(t * 2 + i);
-      ctx.globalAlpha = tw;
-      ctx.fillRect(X(sx), Y(sy), 2, 2);
+    // a few painted clouds, drifting a little (where the stars were)
+    for (let i = 0; i < 4; i++) {
+      const cx = X(((i * 31) % 80) + 8) + Math.sin(t * 0.3 + i) * 3 * L.s;
+      const cy = Y(((i * 23) % 50) + 8);
+      const r = (3 + (i % 2)) * L.s;
+      ctx.fillStyle = LOOK.cloudEdge;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + r * 0.35, r * 2.2, r * 0.75, 0, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = LOOK.cloud;
+      ctx.beginPath();
+      ctx.arc(cx - r * 1.1, cy, r * 0.8, 0, TAU);
+      ctx.arc(cx, cy - r * 0.35, r, 0, TAU);
+      ctx.arc(cx + r * 1.1, cy, r * 0.75, 0, TAU);
+      ctx.ellipse(cx, cy + r * 0.2, r * 2, r * 0.6, 0, 0, TAU);
+      ctx.fill();
     }
-    ctx.globalAlpha = 1;
     // back wave rows (they slide, like a stage wave machine)
-    waveStrip(ctx, L.ox, Y(F.bottom + 12), L.fw, 2.2 * L.s, 14 * L.s, t * 0.18, ['#2a8ac0', '#155080']);
-    waveStrip(ctx, L.ox, Y(F.bottom + 24), L.fw, 2.4 * L.s, 16 * L.s, -t * 0.22 + 0.3, ['#3aa8d8', '#1a5a9a']);
+    waveStrip(ctx, L.ox, Y(F.bottom + 12), L.fw, 2.2 * L.s, 14 * L.s, t * 0.18, LOOK.waveBack[0]);
+    waveStrip(ctx, L.ox, Y(F.bottom + 24), L.fw, 2.4 * L.s, 16 * L.s, -t * 0.22 + 0.3, LOOK.waveBack[1]);
   }
 
   function prop(ctx, c, t, dt) {
@@ -625,7 +671,7 @@ export function openCannon(api) {
       rot += Math.sin(c.flash * 20) * 0.08 * c.flash;
     }
     // the fly line it hangs from
-    ctx.strokeStyle = 'rgba(230,220,190,.35)';
+    ctx.strokeStyle = LOOK.flyLine;
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(x, L.oy);
@@ -685,7 +731,7 @@ export function openCannon(api) {
     const pts = path.points;
     ctx.save();
     ctx.globalAlpha = aiming ? 1 : 0.4;
-    ctx.fillStyle = '#fff6c8';
+    ctx.fillStyle = LOOK.aim;
     // dots every few units, marching outward
     let carry = (t * 30) % 5;
     let lastX = pts[0][0];
@@ -711,7 +757,7 @@ export function openCannon(api) {
     }
     if (path.bounce) {
       ctx.globalAlpha = aiming ? 1 : 0.5;
-      ctx.strokeStyle = '#fff6c8';
+      ctx.strokeStyle = LOOK.aim;
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(X(path.bounce[0]), Y(path.bounce[1]), (2.4 + Math.sin(t * 8) * 0.5) * L.s, 0, TAU);
@@ -804,13 +850,13 @@ export function openCannon(api) {
     const n = G.rounds;
     const W = Math.min(g.w - 16, 520);
     const x0 = (g.w - W) / 2;
-    panel(ctx, x0, 6, W, L.hud - 14, 14, ['#3a1478', '#1c0848']);
+    panel(ctx, x0, 6, W, L.hud - 14, 14); // ivory, gold rim
     // the voyage: twelve stops, chests at 3, 6, 9 and the grand prize at 12
     const left = x0 + 22;
     const right = x0 + W - 26;
     const ty = 22;
     const step = (right - left) / (n - 1);
-    ctx.strokeStyle = 'rgba(255,220,120,.35)';
+    ctx.strokeStyle = LOOK.hudTrack;
     ctx.lineWidth = 3;
     ctx.setLineDash([4, 4]);
     ctx.beginPath();
@@ -834,8 +880,8 @@ export function openCannon(api) {
         chest(ctx, x, ty + 2, i === n - 1 ? 22 : 17, done ? 1 : 0, i === n - 1 ? ['#ffd23a', '#a05a00'] : undefined);
       } else {
         const r = cur ? 7 + Math.sin(t * 5) * 0.8 : 5;
-        ctx.fillStyle = done ? '#ffc21a' : cur ? '#ff5a8a' : '#5a4a8a';
-        ctx.strokeStyle = '#2a0a5e';
+        ctx.fillStyle = done ? LOOK.pipDone : cur ? LOOK.pipCur : LOOK.pipLater;
+        ctx.strokeStyle = LOOK.pipEdge;
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.arc(x, ty, r, 0, TAU);
@@ -846,22 +892,25 @@ export function openCannon(api) {
     // the round and what is left of it
     const left2 = crit.reduce((a, c) => a + Math.max(0, c.hp), 0);
     const total = Math.max(1, G.total);
-    bigText(ctx, `Round ${Math.min(G.round + 1, n)}`, x0 + 14, 42, 15, '#ffe070', '#3a1000', 'left');
+    bigText(ctx, `Round ${Math.min(G.round + 1, n)}`, x0 + 14, 42, 15, LOOK.round, NO_EDGE, 'left');
     const bx = x0 + 86;
     const bw = W - 100;
-    ctx.fillStyle = 'rgba(0,0,0,.4)';
+    ctx.fillStyle = LOOK.barTrack;
     rr(ctx, bx, 36, bw, 12, 6);
     ctx.fill();
+    ctx.strokeStyle = LOOK.barEdge;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
     const k = clamp01(1 - left2 / total);
     if (k > 0) {
       const pg = ctx.createLinearGradient(0, 36, 0, 48);
-      pg.addColorStop(0, '#7affb0');
-      pg.addColorStop(1, '#10a050');
+      pg.addColorStop(0, LOOK.barFill[0]);
+      pg.addColorStop(1, LOOK.barFill[1]);
       ctx.fillStyle = pg;
       rr(ctx, bx, 36, Math.max(12, bw * k), 12, 6);
       ctx.fill();
     }
-    bigText(ctx, `${left2} to sink`, bx + bw / 2, 42.5, 12, '#fff', '#0a3a1a');
+    bigText(ctx, `${left2} to sink`, bx + bw / 2, 42.5, 12, '#fff', HOUSE.roseDark);
   }
 
   function outOfShots(ctx, t, dt) {
@@ -875,11 +924,11 @@ export function openCannon(api) {
     ctx.translate(g.w / 2, y + h / 2);
     ctx.rotate(Math.sin(signWobble * 30) * 0.06 * signWobble);
     ctx.translate(-g.w / 2, -(y + h / 2));
-    panel(ctx, x, y, w, h, 18, ['#ff5a8a', '#9a0a44']);
-    bigText(ctx, 'Out of shots!', g.w / 2, y + 30, 26);
-    bigText(ctx, 'Win levels to load the cannon', g.w / 2, y + 60, 15, '#ffe9a8', '#5a0020');
+    panel(ctx, x, y, w, h, 18); // an ivory sign with a gold rim
+    bigText(ctx, 'Out of shots!', g.w / 2, y + 30, 26, LOOK.outTitle, NO_EDGE);
+    bigText(ctx, 'Win levels to load the cannon', g.w / 2, y + 60, 15, LOOK.outWords, NO_EDGE);
     const per = G.shotsPerWin;
-    bigText(ctx, `+${per[0]} a win · up to +${per[per.length - 1]} on hard ones`, g.w / 2, y + 82, 13, '#fff', '#5a0020');
+    bigText(ctx, `+${per[0]} a win · up to +${per[per.length - 1]} on hard ones`, g.w / 2, y + 82, 13, LOOK.outWords, NO_EDGE);
     ctx.restore();
     // a bouncing arrow down to the Play button
     const ay = g.h - 16 + Math.sin(t * 6) * 5;
@@ -905,7 +954,7 @@ export function openCannon(api) {
     for (const b of balls) {
       const x = X(b.x);
       const y = Y(b.y);
-      ctx.strokeStyle = 'rgba(255,240,200,.25)';
+      ctx.strokeStyle = LOOK.smear;
       ctx.lineWidth = br * 1.2;
       ctx.lineCap = 'round';
       ctx.beginPath();
@@ -916,7 +965,7 @@ export function openCannon(api) {
     }
     ship(ctx, t, dt);
     // the front wave row, over the ship's hull
-    waveStrip(ctx, L.ox, Y(G.field.h - 3), L.fw, 2.2 * L.s, 18 * L.s, t * 0.26 + 0.6, ['#5ac8f0', '#1a6aa8']);
+    waveStrip(ctx, L.ox, Y(G.field.h - 3), L.fw, 2.2 * L.s, 18 * L.s, t * 0.26 + 0.6, LOOK.waveFront);
     // proscenium posts (the side walls the balls bounce off)
     const pg = ctx.createLinearGradient(0, 0, 6, 0);
     pg.addColorStop(0, '#ffe9a0');
@@ -949,7 +998,7 @@ export function openCannon(api) {
 
     if (chestAnim >= 0) {
       chestAnim += dt;
-      ctx.fillStyle = `rgba(10,2,30,${Math.min(0.6, chestAnim)})`;
+      ctx.fillStyle = `rgba(${LOOK.veil},${Math.min(0.75, chestAnim * 1.25)})`; // a light veil, not a dark one
       ctx.fillRect(0, 0, g.w, g.h);
       const cx = g.w / 2;
       const cy = g.h * 0.48;
@@ -957,7 +1006,7 @@ export function openCannon(api) {
       // anticipation: the chest rattles before it bursts open
       const shake = chestAnim > 0.4 && chestAnim < 1.0 ? Math.sin(chestAnim * 60) * 4 * (chestAnim - 0.4) : 0;
       const open = clamp01((chestAnim - 1.0) / 0.3);
-      if (open > 0) rays(ctx, cx, cy, 230, t, 'rgba(255,230,140,.32)', 16);
+      if (open > 0) rays(ctx, cx, cy, 230, t, LOOK.chestRays, 16);
       chest(ctx, cx + shake, cy, 150 * k, open);
       if (open > 0 && !g._burst) {
         g._burst = true;

@@ -3,7 +3,26 @@
 // and deals its cards out, turning them over one by one (tap to hurry).
 // New cards get a NEW ribbon; gold cards shine. Then the next pack.
 //   openPacks([{ gold, cards: [{ set, setIndex, name, stars, gold, isNew, count, setHave }] }])
-import { openGame, panel, bigText, burst, sparks, rays, backdrop, rr, ease, clamp01, lerp, TAU, GAME_FONT } from './kit.js';
+import { openGame, bigText, burst, sparks, rays, backdrop, rr, ease, clamp01, lerp, TAU, GAME_FONT, HOUSE, plaque } from './kit.js';
+
+// (v59) THE PLAYBILL SCREEN'S COLORS: the light house page with a blush of
+// theatre rose; rose and gold light behind the pack. Change them here.
+const LOOK = {
+  pageTop: '#fdf3f1', pageBottom: '#f4dbe0', // the page: warm white to pale rose
+  spot: 'rgba(255,255,255,.6)',              // the soft glow on the page
+  rays: 'rgba(201,83,109,.13)',              // rays behind a red pack
+  raysGold: 'rgba(215,169,68,.3)',           // rays behind a gold pack
+  raysCard: 'rgba(215,169,68,.38)',          // rays behind a gold card
+  packShadow: 'rgba(150,90,40,.22)',         // the soft shadow under the pack
+  cardRim: '#c9a46a',                        // the edge of a plain card (warm tan)
+  cardWords: '#5a3a20',                      // a plain card's name
+  goldWords: '#4a2000',                      // a gold card's name
+  burst: ['#ff7ab0', '#ffc21a', '#c9536d', '#7ad8ff'], // the pack bursting
+  burstGold: ['#ffe27a', '#ffc21a', '#d08a00'],
+  burstNew: ['#2fb24a', '#9af0a0', '#ffc21a'],         // a new card turning over
+  count: HOUSE.roseDark,                     // the x2 badge for extra copies
+  setWords: HOUSE.roseDark,                  // the set counts under the cards
+};
 
 // One emblem and colour per play (set), in album order.
 export const SET_LOOK = [
@@ -31,7 +50,7 @@ export function drawCard(ctx, card, x, y, w, h, t = 0) {
     g.addColorStop(1, '#b06a00');
     ctx.fillStyle = g;
   } else ctx.fillStyle = '#fff8ea';
-  ctx.strokeStyle = card.gold ? '#7a4000' : '#3a2a4a';
+  ctx.strokeStyle = card.gold ? '#7a4000' : LOOK.cardRim;
   ctx.lineWidth = Math.max(1.5, w * 0.025);
   rr(ctx, x, y, w, h, w * 0.1);
   ctx.fill();
@@ -82,7 +101,7 @@ export function drawCard(ctx, card, x, y, w, h, t = 0) {
     ctx.stroke();
   }
   // name, up to two lines
-  ctx.fillStyle = card.gold ? '#4a2000' : '#2a1a3a';
+  ctx.fillStyle = card.gold ? LOOK.goldWords : LOOK.cardWords;
   const fs = Math.max(9, Math.round(w * 0.1));
   ctx.font = `${fs}px ${GAME_FONT}`;
   const words = String(card.name).split(' ');
@@ -140,7 +159,7 @@ function drawPack(ctx, cx, cy, s, gold, t, shake) {
   const g = ctx.createLinearGradient(-w / 2, -h / 2, w / 2, h / 2);
   if (gold) { g.addColorStop(0, '#fff6b0'); g.addColorStop(0.5, '#ffc21a'); g.addColorStop(1, '#a05a00'); }
   else { g.addColorStop(0, '#ff4f7a'); g.addColorStop(0.5, '#c0103c'); g.addColorStop(1, '#5a0420'); }
-  ctx.fillStyle = 'rgba(0,0,0,.3)';
+  ctx.fillStyle = LOOK.packShadow;
   rr(ctx, -w / 2 + 6, -h / 2 + 10, w, h, s * 0.08);
   ctx.fill();
   ctx.fillStyle = g;
@@ -178,7 +197,7 @@ function drawPack(ctx, cx, cy, s, gold, t, shake) {
 export function openPacks(packs, onDone) {
   const list = (packs || []).filter((p) => p && p.cards && p.cards.length);
   if (!list.length) { if (onDone) onDone(); return null; }
-  const g = openGame({ title: 'Playbill', top: '#3a0a4a', bottom: '#12031e', onClose: onDone });
+  const g = openGame({ title: 'Playbill', top: LOOK.pageTop, bottom: LOOK.pageBottom, onClose: onDone });
   const fx = [];
   let i = 0;          // which pack
   let phase = 'wait'; // 'wait' | 'burst' | 'deal' | 'done'
@@ -226,15 +245,22 @@ export function openPacks(packs, onDone) {
   }
 
   g.draw = (ctx, dt, t) => {
-    backdrop(ctx, g.w, g.h, '#3a0a4a', '#12031e', 'rgba(255,200,255,.2)');
+    // the light page; the glow is drawn here (not by backdrop()'s spot, whose
+    // fade to transparent black greys the page in Chrome)
+    backdrop(ctx, g.w, g.h, LOOK.pageTop, LOOK.pageBottom, 'rgba(255,255,255,0)');
+    const glow = ctx.createRadialGradient(g.w / 2, g.h * 0.3, 0, g.w / 2, g.h * 0.3, Math.max(g.w, g.h) * 0.7);
+    glow.addColorStop(0, LOOK.spot);
+    glow.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, g.w, g.h);
     const pack = list[i];
     age += dt;
     if (phase === 'wait' || phase === 'burst') {
       const s = Math.min(g.w * 0.62, g.h * 0.5);
-      rays(ctx, g.w / 2, g.h * 0.45, s * 1.2, t, pack.gold ? 'rgba(255,220,120,.28)' : 'rgba(255,160,220,.22)', 16);
+      rays(ctx, g.w / 2, g.h * 0.45, s * 1.2, t, pack.gold ? LOOK.raysGold : LOOK.rays, 16);
       const shake = phase === 'burst' ? clamp01(age / 0.5) : 0;
       if (phase === 'burst' && age > 0.55) {
-        burst(fx, g.w / 2, g.h * 0.45, { n: 60, colors: pack.gold ? ['#fff6b0', '#ffc21a', '#fff'] : ['#ff7ab0', '#ffe070', '#fff', '#7ad8ff'], speed: 520, size: 7, kind: 'star', life: 1.3 });
+        burst(fx, g.w / 2, g.h * 0.45, { n: 60, colors: pack.gold ? LOOK.burstGold : LOOK.burst, speed: 520, size: 7, kind: 'star', life: 1.3 });
         phase = 'deal';
         age = 0;
         dealt = 0;
@@ -262,7 +288,7 @@ export function openPacks(packs, onDone) {
         ctx.scale(Math.max(0.02, sx), 1);
         if (turn < 0.5) drawCardBack(ctx, -L.w / 2, -L.h / 2, L.w, L.h, pack.gold);
         else {
-          if (card.gold) rays(ctx, 0, 0, L.w, t, 'rgba(255,230,140,.35)', 12);
+          if (card.gold) rays(ctx, 0, 0, L.w, t, LOOK.raysCard, 12);
           drawCard(ctx, card, -L.w / 2, -L.h / 2, L.w, L.h, t);
         }
         ctx.restore();
@@ -278,10 +304,10 @@ export function openPacks(packs, onDone) {
           ctx.restore();
         } else if (turn >= 1 && card.count > 1) {
           ctx.save();
-          ctx.fillStyle = '#5a24b8';
+          ctx.fillStyle = LOOK.count;
           rr(ctx, x + L.w - 30, y + L.h - 22, 28, 18, 8);
           ctx.fill();
-          bigText(ctx, `×${card.count}`, x + L.w - 16, y + L.h - 13, 12);
+          bigText(ctx, `×${card.count}`, x + L.w - 16, y + L.h - 13, 12, '#fff', HOUSE.redShadow);
           ctx.restore();
         }
       });
@@ -294,7 +320,7 @@ export function openPacks(packs, onDone) {
             const row = Math.floor(dealt / L.cols);
             const cx = L.left + col * (L.w + 10) + L.w / 2;
             const cy = L.top + row * (L.h + 12) + L.h / 2;
-            if (card.isNew || card.gold) burst(fx, cx, cy, { n: card.gold ? 40 : 18, colors: card.gold ? ['#fff6b0', '#ffc21a'] : ['#7affb0', '#fff'], speed: 260, size: 5, kind: 'star', gravity: 120, life: 0.9 });
+            if (card.isNew || card.gold) burst(fx, cx, cy, { n: card.gold ? 40 : 18, colors: card.gold ? LOOK.burstGold : LOOK.burstNew, speed: 260, size: 5, kind: 'star', gravity: 120, life: 0.9 });
           }
           dealt++;
           flipAge = 0;
@@ -310,8 +336,20 @@ export function openPacks(packs, onDone) {
           sets.forEach((s, k) => {
             const c = pack.cards.find((x) => x.setIndex === s);
             const bx = g.w / 2 + (k - (sets.length - 1) / 2) * 86;
-            panel(ctx, bx - 38, y, 76, 26, 10, SET_LOOK[s % SET_LOOK.length].c, false);
-            bigText(ctx, `${SET_LOOK[s % SET_LOOK.length].icon} ${c.setHave}/9`, bx, y + 14, 14);
+            // an ivory plaque with a stripe of the play's colour on its left
+            const look = SET_LOOK[s % SET_LOOK.length];
+            plaque(ctx, bx - 38, y - 2, 76, 30, 10);
+            const sg = ctx.createLinearGradient(0, y, 0, y + 24);
+            sg.addColorStop(0, look.c[0]);
+            sg.addColorStop(1, look.c[1]);
+            ctx.fillStyle = sg;
+            rr(ctx, bx - 34, y + 2, 7, 22, 3);
+            ctx.fill();
+            ctx.fillStyle = LOOK.setWords;
+            ctx.font = `15px ${GAME_FONT}`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(`${look.icon} ${c.setHave}/9`, bx + 3, y + 14);
           });
         }
       }

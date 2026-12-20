@@ -7,7 +7,7 @@
 // where they stand now (or plays the races won since the last look).
 import {
   openGame, panel, bigText, ribbon, burst, sparks, floaters, rays, backdrop,
-  ease, clamp01, lerp, TAU,
+  ease, clamp01, lerp, TAU, HOUSE,
 } from './kit.js';
 import { addPicture } from '../eventicons.js';
 import { avatarDisc, drawReward, smallText, timeLeft, emoji, fitSize } from './teamkit.js';
@@ -32,12 +32,30 @@ addPicture('pursuit', {
   },
 });
 
-const LANE = ['#3a1a6a', '#2e1458'];
+// v59: THE TRACK'S COLORS, all in one place. A light clay running track on
+// the light page: peach lanes with white lane lines, ivory panels.
+const LOOK = {
+  lane: ['#fbe4d0', '#f6d6bd'],        // the lanes, alternating
+  laneLine: 'rgba(255,255,255,.95)',   // the white line under each lane
+  laneNum: HOUSE.brown,                // lane numbers at the left
+  post: 'rgba(173,127,42,.35)',        // the posts (one per win needed)
+  postNum: HOUSE.brown,
+  startLine: '#fff',
+  flag: ['#4a3428', '#fff'],           // the chequered finish line
+  emptyBlock: 'rgba(158,60,85,.35)',   // an empty starting block and its "?"
+  youLane: 'rgba(255,200,60,.3)',      // your lane's glow
+  ring: '#c9a878', youRing: '#ffd23a', // runners' avatar rims
+  dust: 'rgba(190,140,100,.6)',        // dust kicked up by a runner
+  later: ['#e6d7f2', '#b9a2d6'],       // a race medal not yet started
+  link: HOUSE.gold,                    // the dashes between the medals
+  lostRibbon: ['#d47a92', '#a04a62'],
+  go: ['#5ae07a', '#0f6a2a'],          // the GO! word: fill, outline
+};
 
 export function openPursuit(api) {
   let v = api.view();
   if (!v || !v.game) return null;
-  const g = openGame({ title: v.title, top: '#5a1a2a', bottom: '#14060e' });
+  const g = openGame({ title: v.title }); // (page colors: the light HOUSE default)
   const fx = [];
   const words = [];
   const L = {};
@@ -173,29 +191,29 @@ export function openPursuit(api) {
   function medal(ctx, cx, cy, r, n, state, t) {
     // state: 'done' | 'now' | 'later'
     if (state === 'now') rays(ctx, cx, cy, r * 1.7, t, 'rgba(255,230,140,.25)', 10);
-    const fill = state === 'done' ? ['#fff3a0', '#d08a00'] : state === 'now' ? ['#ff7a4a', '#b0281a'] : ['#6a5a8a', '#3a2a5a'];
+    const fill = state === 'done' ? ['#fff3a0', '#d08a00'] : state === 'now' ? ['#ff7a4a', '#b0281a'] : LOOK.later;
     panel(ctx, cx - r, cy - r, r * 2, r * 2, r, fill, true);
-    bigText(ctx, state === 'done' ? '✓' : String(n), cx, cy + 1, r * 1.05, '#fff', '#3a0a00');
+    bigText(ctx, state === 'done' ? '✓' : String(n), cx, cy + 1, r * 1.05, '#fff', HOUSE.roseDark);
   }
 
   g.draw = (ctx, dt, t) => {
     const G = v.game;
     since += dt;
     if (since > 2.5 && !busy) { since = 0; refresh(); }
-    backdrop(ctx, g.w, g.h, '#5a1a2a', '#14060e', 'rgba(255,200,160,.14)');
+    backdrop(ctx, g.w, g.h);
 
     // ---- the three races ----
-    panel(ctx, 12, L.headY, g.w - 24, L.headH, 16, ['#3a1440', '#1a0820']);
+    panel(ctx, 12, L.headY, g.w - 24, L.headH, 16); // ivory, gold rim
     const cw = (g.w - 28) / 3;
     G.targets.forEach((n, i) => {
       const cx = 14 + cw * (i + 0.5);
       const state = i < G.race ? 'done' : i === G.race && !G.over ? 'now' : G.over ? 'done' : 'later';
       const r = state === 'now' ? 22 + Math.sin(t * 4) * 1.5 : 18;
       medal(ctx, cx, L.headY + 30, r, n, state, t);
-      smallText(ctx, `first to ${n}`, cx, L.headY + 62, 12, state === 'later' ? '#b8a8d8' : '#ffe9a8');
+      smallText(ctx, `first to ${n}`, cx, L.headY + 62, 12, state === 'later' ? HOUSE.brown : HOUSE.roseDark);
       drawReward(ctx, G.rewards[i], cx, L.headY + 80, 12, 'center', cw - 8);
       if (i < 2) {
-        ctx.strokeStyle = 'rgba(255,220,140,.4)';
+        ctx.strokeStyle = LOOK.link;
         ctx.setLineDash([4, 5]);
         ctx.lineWidth = 2;
         ctx.beginPath(); ctx.moveTo(cx + 28, L.headY + 30); ctx.lineTo(cx + cw - 28, L.headY + 30); ctx.stroke();
@@ -203,34 +221,34 @@ export function openPursuit(api) {
       }
     });
     const tl = v.endsAt ? `ends in ${timeLeft(v.endsAt)}` : '';
-    smallText(ctx, tl, g.w - 16, L.trackY - 11, 12, '#ffd0b0', 'right');
+    smallText(ctx, tl, g.w - 16, L.trackY - 11, 12, HOUSE.brown, 'right');
     const lead = G.running ? G.lanes.filter((l) => !l.you).reduce((a, b) => (b.have > a.have ? b : a), { have: -1 }) : null;
-    if (lead && lead.have >= 0) smallText(ctx, `Leader: ${lead.name} ${lead.have}/${G.target}`, 16, L.trackY - 11, 12, '#ffd0b0', 'left');
+    if (lead && lead.have >= 0) smallText(ctx, `Leader: ${lead.name} ${lead.have}/${G.target}`, 16, L.trackY - 11, 12, HOUSE.roseDark, 'left');
 
     // ---- the track ----
     const ty = L.trackY;
-    panel(ctx, 8, ty - 4, g.w - 16, L.trackH + 8, 12, ['#2a0e3a', '#160620']);
+    panel(ctx, 8, ty - 4, g.w - 16, L.trackH + 8, 12); // ivory, gold rim
     for (let i = 0; i < 7; i++) {
       const y = ty + i * L.laneH;
-      ctx.fillStyle = LANE[i % 2];
+      ctx.fillStyle = LOOK.lane[i % 2];
       ctx.fillRect(10, y, g.w - 20, L.laneH);
-      ctx.fillStyle = 'rgba(255,255,255,.12)';
-      ctx.fillRect(10, y + L.laneH - 1, g.w - 20, 1);
-      smallText(ctx, String(i + 1), 22, y + L.laneH / 2, 12, 'rgba(255,255,255,.35)');
+      ctx.fillStyle = LOOK.laneLine;
+      ctx.fillRect(10, y + L.laneH - 1, g.w - 20, 2);
+      smallText(ctx, String(i + 1), 22, y + L.laneH / 2, 12, LOOK.laneNum);
     }
     // posts: one per win needed
     for (let k = 1; k < G.target; k++) {
       const x = lerp(L.x0, L.x1, k / G.target);
-      ctx.fillStyle = 'rgba(255,240,200,.18)';
+      ctx.fillStyle = LOOK.post;
       ctx.fillRect(x - 1, ty, 2, L.trackH);
-      smallText(ctx, String(k), x, ty + L.trackH + 9, 10, 'rgba(255,230,200,.5)');
+      smallText(ctx, String(k), x, ty + L.trackH + 9, 10, LOOK.postNum);
     }
     // start and finish lines
-    ctx.fillStyle = 'rgba(255,255,255,.5)';
+    ctx.fillStyle = LOOK.startLine;
     ctx.fillRect(L.x0 - 2, ty, 3, L.trackH);
     const sq = Math.max(5, L.laneH / 6);
     for (let yy = 0; yy * sq < L.trackH; yy++) for (let xx = 0; xx < 2; xx++) {
-      ctx.fillStyle = (xx + yy) % 2 ? '#111' : '#fff';
+      ctx.fillStyle = LOOK.flag[(xx + yy) % 2 ? 0 : 1];
       ctx.fillRect(L.x1 + xx * sq - sq, ty + yy * sq, sq, Math.min(sq, L.trackH - yy * sq));
     }
 
@@ -242,16 +260,16 @@ export function openPursuit(api) {
       if (!ln) {
         // an empty starting block
         ctx.save();
-        ctx.strokeStyle = 'rgba(200,180,240,.4)';
+        ctx.strokeStyle = LOOK.emptyBlock;
         ctx.setLineDash([3, 4]);
         ctx.lineWidth = 2;
         ctx.beginPath(); ctx.arc(L.x0 - r - 4, cy, r * 0.8, 0, TAU); ctx.stroke();
         ctx.restore();
-        smallText(ctx, '?', L.x0 - r - 4, cy, r, 'rgba(220,200,255,.5)');
+        smallText(ctx, '?', L.x0 - r - 4, cy, r, LOOK.emptyBlock);
         return;
       }
       if (ln.you) {
-        ctx.fillStyle = 'rgba(255,210,80,.22)';
+        ctx.fillStyle = LOOK.youLane;
         ctx.fillRect(10, cy - L.laneH / 2, g.w - 20, L.laneH);
       }
       const target = clamp01(ln.have / ln.need);
@@ -260,14 +278,14 @@ export function openPursuit(api) {
       const moving = started && Math.abs(shown[i] - target) > 0.01;
       const x = lerp(L.x0, L.x1 - r, shown[i]);
       const hop = moving ? Math.abs(Math.sin(t * 14 + i)) * 5 : Math.abs(Math.sin(t * 2 + i)) * 1.2;
-      if (moving && Math.random() < 0.4) fx.push({ x: x - r, y: cy + r * 0.7, vx: -40 - Math.random() * 40, vy: -20 * Math.random(), g: 60, life: 0.4, age: 0, size: 3, color: 'rgba(255,220,180,.7)', kind: 'spark', spin: 0 });
+      if (moving && Math.random() < 0.4) fx.push({ x: x - r, y: cy + r * 0.7, vx: -40 - Math.random() * 40, vy: -20 * Math.random(), g: 60, life: 0.4, age: 0, size: 3, color: LOOK.dust, kind: 'spark', spin: 0 });
       if (ln.have >= ln.need) rays(ctx, x, cy, r * 2.2, t, 'rgba(255,230,140,.3)', 10);
-      avatarDisc(ctx, ln.avatar, x, cy - hop, r, ln.you ? '#ffd23a' : '#c0b0e0');
+      avatarDisc(ctx, ln.avatar, x, cy - hop, r, ln.you ? LOOK.youRing : LOOK.ring);
       const name = ln.you ? 'YOU' : ln.name;
       const nx = Math.min(x + r + 4, L.x1 - 70);
       const fs = fitSize(ctx, name, 66, 12);
-      bigText(ctx, name, x > L.x1 - 90 ? x - r - 4 : nx, cy - 2, fs, ln.you ? '#ffe070' : '#fff', '#1a0a2a', x > L.x1 - 90 ? 'right' : 'left');
-      smallText(ctx, `${ln.have}/${ln.need}`, x > L.x1 - 90 ? x - r - 4 : nx, cy + 11, 10, 'rgba(255,240,220,.75)', x > L.x1 - 90 ? 'right' : 'left');
+      bigText(ctx, name, x > L.x1 - 90 ? x - r - 4 : nx, cy - 2, fs, ln.you ? '#ffd23a' : '#fff', HOUSE.roseDark, x > L.x1 - 90 ? 'right' : 'left');
+      smallText(ctx, `${ln.have}/${ln.need}`, x > L.x1 - 90 ? x - r - 4 : nx, cy + 11, 10, HOUSE.brown, x > L.x1 - 90 ? 'right' : 'left');
     });
 
     // ---- not running: the call to start ----
@@ -283,17 +301,17 @@ export function openPursuit(api) {
       ctx.translate(-g.w / 2, -(by + bh / 2));
       if (G.over) {
         rays(ctx, g.w / 2, by + bh / 2, 170, t, 'rgba(255,230,140,.25)', 16);
-        panel(ctx, bx, by, bw, bh, 18, ['#ff9a3a', '#b0401a']);
+        panel(ctx, bx, by, bw, bh, 18); // ivory, gold rim
         emoji(ctx, '🏆', g.w / 2, by + 40, 44);
-        bigText(ctx, 'All three won!', g.w / 2, by + 88, 24);
+        bigText(ctx, 'All three won!', g.w / 2, by + 88, 24, '#fff', HOUSE.roseDark);
       } else {
         const lost = G.lost && G.lost.race === G.race;
-        panel(ctx, bx, by, bw, bh, 18, lost ? ['#6a2a4a', '#3a0a20'] : ['#5b24b8', '#2a0b6e']);
-        ribbon(ctx, lost ? 'Beaten to the line' : `Race ${G.race + 1}`, g.w / 2, by, bw * 0.7, 30, lost ? ['#a04a6a', '#5a1030'] : ['#ff7a4a', '#b0281a']);
-        bigText(ctx, `First to ${G.target} wins`, g.w / 2, by + 46, 24);
+        panel(ctx, bx, by, bw, bh, 18); // ivory, gold rim
+        ribbon(ctx, lost ? 'Beaten to the line' : `Race ${G.race + 1}`, g.w / 2, by, bw * 0.7, 30, lost ? LOOK.lostRibbon : ['#ff7a4a', '#b0281a']);
+        bigText(ctx, `First to ${G.target} wins`, g.w / 2, by + 46, 24, '#fff', HOUSE.roseDark);
         const line = lost ? `${G.lost.by} got there first.` : 'Six runners are waiting.';
-        smallText(ctx, line, g.w / 2, by + 74, 14);
-        smallText(ctx, 'Press Start below', g.w / 2, by + 96, 14, '#ffd84a');
+        smallText(ctx, line, g.w / 2, by + 74, 14, HOUSE.ink);
+        smallText(ctx, 'Press Start below', g.w / 2, by + 96, 14, HOUSE.roseDark);
       }
       ctx.restore();
     }
@@ -306,7 +324,7 @@ export function openPursuit(api) {
       if (word) {
         const p = (count % 0.5) / 0.5;
         ctx.globalAlpha = 1 - p * 0.6;
-        bigText(ctx, word, g.w / 2, ty + L.trackH / 2, (word === 'GO!' ? 80 : 90) * (1.4 - 0.4 * ease.out(p)), word === 'GO!' ? '#7aff9a' : '#fff', '#3a0a00');
+        bigText(ctx, word, g.w / 2, ty + L.trackH / 2, (word === 'GO!' ? 80 : 90) * (1.4 - 0.4 * ease.out(p)), word === 'GO!' ? LOOK.go[0] : '#fff', word === 'GO!' ? LOOK.go[1] : HOUSE.roseDark);
         ctx.globalAlpha = 1;
         if (p < dt * 2.5 && word === 'GO!') burst(fx, g.w / 2, ty + L.trackH / 2, { n: 40, colors: ['#7aff9a', '#fff', '#ffe070'], speed: 380, size: 5, kind: 'star', life: 1 });
       } else count = -1;

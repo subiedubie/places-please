@@ -214,3 +214,20 @@
 .mg-seq-dots i.on { background: var(--lv-rose); border-color: #fff; box-shadow: 0 0 0 2px var(--lv-gold); }
 .mg-seq-next { background: linear-gradient(#fffdf8, var(--lv-cream)); color: var(--lv-rose-dark); border: 3px solid var(--lv-gold); box-shadow: 0 3px 0 var(--lv-gold-dark); }
 .pass-keys { background: var(--lv-ivory); border: 3px solid var(--lv-gold); box-shadow: 0 3px 0 var(--lv-gold-dark); color: #5a3a20; }
+
+/* v59: The Season pass on the light page (house colors). */
+/* v59: The Season on the light page (ui/games/pass.js sets --mg-top/--mg-bottom light). */
+.pass-gold { border: 3px solid var(--lv-gold-dark); box-shadow: 0 4px 0 #8a5a14, 0 8px 14px rgba(150, 90, 40, .18); }
+.pass-cols { color: var(--lv-brown, #8a6a40); border-bottom: 2px solid var(--lv-cream); }
+.pass-cols .g { color: var(--lv-gold-dark); }
+.pass-prize { background: linear-gradient(#fffdf8, var(--lv-ivory)); border: 2px solid var(--lv-gold); color: #5a3a20;
+  box-shadow: 0 3px 0 var(--lv-gold-dark), 0 6px 10px rgba(150, 90, 40, .16); }
+.pass-prize.gold { border-color: var(--lv-gold-dark); }
+.pass-step { color: #fff; text-shadow: 0 2px 0 #8e1426; background: linear-gradient(#ff7a8a, #e0283f 55%, #c41a32); border: 3px solid #ffd45e; box-shadow: 0 3px 0 #8e1426; }
+.pass-row.current .pass-step { box-shadow: 0 0 0 4px rgba(215, 169, 68, .45), 0 3px 0 #8e1426; }
+.pass-row.done .pass-step { text-shadow: 0 2px 0 #056a2a; box-shadow: 0 3px 0 #056a2a; }
+.pass-need { color: var(--lv-rose-dark); }
+.pass-bar { background: var(--lv-cream); border: 2px solid var(--lv-gold); }
+.pass-fill { background: linear-gradient(#9af0a0, #2fb24a); }
+.pass-bank { background: linear-gradient(#fffdf8, var(--lv-ivory)); border: 3px solid var(--lv-gold); box-shadow: 0 3px 0 var(--lv-gold-dark); color: #5a3a20; }
+.pass-bank .pass-gold-title { color: var(--lv-rose-dark); }

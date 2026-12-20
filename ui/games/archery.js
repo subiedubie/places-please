@@ -13,12 +13,31 @@
 import { addPicture } from '../eventicons.js';
 import {
   openGame, panel, bigText, ribbon, chest, burst, sparks, floaters, rays, backdrop, rr,
-  ease, clamp01, lerp, TAU, GAME_FONT,
+  ease, clamp01, lerp, TAU, GAME_FONT, HOUSE,
 } from './kit.js';
+import { bar, smallText } from './teamkit.js';
 import { makeRange } from '../../meta/events/archery.js';
 
 const BALLOON = ['#ff3a5a', '#3a8bff', '#18c060', '#ffb21a', '#a64bff', '#ff7ab0'];
 const BALLOON_DARK = ['#a0102c', '#1a4aa0', '#087a3a', '#a06000', '#5a1aa0', '#b0306a'];
+// v59: THE BOOTH'S COLORS, all in one place. A daytime fairground booth:
+// pale sky behind the targets, light wood counter, a light page around it.
+const LOOK = {
+  skyTop: '#d9effb', skyBottom: '#fff4e4',       // the booth's back wall (pale daytime sky)
+  stripe: 'rgba(255,255,255,.45)',               // the soft tent stripes on it
+  bulbOn: '#ffc93a', bulbOff: '#e3cfa0',         // the string lights
+  post: '#a8662c',                               // posts under the spinning boards
+  water: '#5cb6e6', rail: HOUSE.gold,            // the duck pond strip and its rail
+  string: 'rgba(120,80,60,.45)',                 // balloon strings
+  aim: 'rgba(158,60,85,.8)',                     // the dashed aim line
+  bowString: '#7a5a3a',
+  woodTop: '#eabc80', woodBottom: '#b97a3e',     // the counter
+  rim: HOUSE.gold,                               // the booth's rim
+  pipOff: '#d6bc8e',                             // unlit streak pips
+  placeLow: ['#e8a0b0', '#c9536d'],              // the place box outside the top ten
+  veil: 'rgba(251,244,234,.72)',                 // behind the standings
+  pierce: ['#2a8ae0', '#0f3a7a'],                // "PIERCE x3" words: fill, outline
+};
 const MAX_W = 480; // the range is never wider than this (CSS px); wider screens get a centred booth
 
 // ---- Drawing pieces ----
@@ -78,7 +97,7 @@ function bullseye(ctx, x, y, r, sx = 1, rings = ['#fff', '#e8183c', '#fff', '#e8
 function balloonPic(ctx, x, y, r, color, t, phase) {
   ctx.save();
   // string
-  ctx.strokeStyle = 'rgba(255,255,255,.55)';
+  ctx.strokeStyle = LOOK.string;
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.moveTo(x, y + r * 1.15);
@@ -138,7 +157,7 @@ function bowPic(ctx, x, y, s, angle, pull, nocked) {
   ctx.fillStyle = '#ffc21a';
   rr(ctx, -s * 0.12, -s * 0.36, s * 0.24, s * 0.22, s * 0.05); ctx.fill();
   // string
-  ctx.strokeStyle = 'rgba(255,255,255,.9)';
+  ctx.strokeStyle = LOOK.bowString;
   ctx.lineWidth = 1.5;
   ctx.beginPath(); ctx.moveTo(-s, s * 0.25); ctx.lineTo(0, s * 0.25 + back); ctx.lineTo(s, s * 0.25); ctx.stroke();
   ctx.restore();
@@ -187,7 +206,7 @@ function multBadge(ctx, x, y, r, mult, max, t, bump) {
   // the streak pips under it
   const pip = Math.min(7, (r * 2.4) / max);
   for (let i = 0; i < max; i++) {
-    ctx.fillStyle = i < mult ? '#ffd21a' : 'rgba(255,255,255,.25)';
+    ctx.fillStyle = i < mult ? '#ffc21a' : LOOK.pipOff;
     ctx.beginPath(); ctx.arc(x + (i - (max - 1) / 2) * pip * 1.3, y + r + 10, pip / 2, 0, TAU); ctx.fill();
   }
 }
@@ -233,9 +252,7 @@ export function openArchery(api) {
   const L = {};
 
   const g = openGame({
-    title: v.title,
-    top: '#3a1078',
-    bottom: '#12052e',
+    title: v.title, // (page colors: the light HOUSE default)
     onClose() {
       // Bank what any arrow still in flight has hit so far.
       if (R) for (const a of R.arrows) if (!a.done && a.tag !== undefined) api.act({ score: { arrow: a.tag, points: a.points } });
@@ -340,7 +357,7 @@ export function openArchery(api) {
     const res = api.act({ score: { arrow, points } });
     if (!res || !res.ok) return;
     if (at && points > 0 && at.hits > 1) {
-      words.push({ text: `${at.hits >= 5 ? 'MEGA ' : ''}PIERCE x${at.hits}  +${points}`, x: at.x, y: at.y, age: 0, size: 20 + Math.min(12, at.hits * 2), color: '#7ad8ff', stroke: '#06204a', life: 1.4 });
+      words.push({ text: `${at.hits >= 5 ? 'MEGA ' : ''}PIERCE x${at.hits}  +${points}`, x: at.x, y: at.y, age: 0, size: 20 + Math.min(12, at.hits * 2), color: LOOK.pierce[0], stroke: LOOK.pierce[1], life: 1.4 });
     }
     for (const s of res.steps || []) {
       chestPop = 0;
@@ -363,7 +380,7 @@ export function openArchery(api) {
   g.draw = (ctx, dt, t) => {
     const G = v.game;
     const W = g.w;
-    backdrop(ctx, W, g.h, '#3a1078', '#12052e');
+    backdrop(ctx, W, g.h);
 
     // Move the range on and react to what happened.
     for (const e of R.step(dt)) {
@@ -394,14 +411,14 @@ export function openArchery(api) {
     ctx.save();
     rr(ctx, 4, 0, rw - 8, rh, 18);
     ctx.clip();
-    // back wall: a soft night sky with string lights
+    // back wall: a pale daytime sky with string lights
     const sky = ctx.createLinearGradient(0, 0, 0, rh);
-    sky.addColorStop(0, '#2a1060');
-    sky.addColorStop(1, '#5a1a5a');
+    sky.addColorStop(0, LOOK.skyTop);
+    sky.addColorStop(1, LOOK.skyBottom);
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, rw, rh);
     // tent stripes
-    ctx.fillStyle = 'rgba(255,255,255,.05)';
+    ctx.fillStyle = LOOK.stripe;
     for (let x = 0; x < rw; x += 56) ctx.fillRect(x, 0, 28, rh);
     // the canopy scallops at the top
     for (let i = 0, x = 0; x < rw + 30; i++, x += 30) {
@@ -410,12 +427,12 @@ export function openArchery(api) {
     }
     for (let x = 12; x < rw; x += 34) {
       const on = (Math.floor(t * 3) + Math.round(x / 34)) % 3 !== 0;
-      ctx.fillStyle = on ? '#fff3a0' : '#a08040';
+      ctx.fillStyle = on ? LOOK.bulbOn : LOOK.bulbOff;
       ctx.beginPath(); ctx.arc(x, 30, 3, 0, TAU); ctx.fill();
     }
     // the posts of the boards and the duck rail
     const railY = rh * 0.2;
-    ctx.fillStyle = '#7a3a10';
+    ctx.fillStyle = LOOK.post;
     for (const o of R.items) if (o.kind === 'board') ctx.fillRect(o.x - 3, o.y, 6, rh * 0.18);
 
     // ---- targets (gold last, on top) ----
@@ -434,14 +451,14 @@ export function openArchery(api) {
     }
     for (const o of R.items) if (o.kind === 'duck') duckPic(ctx, o.x, o.y, o.r, o.alive ? 0 : clamp01((R.t - o.hitAt) * 2));
     // the water strip in front of the ducks
-    ctx.fillStyle = '#1a6ad8';
+    ctx.fillStyle = LOOK.water;
     ctx.beginPath();
     ctx.moveTo(0, railY + 30);
     for (let x = 0; x <= rw; x += 12) ctx.lineTo(x, railY + 14 + Math.sin(x * 0.25 + t * 4) * 3);
     ctx.lineTo(rw, railY + 30);
     ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = '#ffc21a';
+    ctx.fillStyle = LOOK.rail;
     ctx.fillRect(0, railY + 28, rw, 5);
     for (const o of R.items) {
       if (o.kind !== 'gold' || !o.alive) continue;
@@ -465,7 +482,7 @@ export function openArchery(api) {
       ctx.save();
       ctx.setLineDash([10, 9]);
       ctx.lineDashOffset = -t * 60;
-      ctx.strokeStyle = 'rgba(255,240,170,.85)';
+      ctx.strokeStyle = LOOK.aim;
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.moveTo(R.bow.x, R.bow.y);
@@ -481,15 +498,15 @@ export function openArchery(api) {
     // ---- the counter and the bow ----
     const cy = R.bow.y + 8;
     const wood = ctx.createLinearGradient(0, cy, 0, rh);
-    wood.addColorStop(0, '#c07030');
-    wood.addColorStop(1, '#5a2408');
+    wood.addColorStop(0, LOOK.woodTop);
+    wood.addColorStop(1, LOOK.woodBottom);
     ctx.fillStyle = wood;
     ctx.fillRect(0, cy, rw, rh - cy);
-    ctx.fillStyle = '#ffc21a';
+    ctx.fillStyle = LOOK.rim;
     ctx.fillRect(0, cy, rw, 4);
     recoil = Math.max(0, recoil - dt * 5);
     bowPic(ctx, R.bow.x, R.bow.y + recoil * 6, 30 * R.u, angle, Math.max(pull, 0), G.arrows > 0 && recoil < 0.3);
-    if (G.shots === 0 && G.arrows > 0 && !aim) bigText(ctx, 'Drag to aim · let go to shoot', rw / 2, R.bow.y - 56 * R.u, 16, '#ffe9a8');
+    if (G.shots === 0 && G.arrows > 0 && !aim) bigText(ctx, 'Drag to aim · let go to shoot', rw / 2, R.bow.y - 56 * R.u, 16, '#fff', HOUSE.roseDark);
     // arrows left, as a quiver of little arrows
     const show = Math.min(G.arrows, 12);
     for (let i = 0; i < show; i++) drawArrow(ctx, 22 + i * 7, cy + 2 - (i % 2) * 3, -Math.PI / 2, 22);
@@ -497,7 +514,7 @@ export function openArchery(api) {
     ctx.restore(); // clip
 
     // the gold rim of the booth
-    ctx.strokeStyle = '#ffc21a';
+    ctx.strokeStyle = LOOK.rim;
     ctx.lineWidth = 3;
     rr(ctx, 4, 0, rw - 8, rh, 18);
     ctx.stroke();
@@ -508,11 +525,11 @@ export function openArchery(api) {
       const pw = Math.min(rw - 40, 300);
       const px = (rw - pw) / 2;
       const py = rh * 0.36;
-      panel(ctx, px, py, pw, 132, 18, ['#5b24b8', '#2a0b6e']);
-      bigText(ctx, outShown || G.shots > 0 ? 'Out of arrows!' : 'No arrows yet', rw / 2, py + 26, 26, '#ffe070', '#3a1000');
-      bigText(ctx, `Win a level: +${G.nextWin} arrows`, rw / 2, py + 62, 19);
-      bigText(ctx, G.mult > 1 ? `Your x${G.mult} streak multiplies them!` : 'Wins in a row multiply them', rw / 2, py + 90, 15, '#ffd0f0');
-      bigText(ctx, 'Tap "Play a level" below', rw / 2, py + 114, 14, '#c8b8ff');
+      panel(ctx, px, py, pw, 132, 18); // ivory, gold rim
+      bigText(ctx, outShown || G.shots > 0 ? 'Out of arrows!' : 'No arrows yet', rw / 2, py + 26, 26, '#fff', HOUSE.roseDark);
+      bigText(ctx, `Win a level: +${G.nextWin} arrows`, rw / 2, py + 62, 19, '#ffc21a', '#7a4a00');
+      smallText(ctx, G.mult > 1 ? `Your x${G.mult} streak multiplies them!` : 'Wins in a row multiply them', rw / 2, py + 90, 15, HOUSE.roseDark);
+      smallText(ctx, 'Tap "Play a level" below', rw / 2, py + 114, 14, HOUSE.brown);
     }
     ctx.restore(); // translate
 
@@ -520,24 +537,20 @@ export function openArchery(api) {
     multBump = Math.max(0, multBump - dt * 3);
     multBadge(ctx, 42, 36, 27, G.mult, G.maxMult, t, multBump);
     shownScore = shownScore < G.score ? Math.min(G.score, shownScore + Math.max(1, (G.score - shownScore) * dt * 8)) : G.score;
-    bigText(ctx, String(Math.floor(shownScore)), W / 2, 28, 36, '#fff');
-    bigText(ctx, 'points today', W / 2, 54, 13, '#ffe9a8');
+    bigText(ctx, String(Math.floor(shownScore)), W / 2, 28, 36, '#fff', HOUSE.roseDark);
+    smallText(ctx, 'points today', W / 2, 54, 13, HOUSE.brown);
     // place
     const pw = 74;
-    panel(ctx, W - pw - 12, 10, pw, 48, 12, G.place <= 10 ? ['#3ee07a', '#0a8a3a'] : ['#6a5a8a', '#3a2a5a']);
+    panel(ctx, W - pw - 12, 10, pw, 48, 12, G.place <= 10 ? ['#3ee07a', '#0a8a3a'] : LOOK.placeLow);
     bigText(ctx, ordinalOf(G.place), W - pw / 2 - 12, 28, 22);
     bigText(ctx, `of ${G.players}`, W - pw / 2 - 12, 48, 12, '#e8ffe8');
     // the step bar
     const bx = 16;
     const bw = W - 84;
     const by = 78;
-    ctx.fillStyle = 'rgba(0,0,0,.35)';
-    rr(ctx, bx, by, bw, 18, 9); ctx.fill();
+    // a cream track in a gold rim, filling green (as on the other light screens)
     const part = G.stepNeed ? clamp01((G.score - G.stepFrom) / (G.stepNeed - G.stepFrom)) : 1;
-    const fill = ctx.createLinearGradient(0, by, 0, by + 18);
-    fill.addColorStop(0, '#9affc0'); fill.addColorStop(1, '#18a050');
-    ctx.fillStyle = fill;
-    rr(ctx, bx, by, Math.max(18, bw * part), 18, 9); ctx.fill();
+    bar(ctx, bx, by, bw, 18, Math.max(part, 0.001), ['#9affc0', '#18a050']);
     bigText(ctx, G.stepNeed ? `Step ${G.step + 1}/${G.stepCount}: ${G.score}/${G.stepNeed}` : `All ${G.stepCount} steps done!`, bx + bw / 2, by + 10, 13);
     // the step chest: shakes when close, bursts open when reached
     const near = G.stepNeed && part > 0.8 ? Math.sin(t * 30) * 0.08 : 0;
@@ -570,21 +583,21 @@ export function openArchery(api) {
     const rowH = 26;
     const ph = 56 + (rows.length + extra.length) * rowH + (extra.length ? 14 : 0) + 30;
     const py = Math.max(8, L.ry + 8);
-    ctx.fillStyle = 'rgba(10,2,30,.55)';
+    ctx.fillStyle = LOOK.veil;
     ctx.fillRect(0, 0, W, g.h);
-    panel(ctx, px, py, pw, ph, 18, ['#3a137e', '#1a0640']);
-    bigText(ctx, `${G.day}'s standings`, W / 2, py + 22, 20, '#ffe070', '#3a1000');
-    bigText(ctx, 'top ten are paid at midnight', W / 2, py + 42, 12, '#c8b8ff');
+    panel(ctx, px, py, pw, ph, 18); // ivory, gold rim
+    bigText(ctx, `${G.day}'s standings`, W / 2, py + 22, 20, '#fff', HOUSE.roseDark);
+    smallText(ctx, 'top ten are paid at midnight', W / 2, py + 42, 12, HOUSE.brown);
     let y = py + 60;
     const line = (r) => {
       if (r.you) { ctx.fillStyle = 'rgba(62,224,122,.35)'; rr(ctx, px + 8, y - 2, pw - 16, rowH - 2, 8); ctx.fill(); }
       ctx.save();
       ctx.font = `15px ${GAME_FONT}`;
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = r.place <= 3 ? '#ffe070' : '#fff';
+      ctx.fillStyle = r.place <= 3 ? HOUSE.roseDark : HOUSE.brown;
       ctx.textAlign = 'left';
       ctx.fillText(ordinalOf(r.place), px + 16, y + rowH / 2 - 1);
-      ctx.fillStyle = '#fff';
+      ctx.fillStyle = HOUSE.ink;
       ctx.fillText(r.you ? 'You' : r.name, px + 62, y + rowH / 2 - 1);
       ctx.textAlign = 'right';
       ctx.fillText(String(r.score), px + pw - 16, y + rowH / 2 - 1);
@@ -593,11 +606,11 @@ export function openArchery(api) {
     };
     rows.forEach(line);
     if (extra.length) {
-      bigText(ctx, '· · ·', W / 2, y + 5, 14, '#c8b8ff');
+      smallText(ctx, '· · ·', W / 2, y + 5, 14, HOUSE.brown);
       y += 14;
       extra.forEach(line);
     }
-    bigText(ctx, 'Tap to close', W / 2, y + 14, 12, '#c8b8ff');
+    smallText(ctx, 'Tap to close', W / 2, y + 14, 12, HOUSE.brown);
   }
 
   // A win while the screen was closed bumps the medallion when we come back.

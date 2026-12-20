@@ -10,7 +10,7 @@
 // { ball, points, mult }; the rules cap it.
 import {
   openGame, panel, bigText, ribbon, chest, burst, sparks, floaters, rays, backdrop, rr,
-  ease, clamp01, lerp, TAU, GAME_FONT,
+  ease, clamp01, lerp, TAU, GAME_FONT, HOUSE,
 } from './kit.js';
 import { addPicture } from '../eventicons.js';
 import { TABLE, tableOf, newBall, stepBall } from '../../meta/events/parade.js';
@@ -18,6 +18,28 @@ import { TABLE, tableOf, newBall, stepBall } from '../../meta/events/parade.js';
 // ---- Look (all tunable here) ----
 const SLOT_COLORS = { 1: ['#7a5ad8', '#3a1a8a'], 2: ['#3aa0ff', '#0a4a9a'], 5: ['#ff5aa8', '#9a0a4a'], 10: ['#ffe070', '#c07000'] };
 const PAPER = ['#fbf3e2', '#e2d2b2']; // an uncoloured paper segment
+// THE PARADE'S SURFACES (v59: light, as the house): a lantern-festival
+// apricot page, a pale paper table, ivory cards with gold rims.
+const LOOK = {
+  pageTop: '#fff6ec', pageBottom: '#fbe1d0',  // the page: pale apricot
+  glowTop: 'rgba(255,255,255,.55)',           // a soft white glow high on the page
+  band: ['#fff0e2', '#fbd8c4'],               // the dragon's band: pale peach
+  ground: 'rgba(150,90,40,.22)',              // the dragon's shadow on the band
+  well: [HOUSE.cream, '#e6cfa8'],             // the stage bar's empty well
+  notchOff: 'rgba(173,127,42,.3)',            // a stage notch not reached
+  mate: HOUSE.ivory,                          // a teammate's card
+  you: '#a04a00', youStroke: '#8a3a00',       // your card (orange) and its outlines
+  table: ['#fffaf3', '#fbe9d8'],              // the plinko table's face: pale paper
+  lanternLight: 'rgba(255,150,90,.2)',        // warm light from the launcher's end
+  pegShadow: 'rgba(150,90,40,.35)',
+  rail: '#c08f30',                            // the gold rails on the table
+  track: 'rgba(173,127,42,.6)',               // the launcher's rail
+  guide: 'rgba(173,127,42,.45)',              // the dotted aim line
+  rose: HOUSE.roseDark, ink: HOUSE.ink,       // words on light surfaces
+  outline: '#7a2c44',                         // dark rose outline for white words
+  veil: 'rgba(255,248,238,.72)',              // over the table when out of balls
+};
+const NONE = 'rgba(0,0,0,0)'; // no outline (plain words on light)
 const MAX_FALLING = 10; // balls on the table at once
 const DROP_GAP = 0.22; // seconds between two drops
 const WINDUP = 0.16; // the launcher's little wind-up before a ball pops out
@@ -185,7 +207,7 @@ function drawDragon(ctx, x, y, w, h, colors, stage, fill, t, glow = 0) {
   }
   if (glow > 0) rays(ctx, x + w / 2, base, Math.max(w, h) * 0.6, t, `rgba(255,230,140,${0.28 * glow})`, 14);
   // the ground shadow
-  ctx.fillStyle = 'rgba(0,0,0,.25)';
+  ctx.fillStyle = LOOK.ground;
   ctx.beginPath();
   ctx.ellipse(x + w / 2, y + h - 6, len * 0.62, 6, 0, 0, TAU);
   ctx.fill();
@@ -315,11 +337,22 @@ function bumperLook(points) {
   return ['#6ad8ff', '#1a6ab0', '#0a2a50'];
 }
 
+// The page: the light apricot gradient, then a white glow fading to clear
+// WHITE (backdrop()'s own spot fades to clear black, which greys a light page).
+function page(ctx, w, h) {
+  backdrop(ctx, w, h, LOOK.pageTop, LOOK.pageBottom, 'rgba(255,255,255,0)');
+  const s = ctx.createRadialGradient(w / 2, h * 0.3, 0, w / 2, h * 0.3, Math.max(w, h) * 0.7);
+  s.addColorStop(0, LOOK.glowTop);
+  s.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = s;
+  ctx.fillRect(0, 0, w, h);
+}
+
 export function openPlinko(api) {
   let v = api.view();
   if (!v || !v.game) return null;
   const pending = [];
-  const g = openGame({ title: v.title, top: '#4a0e3a', bottom: '#14031c', onClose: () => settleAll() });
+  const g = openGame({ title: v.title, top: LOOK.pageTop, bottom: LOOK.pageBottom, onClose: () => settleAll() });
   const table = tableOf({ slots: v.game.slots, slotWidths: v.game.slotWidths, points: v.game.points });
   const fx = [];
   const words = [];
@@ -376,10 +409,10 @@ export function openPlinko(api) {
     c.height = Math.ceil(g.h * d);
     const x = c.getContext('2d');
     x.setTransform(d, 0, 0, d, 0, 0);
-    panel(x, L.tx, L.ty, L.tw, L.th, 14 * L.s + 4, ['#2a0a4a', '#12041e']);
+    panel(x, L.tx, L.ty, L.tw, L.th, 14 * L.s + 4, LOOK.table);
     // soft lantern light at the top
     const gl = x.createRadialGradient(L.tx + L.tw / 2, L.ty, 0, L.tx + L.tw / 2, L.ty, L.th * 0.8);
-    gl.addColorStop(0, 'rgba(255,150,90,.22)');
+    gl.addColorStop(0, LOOK.lanternLight);
     gl.addColorStop(1, 'rgba(255,150,90,0)');
     x.fillStyle = gl;
     x.fillRect(L.tx, L.ty, L.tw, L.th);
@@ -392,7 +425,7 @@ export function openPlinko(api) {
       const y0 = ty(TABLE.slotTop + 8);
       const y1 = ty(TABLE.h) - 2;
       const gr = x.createLinearGradient(0, y0, 0, y1);
-      gr.addColorStop(0, 'rgba(0,0,0,0)');
+      gr.addColorStop(0, a + '00'); // (fades from the clear slot colour, not clear black)
       gr.addColorStop(1, a);
       x.fillStyle = gr;
       x.fillRect(x0 + 1, y0, x1 - x0 - 2, y1 - y0);
@@ -401,7 +434,7 @@ export function openPlinko(api) {
       if (sg.kind === 'kicker') continue; // drawn live (they flash)
       if (sg.ay === 0 && sg.by === 0) continue; // the ceiling is the frame
       if (sg.ax === sg.bx && (sg.ax === 0 || sg.ax === TABLE.w)) continue; // side walls are the frame
-      x.strokeStyle = '#ffc83d';
+      x.strokeStyle = LOOK.rail;
       x.lineWidth = Math.max(2, 3 * L.s);
       x.lineCap = 'round';
       x.beginPath();
@@ -412,7 +445,7 @@ export function openPlinko(api) {
     for (const ci of table.circles) {
       if (ci.kind === 'bumper') continue; // drawn live
       const r = Math.max(2, ci.r * L.s);
-      x.fillStyle = 'rgba(0,0,0,.4)';
+      x.fillStyle = LOOK.pegShadow;
       x.beginPath();
       x.arc(tx(ci.x), ty(ci.y) + 1.5, r, 0, TAU);
       x.fill();
@@ -516,7 +549,7 @@ export function openPlinko(api) {
     if (big) jiggle = 0.25;
     if (!out || !out.ok) return out;
     v.game.mine = out.mine; // your card counts up at once
-    words.push({ text: `+${fmt(out.tokens)}`, x: sx, y: sy - 46, age: 0, size: big ? 34 : 24, color: '#fff3a0', life: 1.4 });
+    words.push({ text: `+${fmt(out.tokens)}`, x: sx, y: sy - 46, age: 0, size: big ? 34 : 24, color: '#ffd23a', stroke: LOOK.outline, life: 1.4 });
     // tokens fly up to the stage bar
     const n = Math.min(10, 3 + Math.round(Math.log2(1 + out.tokens / 40)));
     for (let i = 0; i < n; i++) orbs.push({ x: sx + (Math.random() - 0.5) * 30, y: sy - 10, age: -i * 0.05, n: out.tokens / n });
@@ -568,7 +601,7 @@ export function openPlinko(api) {
 
   g.draw = (ctx, dt, t) => {
     const G = v.game;
-    backdrop(ctx, g.w, g.h, '#4a0e3a', '#14031c', 'rgba(255,180,120,.16)');
+    page(ctx, g.w, g.h);
     let jx = 0;
     if (jiggle > 0) { jiggle -= dt; jx = Math.sin(t * 60) * 3 * clamp01(jiggle / 0.25); }
 
@@ -577,7 +610,7 @@ export function openPlinko(api) {
     if (refreshT > REFRESH_SECONDS && !celebrate) { refreshT = 0; refresh(); }
 
     // ---- the dragon and its stage bar ----
-    panel(ctx, 10, L.bandY + 4, g.w - 20, L.bandH - 4, 16, ['#5a1440', '#2a0620']);
+    panel(ctx, 10, L.bandY + 4, g.w - 20, L.bandH - 4, 16, LOOK.band);
     const dIndex = G.dragon;
     const dr = G.dragons[Math.min(dIndex, G.dragons.length - 1)];
     const target = celebrate ? G.need : G.have;
@@ -594,15 +627,15 @@ export function openPlinko(api) {
     ctx.translate(-dcx, -dcy);
     drawDragon(ctx, 18, L.bandY + 26, L.dragonW - 8, L.bandH - 30, dr.colors, G.over ? 3 : G.stage, fill, t, celebrate ? 1 : G.over ? 0.6 : 0);
     ctx.restore();
-    bigText(ctx, dr.name, 24, L.bandY + 20, 17, '#fff3a0', '#4a0018', 'left');
-    bigText(ctx, G.over ? 'Complete!' : `Dragon ${dIndex + 1}/4 · Stage ${G.stage + 1}/3`, 24, L.bandY + 38, 12, '#ffd8e8', '#3a0018', 'left');
+    bigText(ctx, dr.name, 24, L.bandY + 20, 17, '#fff', LOOK.outline, 'left');
+    bigText(ctx, G.over ? 'Complete!' : `Dragon ${dIndex + 1}/4 · Stage ${G.stage + 1}/3`, 24, L.bandY + 39, 13, LOOK.rose, NONE, 'left');
     // the bar
     const bx = L.barX;
     const by = L.bandY + 18;
     const bh = L.bandH - 64;
     if (barBump > 0) barBump = Math.max(0, barBump - dt * 3);
     const bw = L.barW * (1 + barBump * 0.12);
-    panel(ctx, bx + (L.barW - bw) / 2, by, bw, bh, 10, ['#1a0418', '#0a0010']);
+    panel(ctx, bx + (L.barW - bw) / 2, by, bw, bh, 10, LOOK.well);
     const fh = (bh - 6) * fill;
     if (fh > 0) {
       const fg = ctx.createLinearGradient(0, by + bh - fh, 0, by + bh);
@@ -620,13 +653,13 @@ export function openPlinko(api) {
       const px = bx + L.barW / 2 + (i - 1) * 11;
       const py = by + bh + 12;
       const done = G.over || i < G.stage;
-      ctx.fillStyle = done ? '#3ee07a' : i === G.stage ? dr.colors[0] : 'rgba(255,255,255,.25)';
+      ctx.fillStyle = done ? '#2fb24a' : i === G.stage ? dr.colors[0] : LOOK.notchOff;
       ctx.beginPath();
       ctx.arc(px, py, i === G.stage && !G.over ? 5 : 4, 0, TAU);
       ctx.fill();
     }
-    bigText(ctx, G.over ? 'Done' : `${fmt(shownHave)}`, bx + L.barW / 2, by + bh + 25, 12, '#fff', '#2a0018');
-    bigText(ctx, G.over ? '' : `of ${fmt(G.need)}`, bx + L.barW / 2, by + bh + 37, 10, '#ffd0e0', '#2a0018');
+    bigText(ctx, G.over ? 'Done' : `${fmt(shownHave)}`, bx + L.barW / 2, by + bh + 25, 13, LOOK.rose, NONE);
+    bigText(ctx, G.over ? '' : `of ${fmt(G.need)}`, bx + L.barW / 2, by + bh + 37, 11, LOOK.ink, NONE);
     if (G.reward && !G.over) chest(ctx, bx + L.barW / 2, by - 4, 22, 0);
     if (G.waiting && !G.over && !celebrate) ribbon(ctx, 'The team is waiting on you!', 10 + L.dragonW / 2, L.bandY + L.bandH - 12, Math.min(230, L.dragonW - 40), 20);
 
@@ -639,15 +672,15 @@ export function openPlinko(api) {
       const bump = mateBump[m.name] || 0;
       if (bump > 0) mateBump[m.name] = Math.max(0, bump - dt * 2);
       const pulse = m.you && G.waiting ? 0.5 + 0.5 * Math.sin(t * 6) : 0;
-      panel(ctx, x, y - bump * 3, cw, L.teamH, 10, m.you ? [mix('#ffb21a', '#ff6a3a', pulse), '#a04a00'] : ['#4a2a7a', '#22104a'], m.you);
+      panel(ctx, x, y - bump * 3, cw, L.teamH, 10, m.you ? [mix('#ffb21a', '#ff6a3a', pulse), LOOK.you] : LOOK.mate, true);
       ctx.save();
       ctx.font = `12px ${GAME_FONT}`;
       let name = m.name;
       while (name.length > 3 && ctx.measureText(name).width > cw - 10) name = name.slice(0, -1);
       if (name !== m.name) name = name.slice(0, -1) + '…';
       ctx.restore();
-      bigText(ctx, name, x + cw / 2, y + 11 - bump * 3, 12, m.you ? '#fff' : '#e8d8ff', '#1a0630');
-      bigText(ctx, fmt(m.gave), x + cw / 2, y + 28 - bump * 3, 16, '#fff3a0', '#2a0a00');
+      bigText(ctx, name, x + cw / 2, y + 11 - bump * 3, 12, m.you ? '#fff' : LOOK.ink, m.you ? LOOK.youStroke : NONE);
+      bigText(ctx, fmt(m.gave), x + cw / 2, y + 28 - bump * 3, 16, m.you ? '#fff3a0' : LOOK.rose, m.you ? LOOK.youStroke : NONE);
     });
 
     // ---- the table ----
@@ -719,13 +752,13 @@ export function openPlinko(api) {
       }
       const glowTen = m >= 10 ? 0.5 + 0.5 * Math.sin(t * 4) : 0;
       const size = Math.min(20, (x1 - x0) * 0.5) * (1 + fl * 0.35 + glowTen * 0.06);
-      bigText(ctx, `×${m}`, cx, ty(TABLE.h - 22), size, (SLOT_COLORS[m] || SLOT_COLORS[1])[0], '#1a0420');
+      bigText(ctx, `×${m}`, cx, ty(TABLE.h - 22), size, '#fff', (SLOT_COLORS[m] || SLOT_COLORS[1])[1]);
     }
 
     // ---- the launcher (a paper lantern on a rail) ----
     const lx = tx(launcherX);
     const ly = L.ty - 2 + 14 * L.s;
-    ctx.strokeStyle = 'rgba(255,220,140,.5)';
+    ctx.strokeStyle = LOOK.track;
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(tx(TABLE.dropMin), L.ty + 4);
@@ -757,7 +790,7 @@ export function openPlinko(api) {
     ctx.restore();
     if (aiming) {
       // a dotted guide straight down from the lantern
-      ctx.strokeStyle = 'rgba(255,240,180,.35)';
+      ctx.strokeStyle = LOOK.guide;
       ctx.setLineDash([3, 6]);
       ctx.beginPath();
       ctx.moveTo(lx, ly + 14);
@@ -768,7 +801,7 @@ export function openPlinko(api) {
     if (!noBalls && !aiming && falling.length === 0 && g.t - lastDrop > 1.5) {
       // a hint: the hand sliding back and forth
       const hx = lx + Math.sin(t * 2) * 30;
-      bigText(ctx, '⟷', hx, ly + 26, 18, 'rgba(255,240,180,.8)', 'rgba(40,0,30,.6)');
+      bigText(ctx, '⟷', hx, ly + 26, 18, LOOK.rose, NONE);
     }
 
     // ---- falling balls ----
@@ -781,7 +814,7 @@ export function openPlinko(api) {
         for (const h of stepBall(f.b, table)) {
           lit.set(h.id, 1);
           if (h.kind !== 'peg') {
-            words.push({ text: `+${h.points}`, x: tx(h.x), y: ty(h.y) - 8, age: 0, size: h.points >= 50 ? 24 : h.points >= 25 ? 20 : 16, color: h.points >= 50 ? '#ffe070' : '#fff', life: 0.9 });
+            words.push({ text: `+${h.points}`, x: tx(h.x), y: ty(h.y) - 8, age: 0, size: h.points >= 50 ? 24 : h.points >= 25 ? 20 : 16, color: h.points >= 50 ? '#ffd23a' : '#fff', stroke: LOOK.outline, life: 0.9 });
             burst(fx, tx(h.x), ty(h.y), { n: h.points >= 25 ? 10 : 6, colors: [bumperLook(h.points)[0], '#fff'], speed: 160, size: 3, gravity: 200, life: 0.45, kind: 'star' });
           } else if (Math.random() < 0.5) {
             burst(fx, tx(h.x), ty(h.y), { n: 2, colors: ['#fff3a0'], speed: 60, size: 2, gravity: 0, life: 0.25 });
@@ -798,7 +831,7 @@ export function openPlinko(api) {
       });
       lacquerBall(ctx, tx(f.b.x), ty(f.b.y), TABLE.ball * L.s);
       // a running score above the ball
-      if (f.b.points > 0) bigText(ctx, String(f.b.points), tx(f.b.x), ty(f.b.y) - TABLE.ball * L.s - 9, 11, '#fff', '#2a0a20');
+      if (f.b.points > 0) bigText(ctx, String(f.b.points), tx(f.b.x), ty(f.b.y) - TABLE.ball * L.s - 9, 11, '#fff', LOOK.outline);
       if (f.b.done) { falling.splice(i, 1); landed(f); }
     }
     ctx.restore();
@@ -813,7 +846,7 @@ export function openPlinko(api) {
       const s = (p.big ? 54 : 30) * ease.outBack(clamp01(p.age / 0.25)) * (1 - 0.2 * k);
       ctx.globalAlpha = 1 - k * k;
       if (p.big) rays(ctx, p.x, p.y - 40 * k, s * 1.6, t, 'rgba(255,230,140,.3)', 12);
-      bigText(ctx, p.text, p.x, p.y - 60 * ease.out(k), s, p.color, '#2a0420');
+      bigText(ctx, p.text, p.x, p.y - 60 * ease.out(k), s, p.color, LOOK.outline);
       ctx.globalAlpha = 1;
     }
 
@@ -847,7 +880,7 @@ export function openPlinko(api) {
       if (!celebrate.shown) {
         celebrate.shown = true;
         burst(fx, 10 + L.dragonW / 2, L.bandY + L.bandH / 2, { n: 60, colors: ['#ffe070', '#fff', dr.colors[0], dr.colors[2]], speed: 380, size: 6, kind: 'star', life: 1.4 });
-        words.push({ text: 'Stage complete!', x: g.w / 2, y: L.bandY + L.bandH / 2, age: 0, size: 30, color: '#fff3a0', life: 1.6 });
+        words.push({ text: 'Stage complete!', x: g.w / 2, y: L.bandY + L.bandH / 2, age: 0, size: 30, color: '#ffd23a', stroke: LOOK.outline, life: 1.6 });
         runCelebration();
       }
     }
@@ -859,13 +892,13 @@ export function openPlinko(api) {
     if (G.balls < 1 && !G.over && falling.length === 0 && !celebrate) {
       const w = Math.min(280, g.w - 40);
       const y = L.ty + L.th * 0.42;
-      ctx.fillStyle = 'rgba(10,2,20,.55)';
+      ctx.fillStyle = LOOK.veil;
       rr(ctx, L.tx, L.ty, L.tw, L.th, 14);
       ctx.fill();
-      panel(ctx, g.w / 2 - w / 2, y - 50, w, 100, 18, ['#7a1a4a', '#3a0624']);
-      bigText(ctx, 'Out of balls!', g.w / 2, y - 22, 26, '#fff3a0', '#3a0018');
-      bigText(ctx, `Win a level: +${G.ballsPerWin[0]} to +${G.ballsPerWin[G.ballsPerWin.length - 1]} balls`, g.w / 2, y + 10, 15, '#fff', '#3a0018');
-      bigText(ctx, 'Tap "Play a level" below', g.w / 2, y + 32, 13, '#ffd8e8', '#3a0018');
+      panel(ctx, g.w / 2 - w / 2, y - 50, w, 100, 18); // ivory, gold rim
+      bigText(ctx, 'Out of balls!', g.w / 2, y - 22, 26, '#fff', LOOK.outline);
+      bigText(ctx, `Win a level: +${G.ballsPerWin[0]} to +${G.ballsPerWin[G.ballsPerWin.length - 1]} balls`, g.w / 2, y + 10, 15, LOOK.ink, NONE);
+      bigText(ctx, 'Tap "Play a level" below', g.w / 2, y + 32, 13, LOOK.rose, NONE);
     }
   };
   return g;

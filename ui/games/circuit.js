@@ -4,7 +4,7 @@
 // your row glows gold. The last run's move up or down is announced once.
 import {
   openGame, panel, bigText, ribbon, burst, sparks, floaters, rays, backdrop, rr,
-  ease, clamp01, lerp, TAU,
+  ease, clamp01, lerp, TAU, HOUSE, pill,
 } from './kit.js';
 import { addPicture } from '../eventicons.js';
 import { ordinal } from '../../meta/events/util.js';
@@ -51,14 +51,52 @@ addPicture('circuit', {
   },
 });
 
-const ZONE = { up: ['rgba(60,220,120,.22)', '#5aff8a'], down: ['rgba(255,70,90,.22)', '#ff6a7a'] };
+// THE CIRCUIT'S COLORS (v59: light, as the house). A warm ivory page; the
+// stage's own colors (config) paint the name pill on the ivory header.
+const LOOK = {
+  pageTop: HOUSE.pageTop, pageBottom: HOUSE.pageBottom,
+  glowTop: 'rgba(255,255,255,.6)',             // a soft white glow high on the page
+  rays: 'rgba(240,186,60,.22)',                // behind the header
+  crownOff: 'rgba(173,127,42,.25)',            // a stage not reached yet
+  board: HOUSE.ivory,                          // the table's face
+  row: ['rgba(241,226,200,.55)', 'rgba(241,226,200,.95)'], // plain rows (zebra)
+  you: [255, 205, 70],                         // your row's glow (rgb; pulses)
+  youRim: HOUSE.gold,
+  ink: HOUSE.ink, rose: HOUSE.roseDark, brown: HOUSE.brown,
+  ring: '#d9c39a',                             // a rival's avatar ring
+  scrim: 'rgba(251,244,234,',                  // the light veil behind the banner (alpha added)
+  upGlow: 'rgba(240,186,60,.35)', downGlow: 'rgba(180,150,220,.3)',
+  upPill: HOUSE.goldPill, upPillShadow: HOUSE.goldPillShadow,
+  samePill: ['#c6a0ff', '#8a4ae0', '#6a2ec0'], samePillShadow: '#3e1a7a',
+  downPill: ['#c8c0dc', '#8a80a8', '#6a6088'], downPillShadow: '#3e3858',
+};
+// The two zones: [row tint, line and number color]
+const ZONE = { up: ['rgba(60,200,110,.22)', '#1f9a40'], down: ['rgba(240,70,90,.18)', '#c4283f'] };
+const NONE = 'rgba(0,0,0,0)'; // no outline (plain words on ivory)
+
+// The page: the light gradient, then a white glow fading to clear WHITE
+// (backdrop()'s own spot fades to clear black, which greys a light page).
+function page(ctx, w, h) {
+  backdrop(ctx, w, h, LOOK.pageTop, LOOK.pageBottom, 'rgba(255,255,255,0)');
+  const s = ctx.createRadialGradient(w / 2, h * 0.3, 0, w / 2, h * 0.3, Math.max(w, h) * 0.7);
+  s.addColorStop(0, LOOK.glowTop);
+  s.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = s;
+  ctx.fillRect(0, 0, w, h);
+}
+// A darker shade of a '#rrggbb' color (for the stage pill's lower half).
+function shade(hex, k) {
+  const n = parseInt(hex.slice(1), 16);
+  const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((x) => Math.round(x * k));
+  return `rgb(${c[0]},${c[1]},${c[2]})`;
+}
 
 export function openCircuit(api) {
   let v = api.view();
   if (!v || !v.game) return null;
   const G0 = v.game;
   const colors = G0.divisions[G0.division].colors || ['#ffd84a', '#a06000'];
-  const g = openGame({ title: v.title, top: '#3a2050', bottom: '#100616' });
+  const g = openGame({ title: v.title, top: LOOK.pageTop, bottom: LOOK.pageBottom });
   const fx = [];
   const words = [];
   const L = {};
@@ -131,18 +169,20 @@ export function openCircuit(api) {
     const G = v.game;
     const c = G.divisions[G.division].colors || colors;
     const cx = g.w / 2;
-    rays(ctx, cx, L.headY + 44, 120, t, 'rgba(255,240,200,.12)', 12);
-    panel(ctx, 14, L.headY, g.w - 28, L.headH, 18, [c[0], c[1]]);
-    // stars for the stage: one, two or three
+    rays(ctx, cx, L.headY + 44, 120, t, LOOK.rays, 12);
+    panel(ctx, 14, L.headY, g.w - 28, L.headH, 18); // ivory, gold rim
+    // crowns for the stage: one, two or three
     for (let k = 0; k < G.divisions.length; k++) {
       const on = k <= G.division;
-      crown(ctx, cx + (k - (G.divisions.length - 1) / 2) * 30, L.headY + 22, 22, on ? '#fff3a0' : 'rgba(0,0,0,.25)');
+      crown(ctx, cx + (k - (G.divisions.length - 1) / 2) * 30, L.headY + 18, 22, on ? '#ffd23a' : LOOK.crownOff);
     }
-    bigText(ctx, G.name, cx, L.headY + 54, fitSize(ctx, G.name, g.w - 80, 30), '#fff', '#2a1400');
+    // the stage's name on a pill in the stage's own colors
+    const size = Math.min(20, fitSize(ctx, G.name, g.w - 120, 20));
+    pill(ctx, G.name, cx, L.headY + 52, { size, colors: [c[0], shade(c[0], 0.82), c[1]], shadow: c[1] });
     const me = G.rows.find((r) => r.you);
-    smallText(ctx, `You are ${ordinal(me.place)} of ${G.rows.length}`, cx, L.headY + 80, 14, '#fff');
-    if (v.endsAt) smallText(ctx, `⏱ ${timeLeft(v.endsAt)}`, g.w - 26, L.headY + 14, 12, '#fff', 'right');
-    smallText(ctx, `${G.wins} wins`, 26, L.headY + 14, 12, '#fff', 'left');
+    smallText(ctx, `You are ${ordinal(me.place)} of ${G.rows.length}`, cx, L.headY + 88, 14, LOOK.rose);
+    if (v.endsAt) smallText(ctx, `⏱ ${timeLeft(v.endsAt)}`, g.w - 30, L.headY + 16, 13, LOOK.rose, 'right');
+    smallText(ctx, `${G.wins} wins`, 30, L.headY + 16, 13, LOOK.rose, 'left');
   }
 
   g.draw = (ctx, dt, t) => {
@@ -150,16 +190,15 @@ export function openCircuit(api) {
     since += dt;
     intro = Math.min(3, intro + dt);
     if (since > 6 && !busy) { since = 0; refresh(); }
-    backdrop(ctx, g.w, g.h, '#3a2050', '#100616', 'rgba(255,220,180,.14)');
+    page(ctx, g.w, g.h);
     plaque(ctx, t);
 
     // ---- the board ----
     list.step(dt);
+    panel(ctx, 10, L.listY, g.w - 20, L.listH, 14, LOOK.board); // the table: ivory, gold rim
     ctx.save();
     rr(ctx, 10, L.listY, g.w - 20, L.listH, 14);
     ctx.clip();
-    ctx.fillStyle = 'rgba(10,4,20,.55)';
-    ctx.fillRect(10, L.listY, g.w - 20, L.listH);
     const n = G.rows.length;
     // zone labels
     if (G.up) {
@@ -185,10 +224,10 @@ export function openCircuit(api) {
       const z = row.zone ? ZONE[row.zone] : null;
       if (row.you) {
         const pulse = 0.5 + 0.5 * Math.sin(t * 4);
-        ctx.fillStyle = `rgba(255,210,80,${0.28 + 0.12 * pulse})`;
+        ctx.fillStyle = `rgba(${LOOK.you.join(',')},${0.3 + 0.12 * pulse})`;
         rr(ctx, 14, y, g.w - 28, L.rowH - 4, 12);
         ctx.fill();
-        ctx.strokeStyle = '#ffd23a';
+        ctx.strokeStyle = LOOK.youRim;
         ctx.lineWidth = 2;
         ctx.stroke();
       } else if (z) {
@@ -196,18 +235,18 @@ export function openCircuit(api) {
         rr(ctx, 14, y, g.w - 28, L.rowH - 4, 12);
         ctx.fill();
       } else {
-        ctx.fillStyle = i % 2 ? 'rgba(255,255,255,.04)' : 'rgba(255,255,255,.08)';
+        ctx.fillStyle = i % 2 ? LOOK.row[0] : LOOK.row[1];
         rr(ctx, 14, y, g.w - 28, L.rowH - 4, 12);
         ctx.fill();
       }
       const my = y + (L.rowH - 4) / 2;
-      bigText(ctx, String(row.place), 34, my, 16, z ? z[1] : '#fff', '#1a0a1a');
-      avatarDisc(ctx, row.avatar, 64, my, 15, row.you ? '#ffd23a' : '#b0a0c8');
+      bigText(ctx, String(row.place), 34, my, 16, z ? z[1] : LOOK.rose, NONE);
+      avatarDisc(ctx, row.avatar, 64, my, 15, row.you ? '#ffd23a' : LOOK.ring);
       const name = row.you ? 'You' : row.name;
-      bigText(ctx, name, 86, my - (row.prize ? 7 : 0), fitSize(ctx, name, g.w - 200, 15), row.you ? '#ffe070' : '#fff', '#120612', 'left');
+      bigText(ctx, name, 86, my - (row.prize ? 7 : 0), fitSize(ctx, name, g.w - 200, 15), row.you ? LOOK.rose : LOOK.ink, NONE, 'left');
       if (row.prize) drawReward(ctx, row.prize, 86, my + 10, 11, 'left', g.w - 200);
       crown(ctx, g.w - 34, my, 18);
-      bigText(ctx, fmt(row.score), g.w - 48, my, 17, '#fff', '#120612', 'right');
+      bigText(ctx, fmt(row.score), g.w - 48, my, 17, LOOK.rose, NONE, 'right');
       ctx.restore();
     });
     ctx.restore();
@@ -219,20 +258,22 @@ export function openCircuit(api) {
       if (L2) {
         const upMove = L2.to > L2.from;
         const same = L2.to === L2.from;
-        ctx.fillStyle = `rgba(10,2,20,${Math.min(0.7, banner)})`;
+        ctx.fillStyle = `${LOOK.scrim}${Math.min(0.8, banner)})`;
         ctx.fillRect(0, 0, g.w, g.h);
         const k = ease.outBack(clamp01(banner / 0.5));
         const cy = g.h * 0.42;
-        rays(ctx, g.w / 2, cy, 240 * k, t, upMove ? 'rgba(255,230,140,.3)' : 'rgba(200,200,255,.18)', 16);
+        rays(ctx, g.w / 2, cy, 240 * k, t, upMove ? LOOK.upGlow : LOOK.downGlow, 16);
         ctx.save();
         ctx.translate(g.w / 2, cy);
         ctx.scale(k, k);
         const bw = Math.min(320, g.w - 40);
-        panel(ctx, -bw / 2, -80, bw, 160, 20, upMove ? ['#ffcf4a', '#a05a00'] : same ? ['#5b24b8', '#2a0b6e'] : ['#6a5a8a', '#2a2040']);
-        bigText(ctx, upMove ? 'Promoted!' : same ? 'Held your stage' : 'Down a stage', 0, -44, 30);
-        smallText(ctx, `You finished ${ordinal(L2.place)} last run`, 0, -12, 15, '#fff');
-        bigText(ctx, L2.toName, 0, 24, 26, '#fff3a0', '#3a1a00');
-        smallText(ctx, 'Tap to continue', 0, 60, 13, 'rgba(255,255,255,.8)');
+        panel(ctx, -bw / 2, -80, bw, 160, 20); // ivory, gold rim
+        // the headline on a pill: gold up, violet held, lilac grey down
+        const [pc, ps] = upMove ? [LOOK.upPill, LOOK.upPillShadow] : same ? [LOOK.samePill, LOOK.samePillShadow] : [LOOK.downPill, LOOK.downPillShadow];
+        pill(ctx, upMove ? 'Promoted!' : same ? 'Held your stage' : 'Down a stage', 0, -50, { size: 22, colors: pc, shadow: ps });
+        smallText(ctx, `You finished ${ordinal(L2.place)} last run`, 0, -12, 15, LOOK.ink);
+        bigText(ctx, L2.toName, 0, 24, 26, '#fff', LOOK.rose);
+        smallText(ctx, 'Tap to continue', 0, 60, 14, LOOK.brown);
         ctx.restore();
         if (banner > 0.45 && !g._boom && upMove) {
           g._boom = true;

@@ -7,7 +7,7 @@
 // ring waits on the counter first; the player's tap (or a moment) rolls it.
 import {
   openGame, panel, bigText, ribbon, chest, burst, sparks, floaters, rays, backdrop, rr,
-  ease, clamp01, lerp, TAU,
+  ease, clamp01, lerp, TAU, HOUSE,
 } from './kit.js';
 import { addPicture } from '../eventicons.js';
 import { avatarDisc, drawReward, bar, smallText, timeLeft, emoji, fmt, roller, scroller, fitSize } from './teamkit.js';
@@ -35,11 +35,24 @@ addPicture('tournament', {
 });
 
 const MEDAL = ['#ffd23a', '#d8e0f0', '#e09050'];
+// v59: THE TOURNAMENT'S COLORS, all in one place. The company's blue lives
+// in a pale sky page, the bulbs and the bar; panels are ivory with gold rims.
+const LOOK = {
+  pageTop: '#f4f8ff', pageBottom: '#dfeafb', // a pale sky-blue page
+  spot: 'rgba(255,255,255,.6)',
+  glow: 'rgba(90,150,230,.16)',              // the rays behind the rolling counter
+  bulbOn: '#ffc93a', bulbOff: '#e6d3a8',     // marquee bulbs round the counter
+  tick: HOUSE.gold,                          // the milestone posts on the bar
+  reached: '#ffd23a',                        // a reached milestone's number
+  youRow: 'rgba(255,200,60,.3)',             // your row in the list
+  ring: '#9ab0e0', youRing: '#ffd23a',       // avatar rims in the list
+  need: HOUSE.roseDark, ready: '#1a8a3a',    // "n more to collect" / "ready"
+};
 
 export function openTournament(api) {
   let v = api.view();
   if (!v || !v.game) return null;
-  const g = openGame({ title: v.title, top: '#12306a', bottom: '#060a22' });
+  const g = openGame({ title: v.title, top: LOOK.pageTop, bottom: LOOK.pageBottom });
   const fx = [];
   const words = [];
   const L = {};
@@ -129,26 +142,26 @@ export function openTournament(api) {
     if (since > 5 && !busy) { since = 0; refresh(); }
     const rolling = started ? count.step(dt) : false;
     if (!rolling && Math.round(count.shown) > reported) { reported = Math.round(count.shown); api.act({ seen: reported }); }
-    backdrop(ctx, g.w, g.h, '#12306a', '#060a22', 'rgba(160,200,255,.16)');
+    backdrop(ctx, g.w, g.h, LOOK.pageTop, LOOK.pageBottom, LOOK.spot);
 
     // ---- the big counter ----
     const cy = L.counterY + L.counterH / 2;
-    if (rolling) rays(ctx, g.w / 2, cy, 150, t, 'rgba(160,210,255,.16)', 14);
-    panel(ctx, 16, L.counterY, g.w - 32, L.counterH, 18, ['#1a1040', '#0a0620']);
+    if (rolling) rays(ctx, g.w / 2, cy, 150, t, LOOK.glow, 14);
+    panel(ctx, 16, L.counterY, g.w - 32, L.counterH, 18); // ivory, gold rim
     // marquee bulbs around the box
     const n = 18;
     for (let k = 0; k < n; k++) {
       const on = (Math.floor(t * 6) + k) % 3 === 0;
-      ctx.fillStyle = on ? '#fff3a0' : 'rgba(255,220,120,.35)';
+      ctx.fillStyle = on ? LOOK.bulbOn : LOOK.bulbOff;
       const bx = 26 + ((g.w - 52) * k) / (n - 1);
       ctx.beginPath(); ctx.arc(bx, L.counterY + 7, 2.6, 0, TAU); ctx.fill();
       ctx.beginPath(); ctx.arc(bx, L.counterY + L.counterH - 7, 2.6, 0, TAU); ctx.fill();
     }
     const big = fmt(count.shown);
-    bigText(ctx, big, g.w / 2, cy - 6, fitSize(ctx, big, g.w - 80, 52) * (rolling ? 1 + 0.03 * Math.sin(t * 30) : 1), '#fff3a0', '#3a1a00');
-    smallText(ctx, `levels won by ${G.team}`, g.w / 2, cy + 30, 13, '#bcd4ff');
-    if (v.endsAt) smallText(ctx, `⏱ ${timeLeft(v.endsAt)}`, g.w - 26, L.counterY + 20, 12, '#bcd4ff', 'right');
-    smallText(ctx, `${G.size} players`, 26, L.counterY + 20, 12, '#bcd4ff', 'left');
+    bigText(ctx, big, g.w / 2, cy - 6, fitSize(ctx, big, g.w - 80, 52) * (rolling ? 1 + 0.03 * Math.sin(t * 30) : 1), '#fff', HOUSE.roseDark);
+    smallText(ctx, `levels won by ${G.team}`, g.w / 2, cy + 30, 13, HOUSE.ink);
+    if (v.endsAt) smallText(ctx, `⏱ ${timeLeft(v.endsAt)}`, g.w - 26, L.counterY + 20, 12, HOUSE.brown, 'right');
+    smallText(ctx, `${G.size} players`, 26, L.counterY + 20, 12, HOUSE.brown, 'left');
 
     // ---- the milestone track ----
     const ty = L.trackY;
@@ -164,7 +177,7 @@ export function openTournament(api) {
         if (m.paid) payout(i);
       }
       if (popped[i] && m.paid) lid[i] = Math.min(1, lid[i] + dt * 2);
-      ctx.fillStyle = '#ffc21a';
+      ctx.fillStyle = LOOK.tick;
       ctx.fillRect(x - 1.5, ty - 6, 3, 28);
       const s = last ? 50 : 40;
       const wob = m.locked ? Math.sin(t * 8) * 0.06 : 0;
@@ -176,38 +189,38 @@ export function openTournament(api) {
       ctx.restore();
       if (m.locked) emoji(ctx, '🔒', x + s * 0.4, ty - 40, 16);
       if (m.paid) bigText(ctx, '✓', x + s * 0.42, ty - 42, 18, '#7aff9a', '#0a3a1a');
-      bigText(ctx, fmt(m.at), x, ty + 30, 14, m.reached ? '#fff3a0' : '#fff', '#0a1a4a');
+      bigText(ctx, fmt(m.at), x, ty + 30, 14, m.reached ? LOOK.reached : '#fff', HOUSE.roseDark);
       drawReward(ctx, m.reward, x, ty + 48, 12, 'center', last ? 80 : 70);
     });
 
     // ---- you ----
     const yy = L.youY;
-    panel(ctx, 16, yy, g.w - 32, L.youH, 14, ['#3a2a7a', '#1a1050']);
+    panel(ctx, 16, yy, g.w - 32, L.youH, 14); // ivory, gold rim
     avatarDisc(ctx, (G.top.find((r) => r.you) || {}).avatar, 44, yy + L.youH / 2, 18);
-    bigText(ctx, `You: ${fmt(G.mine)} win${G.mine === 1 ? '' : 's'}`, 70, yy + 20, 17, '#ffe070', '#1a0a2a', 'left');
+    bigText(ctx, `You: ${fmt(G.mine)} win${G.mine === 1 ? '' : 's'}`, 70, yy + 20, 17, '#fff', HOUSE.roseDark, 'left');
     const next = G.milestones[G.next];
     const need = next ? Math.max(0, next.mustWin - G.mine) : 0;
-    smallText(ctx, G.done ? 'All three collected' : need > 0 ? `${need} more to collect the next chest` : 'Ready to collect the next chest', 70, yy + 42, 12, need > 0 ? '#ffb0c0' : '#b0ffc0', 'left');
-    bigText(ctx, `#${G.place}`, g.w - 36, yy + L.youH / 2, 22, '#fff', '#1a0a2a', 'right');
+    smallText(ctx, G.done ? 'All three collected' : need > 0 ? `${need} more to collect the next chest` : 'Ready to collect the next chest', 70, yy + 42, 12, need > 0 ? LOOK.need : LOOK.ready, 'left');
+    bigText(ctx, `#${G.place}`, g.w - 36, yy + L.youH / 2, 22, '#fff', HOUSE.roseDark, 'right');
 
     // ---- top contributors ----
     list.step(dt);
+    panel(ctx, 12, L.listY, g.w - 24, L.listH, 14); // ivory, gold rim
     ctx.save();
     rr(ctx, 12, L.listY, g.w - 24, L.listH, 14);
     ctx.clip();
-    ctx.fillStyle = 'rgba(10,6,40,.6)';
-    ctx.fillRect(12, L.listY, g.w - 24, L.listH);
-    bigText(ctx, 'Top contributors', g.w / 2, L.listY + 14 - list.y, 15, '#ffe070', '#1a0a2a');
+    bigText(ctx, 'Top contributors', g.w / 2, L.listY + 14 - list.y, 15, '#fff', HOUSE.roseDark);
     G.top.forEach((row, i) => {
       const y = L.listY + 30 + i * L.rowH - list.y;
       if (y < L.listY - L.rowH || y > L.listY + L.listH) return;
-      if (row.you) { ctx.fillStyle = 'rgba(255,210,80,.25)'; rr(ctx, 16, y, g.w - 32, L.rowH - 4, 10); ctx.fill(); }
+      if (row.you) { ctx.fillStyle = LOOK.youRow; rr(ctx, 16, y, g.w - 32, L.rowH - 4, 10); ctx.fill(); }
       const p = row.place;
       if (p <= 3) { ctx.fillStyle = MEDAL[p - 1]; ctx.beginPath(); ctx.arc(34, y + L.rowH / 2 - 2, 12, 0, TAU); ctx.fill(); }
-      bigText(ctx, String(p), 34, y + L.rowH / 2 - 2, 14, '#fff', '#2a0a2a');
-      avatarDisc(ctx, row.avatar, 66, y + L.rowH / 2 - 2, 14, row.you ? '#ffd23a' : '#9ab0e0');
-      bigText(ctx, row.you ? 'You' : row.name, 88, y + L.rowH / 2 - 2, fitSize(ctx, row.name, g.w - 190, 15), row.you ? '#ffe070' : '#fff', '#0a0a2a', 'left');
-      bigText(ctx, fmt(row.score), g.w - 28, y + L.rowH / 2 - 2, 16, '#fff', '#0a0a2a', 'right');
+      if (p <= 3) bigText(ctx, String(p), 34, y + L.rowH / 2 - 2, 14, '#fff', HOUSE.roseDark);
+      else smallText(ctx, String(p), 34, y + L.rowH / 2 - 2, 14, HOUSE.brown);
+      avatarDisc(ctx, row.avatar, 66, y + L.rowH / 2 - 2, 14, row.you ? LOOK.youRing : LOOK.ring);
+      smallText(ctx, row.you ? 'You' : row.name, 88, y + L.rowH / 2 - 2, fitSize(ctx, row.name, g.w - 190, 15), row.you ? HOUSE.roseDark : HOUSE.ink, 'left');
+      smallText(ctx, fmt(row.score), g.w - 28, y + L.rowH / 2 - 2, 16, HOUSE.roseDark, 'right');
     });
     ctx.restore();
 

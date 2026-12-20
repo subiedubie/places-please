@@ -2,7 +2,14 @@
 // the left, the step's key count in the middle, the gold row's prize on the
 // right (locked until the gold row is bought with coins). Keys come from
 // levels won; the current step glows and is scrolled into view.
-import { rewardChips } from './kit.js';
+import { rewardChips, HOUSE } from './kit.js';
+
+// (v59) THE SEASON'S PAGE: the light house page (no dark stage behind the
+// track). The rows, chips and words are styled in ui/games/games.css (.pass-*).
+const LOOK = {
+  pageTop: HOUSE.pageTop,       // the page at the top (also the sticky Free/Keys/Gold bar)
+  pageBottom: HOUSE.pageBottom, // the page at the bottom
+};
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -14,8 +21,8 @@ const num = (n) => Number(n || 0).toLocaleString('en-US');
 
 export function openPass(api) {
   const root = el('div', 'mg pass');
-  root.style.setProperty('--mg-top', '#2a0f6e');
-  root.style.setProperty('--mg-bottom', '#0e0430');
+  root.style.setProperty('--mg-top', LOOK.pageTop);
+  root.style.setProperty('--mg-bottom', LOOK.pageBottom);
   (document.getElementById('app') || document.body).appendChild(root);
   const close = () => { root.remove(); api.changed(); };
 
