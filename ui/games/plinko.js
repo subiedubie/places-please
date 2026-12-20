@@ -658,8 +658,12 @@ export function openPlinko(api) {
       ctx.arc(px, py, i === G.stage && !G.over ? 5 : 4, 0, TAU);
       ctx.fill();
     }
-    bigText(ctx, G.over ? 'Done' : `${fmt(shownHave)}`, bx + L.barW / 2, by + bh + 25, 13, LOOK.rose, NONE);
-    bigText(ctx, G.over ? '' : `of ${fmt(G.need)}`, bx + L.barW / 2, by + bh + 37, 11, LOOK.ink, NONE);
+    // v60: the two numbers under the bar are moved in from the screen's edge if they would touch it
+    ctx.font = `13px ${GAME_FONT}`;
+    const numW = Math.max(ctx.measureText(`${fmt(G.need)}`).width, ctx.measureText(`of ${fmt(G.need)}`).width * 11 / 13);
+    const numX = Math.min(bx + L.barW / 2, g.w - 20 - numW / 2); // (inside the band's gold rim)
+    bigText(ctx, G.over ? 'Done' : `${fmt(shownHave)}`, numX, by + bh + 25, 13, LOOK.rose, NONE);
+    bigText(ctx, G.over ? '' : `of ${fmt(G.need)}`, numX, by + bh + 37, 11, LOOK.ink, NONE);
     if (G.reward && !G.over) chest(ctx, bx + L.barW / 2, by - 4, 22, 0);
     if (G.waiting && !G.over && !celebrate) ribbon(ctx, 'The team is waiting on you!', 10 + L.dragonW / 2, L.bandY + L.bandH - 12, Math.min(230, L.dragonW - 40), 20);
 

@@ -10,7 +10,7 @@
 // the big chest) first; the player's tap (or a moment) lets the orbs fly.
 import {
   openGame, panel, bigText, ribbon, chest, burst, sparks, floaters, rays, backdrop, rr,
-  ease, clamp01, lerp, TAU, GAME_FONT, HOUSE,
+  ease, clamp01, lerp, TAU, GAME_FONT, HOUSE, plaque,
 } from './kit.js';
 import {
   num, clockText, drawReward, counter, seenNote, scroller, footer, bar, powerIcon, pieceIcon,
@@ -326,7 +326,11 @@ export function openClimb(api) {
       bigText(ctx, `${num(s.need)}`, p.x, p.y + (cur ? 50 : 36), 13, LOOK.rose, NONE);
     }
     ctx.restore();
-    if (sc.y > 4 && shownStep > 0) bigText(ctx, '▲ more steps above', g.w / 2, top + 12, 13, LOOK.rose, NONE);
+    // v60: on a small ivory plaque of its own, so it reads over a chest or a step
+    if (sc.y > 4 && shownStep > 0) {
+      plaque(ctx, g.w / 2 - 76, top + 1, 152, 24, 12);
+      bigText(ctx, '▲ more steps above', g.w / 2, top + 13, 13, LOOK.rose, NONE);
+    }
   }
 
   // Encore: one big chest filling ring by ring.

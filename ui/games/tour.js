@@ -18,7 +18,7 @@ import { youFace, emoji, num, clockText, drawReward, seenNote, footer, scroller 
 
 const MAX_W = 520;
 const PER_ROW = 4; // stops in one row of the road
-const ROW_H = 78;
+const ROW_H = 96; // (v60: was 78; the wagon ran into the prize line of the town above)
 
 // ---- Look (tunable): the light house page; the tour crosses pale meadows ----
 // Big surfaces are pale or ivory; strong colours stay on small things (the
@@ -181,7 +181,7 @@ export function openTour(api) {
     const i = k % PER_ROW;
     const col = row % 2 ? PER_ROW - 1 - i : i;
     const x = X + 50 + (col * (W - 100)) / (PER_ROW - 1);
-    const y = contentH - 110 - row * ROW_H; // (room under the start for the status card)
+    const y = contentH - 132 - row * ROW_H; // (room under the start for the Start sign and the status card)
     return { x, y };
   }
   function pointAt(f, W, X, H) {
@@ -327,7 +327,7 @@ export function openTour(api) {
     G.stages.reduce((a, b) => { towns.push(a + b); return a + b; }, 0);
     const n = total();
     const rows = Math.ceil((n + 1) / PER_ROW);
-    const contentH = rows * ROW_H + 190;
+    const contentH = rows * ROW_H + 212;
     const top = 60;
     const viewH = g.h - top;
     sc.max = Math.max(0, contentH - viewH);
@@ -378,7 +378,7 @@ export function openTour(api) {
     ctx.setLineDash([]);
     // the start gate
     const p0 = point(0, W, X, contentH);
-    ribbon(ctx, 'Start', p0.x, p0.y + 30, 70, 22, ['#3a8bff', '#1a4aa0']);
+    ribbon(ctx, 'Start', Math.max(p0.x, X + 62), p0.y + 30, 70, 22, ['#3a8bff', '#1a4aa0']); // (kept clear of the screen's edge)
     for (let k = 1; k <= n; k++) {
       const p = point(k, W, X, contentH);
       const ti = towns.indexOf(k);

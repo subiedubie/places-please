@@ -490,7 +490,16 @@ export function openBoard(api) {
     ctx.restore();
     sc.max = Math.max(0, bottom - g.h + 10);
     sc.clamp();
-    if (sc.max > 0 && sc.y < 4) bigText(ctx, '▼ drag for the full board', g.w / 2, g.h - 12, 12, LOOK.quiet, LOOK.edge);
+    if (sc.max > 0 && sc.y < 4) {
+      // v60: a fade of the page colour under the hint, so it never sits on a row
+      const fade = ctx.createLinearGradient(0, g.h - 34, 0, g.h);
+      fade.addColorStop(0, 'rgba(239,222,230,0)');
+      fade.addColorStop(0.55, LOOK.pageBottom);
+      fade.addColorStop(1, LOOK.pageBottom);
+      ctx.fillStyle = fade;
+      ctx.fillRect(0, g.h - 34, g.w, 34);
+      bigText(ctx, '▼ drag for the full board', g.w / 2, g.h - 11, 12, LOOK.quiet, LOOK.edge);
+    }
     if (showPrizes) prizeLadder(ctx);
     // before the tap: the ring on your card (the frame loop keeps going)
     if (!started && !asked) {
