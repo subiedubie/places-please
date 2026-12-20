@@ -3,6 +3,8 @@
 // except on a level that introduces something else.
 import { makeRng } from '../engine/rng.js';
 import { OBSTACLES, OBSTACLES2 } from '../config/obstacles.js';
+import { CURVE } from '../config/curve.js';
+import { fillCover } from './reach.js';
 
 export const LAST = [1, 2, 4, 6, 9];
 // How much a Medium or Hard set piece's moves are cut (normal, medium, hard, -).
@@ -19,6 +21,21 @@ export const MOVES = {
   followspot: 19, rope: 27, dryice: 21, truss: 21, chandelier: 20, laser: 15, masks: 25, flyer: 33, thunder: 18, poster: 17,
   bubbles: 21, flamepot: 24, trophies: 20, gel: 29, weights: 15, safes: 29, flowercart: 17, safetycurtain: 28, programs: 18,
   rocketrack: 23, hatboxes: 22, squibs: 27, cobwebs: 28, straw: 27, gallery: 16, tubes: 17, carpets: 15, wardrobes: 12, lifts: 15, trail: 24, rush: 99,
+};
+
+// (v56) The set pieces that also get plain blockers (crates, hatboxes,
+// trunks: only in the way, never targets) up to the tier's cover goal in
+// config/curve.js (obstacles.coverGoal). Checked one by one, 19 Dec. 2026.
+// Left out, because something must fall, roll, spread, be painted or race
+// across open cells: rolldrop, vine, belt, carpets, lifts, trail, tubes,
+// straw, bubbles, flyer, weights, trophies, greasepot, flowercart, acts, rush.
+export const FILL = ['chandelier', 'laser', 'thunder', 'fireworks', 'followspot', 'rocketrack', 'fusebox', 'truss',
+  'safetycurtain', 'gallery', 'wardrobes', 'programs', 'cannon', 'barrel', 'hatboxes', 'gel', 'cobwebs', 'squibs',
+  'rope', 'poster', 'dryice', 'safes', 'dressing', 'masks', 'flamepot'];
+// A kind a match can never break (it needs power-ups, or never breaks).
+const hard = (kind) => {
+  const def = OBSTACLES[kind] || OBSTACLES2[kind] || {};
+  return !(def.hits || []).some((h) => h === 'any' || h === 'match' || h === 'color');
 };
 
 // THE BOARDS, drawn as text:   .  a gem    #  no cell there    -  covered by the
@@ -157,7 +174,7 @@ const ASKS = {
   straw: (L) => [{ block: 'treasure', need: L.hidden.length }],
   tubes: (L) => [{ block: 'paint_floor', need: open(L) }],
 };
-const breakAll = (blocks) => [...new Set(blocks.map((b) => b.kind))].map((k) => ({ block: k, need: count(blocks, k) }));
+const breakAll = (blocks) => [...new Set(blocks.filter((b) => !b.filler).map((b) => b.kind))].map((k) => ({ block: k, need: count(blocks, k) }));
 
 // Which set piece level n is (null: none). `taken(n)`: does something else
 // need that level?
@@ -191,5 +208,18 @@ export function buildSet(name, n, tier) {
   }
   const t = breakAll(L.blocks);
   L.targets = (ASKS[name] ? ASKS[name](L, t) : t).slice(0, 3);
+  // (v56) More cover, after the targets are set (the fillers are not targets).
+  if (FILL.includes(name)) {
+    const o = CURVE.obstacles;
+    const intro = o.intro || {};
+    const kinds = (o.coverFill || []).slice(0, tier + 1).filter((k) => intro[k] === undefined || intro[k] < n);
+    const goal = Math.floor((L.cols * L.rows - L.holes.length) * ((o.coverGoal || [])[tier] || 0));
+    if (kinds.length && goal > 0) {
+      const added = fillCover(L, { goal, kinds, rng: makeRng(n).fork('cover'), isHard: hard });
+      // Moves for the extra blockers, like a plain level's allowance.
+      const hits = added.reduce((sum, b) => sum + OBSTACLES[b.kind].hits.length, 0);
+      L.moves += Math.round(hits * o.extraMoves.perMatchHit);
+    }
+  }
   return L;
 }

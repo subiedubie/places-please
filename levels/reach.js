@@ -107,3 +107,53 @@ export function blocksAreReachable(board, cellsOf, isHard, minFedSides) {
   }
   return true;
 }
+
+// (v56) Cover more of a hand-made set-piece board with plain blockers that
+// are only in the way (`filler: true`, never targets), the way the generator
+// does for plain levels. Cells are taken in the order of the generator's
+// placement patterns; a cell is kept only if the board stays safe:
+//   - every block a match can break can still be reached (Rule 3 and 4), and
+//   - no more than maxSealedShare of the cells start cut off from falling
+//     pieces (or no more than before, if the design already cuts off more).
+// If the design itself already breaks Rule 3/4, nothing is added.
+//   L      the level ({ cols, rows, holes, blocks, drops, painted, hidden })
+//   o      { goal (cells to cover in all), kinds, rng, isHard(kind) }
+// Returns the blocks it added (already pushed onto L.blocks).
+export function fillCover(L, o, curve = CURVE) {
+  const ob = curve.obstacles;
+  const holes = new Set(L.holes.map((h) => `${h.x},${h.y}`));
+  const isHole = (x, y) => holes.has(`${x},${y}`);
+  const cellsOf = (b) => {
+    const [w, h] = blockSize(b, curve);
+    const out = [];
+    for (let dy = 0; dy < h; dy++) for (let dx = 0; dx < w; dx++) out.push([b.x + dx, b.y + dy]);
+    return out;
+  };
+  const taken = new Map();
+  for (const b of L.blocks) for (const [x, y] of cellsOf(b)) taken.set(`${x},${y}`, b);
+  const avoid = new Set([...(L.drops || []), ...(L.painted || [])].map((c) => `${c.x},${c.y}`));
+  for (const r of L.hidden || []) for (let dy = 0; dy < (r.h || 1); dy++) for (let dx = 0; dx < (r.w || 1); dx++) avoid.add(`${r.x + dx},${r.y + dy}`);
+  const board = () => ({ cols: L.cols, rows: L.rows, isHole, blocks: L.blocks });
+  const safeNow = () => blocksAreReachable(board(), cellsOf, o.isHard, ob.bigBlockMinFedSides);
+  if (!safeNow()) return [];
+  const sealed = () => fedCells(L.cols, L.rows, isHole, (x, y) => taken.has(`${x},${y}`)).unfed;
+  const playable = L.cols * L.rows - L.holes.length;
+  const sealCap = Math.max(sealed(), Math.floor(playable * ob.maxSealedShare));
+  const added = [];
+  const names = Object.keys(ob.patterns);
+  for (let round = 0; round < 12 && taken.size < o.goal; round++) {
+    const kind = o.kinds[o.rng.int(o.kinds.length)];
+    for (const [x, y] of ob.patterns[o.rng.pick(names)](L.cols, L.rows, o.rng)) {
+      if (taken.size >= o.goal) break;
+      const k = `${x},${y}`;
+      if (x < 0 || y < ob.freeTopRows || x >= L.cols || y >= L.rows || isHole(x, y) || taken.has(k) || avoid.has(k)) continue;
+      const b = { x, y, kind, filler: true };
+      taken.set(k, b);
+      L.blocks.push(b);
+      if (sealed() <= sealCap && safeNow()) { added.push(b); continue; }
+      taken.delete(k);
+      L.blocks.pop();
+    }
+  }
+  return added;
+}

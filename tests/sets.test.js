@@ -281,7 +281,7 @@ test('batch 5: squib, cobweb, straw, paint tube, lift and lamp', () => {
   g.board.floor[w.y * L.cols + w.x] = 'dust';
   takeTurn(g);
   assert.equal(get(g.board, w.x, w.y).kind, 'cobweb');
-  assert.equal(g.targets[0].need, L.blocks.length);
+  assert.equal(g.targets[0].need, L.blocks.filter((b) => !b.filler).length); // (v56) crates are not cobwebs
   // Lift: full, it clears its column.
   const l = newGame(buildSet('lifts', 44, 0), 1);
   const i = l.board.cells.findIndex((c) => isBlock(c) && c.kind === 'lift');
