@@ -63,7 +63,8 @@ export function openGame({ title, top = '#3a1078', bottom = '#12052e', onClose =
   const head = el('div', 'mg-head');
   const back = el('button', 'mg-back', 'Back');
   back.type = 'button';
-  const name = el('h2', 'mg-title marquee', title || '');
+  back.setAttribute('aria-label', 'Back');
+  const name = el('h2', 'mg-title', title || '');
   const chipBox = el('div', 'mg-chip');
   const chipPic = el('canvas', 'mg-chip-pic');
   chipPic.width = 0;
@@ -83,6 +84,7 @@ export function openGame({ title, top = '#3a1078', bottom = '#12052e', onClose =
   let nextBtn = null;
   if (show) {
     back.textContent = 'Home';
+    back.setAttribute('aria-label', 'Home');
     seq = el('div', 'mg-seq');
     const dots = el('div', 'mg-seq-dots');
     for (let i = 0; i < show.count; i++) dots.append(el('i', i < show.index ? 'done' : i === show.index ? 'on' : ''));

@@ -30,7 +30,7 @@ export function openPass(api) {
     const back = el('button', 'mg-back', 'Back');
     back.type = 'button';
     back.onclick = close;
-    head.append(back, el('h2', 'mg-title marquee', v.title), el('div', 'pass-keys', `🔑 ${num(G.have)}`));
+    head.append(back, el('h2', 'mg-title', v.title), el('div', 'pass-keys', `🔑 ${num(G.have)}`));
     root.appendChild(head);
 
     // The gold row: what it gives, and the button to open it.

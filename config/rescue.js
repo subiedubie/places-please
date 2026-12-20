@@ -92,7 +92,7 @@ export const RESCUE = {
 
   // Words on the screen.
   text: {
-    title: 'Rescue!', // the heading at the top of the screen (keep it short)
+    title: 'Save the Violinist', // the heading at the top of the screen (keep it short)
     help: 'Help me!',
     start: 'Save her!',
     skip: 'Skip',

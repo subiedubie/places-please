@@ -30,7 +30,7 @@ import { drawBoard, drawPiece } from '../render.js';
 import { playEvents, playSwap } from '../anim.js';
 import { gestureToAction, EARLY_COMMIT } from '../input.js';
 import { fx } from '../fx.js';
-import { loadRescueArt, drawViolinist, drawProp, drawPropAt, drawStage } from './rescueart.js';
+import { loadRescueArt, drawViolinist, drawProp, drawPropAt, drawStage, paintedReady, paintedLayout } from './rescueart.js';
 import {
   openGame, panel, bigText, ribbon, coin, burst, sparks, floaters, rays, backdrop, rr, ease, clamp01, lerp, TAU, GAME_FONT,
 } from './kit.js';
@@ -41,6 +41,15 @@ const BOARD_SHARE = 0.52;   // most of the screen height the board may take
 const MAX_BITS = 140;       // most sparks / drops / confetti at once (phones)
 const MAX_FLYERS = 18;      // most gems flying to the bucket at once
 const SWAP_MS = 80;
+// v58: the light look (as the level screen): change the colors here.
+const LOOK = {
+  pageTop: '#fbf4ea', pageBottom: '#f3ddd3',
+  ivory: ['#fffdf8', '#fffaf2'], gold: '#d7a944', goldDark: '#ad7f2a', cream: '#f1e2c8',
+  rose: '#9e3c55', brown: '#8a6a40',
+  danger: ['#ff7a8a', '#e0283f', '#c41a32'], dangerEdge: '#ffd45e', dangerShadow: '#8e1426',
+  saved: ['#ffe27a', '#f2b51c', '#d08a00'],
+  water: ['rgba(90,225,225,.80)', 'rgba(20,150,190,.90)'], foam: 'rgba(235,255,255,.85)',
+};
 
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 // The board drawn with a see-through background, so the stage shows round it.
@@ -78,7 +87,7 @@ export function openRescue(api, cfg = RESCUE) {
   let ep = episodeFor(save0, cfg);
   const scene = sceneOf(ep, cfg);
   const goal = scene.goal;
-  const g = openGame({ title: T.title, top: '#2a0c4a', bottom: '#0c0420', onClose: () => restoreFx() });
+  const g = openGame({ title: T.title, top: LOOK.pageTop, bottom: LOOK.pageBottom, onClose: () => restoreFx() });
 
   // ---- State ----
   let game = null;          // the engine's game
@@ -297,7 +306,7 @@ export function openRescue(api, cfg = RESCUE) {
     const target = phase === 'intro' ? 0.12 : real;
     shownDanger += (target - shownDanger) * Math.min(1, dt * 5);
 
-    backdrop(ctx, g.w, g.h, '#2a0c4a', '#0c0420');
+    backdrop(ctx, g.w, g.h, LOOK.pageTop, LOOK.pageBottom, 'rgba(255,255,255,.5)');
     drawScene(ctx, t, dt);
     drawHud(ctx, t);
     // The board.
@@ -317,12 +326,12 @@ export function openRescue(api, cfg = RESCUE) {
   }
   function drawHud(ctx, t) {
     const h = L.hud;
-    panel(ctx, h.x, h.y, h.w, h.h, 12, ['#4a1a8a', '#22084e']);
+    plaque(ctx, h.x, h.y, h.w, h.h, 14);
     const b = bucketAt();
     bucket(ctx, b.x, b.y + 2, 30, goal);
     // The meter.
     const mx = h.x + 48, mw = Math.max(40, h.w * 0.46), my = h.y + h.h / 2 - 7;
-    ctx.fillStyle = 'rgba(0,0,0,.4)';
+    ctx.fillStyle = LOOK.cream;
     rr(ctx, mx, my, mw, 14, 7);
     ctx.fill();
     const p = clamp01(shownHave / run.need);
@@ -334,7 +343,7 @@ export function openRescue(api, cfg = RESCUE) {
       rr(ctx, mx, my, Math.max(14, mw * p), 14, 7);
       ctx.fill();
     }
-    bigText(ctx, `${shownHave}/${run.need}`, mx + mw / 2, my + 7, 15);
+    bigText(ctx, `${shownHave}/${run.need}`, mx + mw / 2, my + 7, 15, '#fff', '#5a3a20');
     // Moves or time left.
     const n = phase === 'intro' ? scene.limit : phase === 'lost' ? 0 : left({ ...run, danger: liveDanger !== null ? liveDanger : run.danger }, cfg);
     const timed = scene.clock === 'seconds';
@@ -345,11 +354,11 @@ export function openRescue(api, cfg = RESCUE) {
     ctx.save();
     ctx.font = `13px ${GAME_FONT}`;
     ctx.textAlign = 'right';
-    ctx.fillStyle = '#ffe9a8';
+    ctx.fillStyle = LOOK.brown;
     ctx.fillText(label, rx, h.y + 13);
     ctx.restore();
     const pulse = low && phase === 'play' ? 1 + 0.12 * Math.sin(t * 10) : 1;
-    bigText(ctx, val, rx, h.y + h.h / 2 + 7, 20 * pulse, low ? '#ff8a8a' : '#fff', low ? '#5a0010' : '#2a0a5e', 'right');
+    bigText(ctx, val, rx, h.y + h.h / 2 + 7, 20 * pulse, low ? '#ff5a6a' : '#fff', low ? '#7a0018' : LOOK.rose, 'right');
   }
 
   function drawFlyers(ctx, dt) {
@@ -370,21 +379,21 @@ export function openRescue(api, cfg = RESCUE) {
   function drawIntroCard(ctx, t) {
     const lo = L.layout;
     const bw = lo.cell * lo.cols, bh = lo.cell * lo.rows;
-    ctx.fillStyle = 'rgba(10,2,30,.55)';
+    ctx.fillStyle = 'rgba(250,240,228,.78)';
     rr(ctx, lo.originX - 4, lo.originY - 4, bw + 8, bh + 8, 14);
     ctx.fill();
-    const w = Math.min(bw - 16, 320), h = 150;
+    const w = Math.min(bw - 16, 320), h = 156;
     const x = lo.originX + (bw - w) / 2, y = lo.originY + (bh - h) / 2;
-    panel(ctx, x, y, w, h, 18, ['#ff5a8a', '#8a0a4a']);
-    bigText(ctx, scene.title, x + w / 2, y + 26, 20);
+    plaque(ctx, x, y, w, h, 20);
+    bigText(ctx, scene.title, x + w / 2, y + 28, 21, '#fff', LOOK.rose);
     // The goal: the gem (or a bucket of any color) x need.
     const gy = y + 74;
     if (goal.color !== undefined) drawPiece(ctx, goal.color, x + w / 2 - 34, gy, 40, theme);
     else bucket(ctx, x + w / 2 - 34, gy, 40, goal);
-    bigText(ctx, '× ' + goal.need, x + w / 2 + 22, gy, 26);
+    bigText(ctx, '× ' + goal.need, x + w / 2 + 22, gy, 26, '#fff', LOOK.rose);
     ctx.save();
-    ctx.font = `14px ${GAME_FONT}`;
-    ctx.fillStyle = '#fff';
+    ctx.font = `15px ${GAME_FONT}`;
+    ctx.fillStyle = LOOK.brown;
     ctx.textAlign = 'center';
     wrap(ctx, scene.ask, x + w / 2, y + 116, w - 24, 17);
     ctx.restore();
@@ -397,10 +406,11 @@ export function openRescue(api, cfg = RESCUE) {
     ctx.beginPath();
     ctx.rect(R.x, R.y, R.w, R.h);
     ctx.clip();
-    const u = Math.max(0.6, Math.min((R.h - 52) / 170, R.w / 150)); // one unit; she is about 120 units tall
-    const floorY = R.y + R.h - 14 * u;
+    const P = paintedReady() ? paintedLayout(R) : null; // the painted stage: her floor higher up, the pit below
+    const u = P ? P.u : Math.max(0.6, Math.min((R.h - 52) / 170, R.w / 150)); // one unit; she is about 120 units tall
+    const floorY = P ? P.floorY : R.y + R.h - 14 * u;
     const herX = R.x + R.w * 0.5;
-    const S = { R, u, floorY, herX, t, dt, d: shownDanger, age: phaseAge, phase };
+    const S = { R, u, floorY, herX, t, dt, d: shownDanger, age: phaseAge, phase, painted: Boolean(P) };
     if (ep.sceneId === 'flood') flood(ctx, S);
     else if (ep.sceneId === 'fire') fire(ctx, S);
     else if (ep.sceneId === 'sandbags') sandbags(ctx, S);
@@ -408,9 +418,9 @@ export function openRescue(api, cfg = RESCUE) {
     drawSmoke(ctx, dt);
     if (phase === 'won') winExtras(ctx, S);
     // The title ribbon, and the cry for help.
-    if (phase === 'won') ribbon(ctx, T.saved, R.x + R.w / 2, R.y + 24, Math.min(R.w - 60, 200), 32, ['#ffd23a', '#d08a00']);
-    else if (phase === 'lost') ribbon(ctx, T.oops, R.x + R.w / 2, R.y + 24, Math.min(R.w - 60, 200), 32);
-    else ribbon(ctx, scene.title, R.x + R.w / 2, R.y + 24, Math.min(R.w - 60, 300), 30);
+    if (phase === 'won') pill(ctx, T.saved, R.x + R.w / 2, R.y + 22, LOOK.saved, '#7a4a00');
+    else if (phase === 'lost') pill(ctx, T.oops, R.x + R.w / 2, R.y + 22, LOOK.danger, LOOK.dangerShadow);
+    else pill(ctx, scene.title, R.x + R.w / 2, R.y + 22, LOOK.danger, LOOK.dangerShadow);
     if (phase === 'play' && shownDanger > 0.45) {
       if (t - bubbleAt > 5) bubbleAt = t;
       if (t - bubbleAt < 1.8) bubble(ctx, herX + 30 * u, floorY - (S.standY || 0) - 104 * u, u, T.help, t);
@@ -510,8 +520,8 @@ export function openRescue(api, cfg = RESCUE) {
       }
       floorBoards(ctx, R, floorY, u, '#4a2a18');
     }
-    // A music stand beside her.
-    musicStand(ctx, herX - 52 * u, floorY, u, t);
+    // A music stand beside her (the painted stage has none).
+    if (!S.painted) musicStand(ctx, herX - 52 * u, floorY, u, t);
 
     const d = S.d;
     const maxRise = 135 * u;
@@ -530,14 +540,19 @@ export function openRescue(api, cfg = RESCUE) {
       // (she climbs up on her chair before the water reaches her chin)
       const mood = moodOf(d, 0.28, 0.5);
       pose = mood === 'panic'
-        ? { sit: 0, onChair: 1, arms: 'up', face: 'scared', shake: 1.5 }
+        ? { sit: 0, onChair: S.painted ? 0 : 1, arms: 'up', face: 'scared', shake: 1.5 }
         : { sit: 1, arms: 'play', face: mood === 'calm' ? 'calm' : 'worried' };
     }
     S.standY = pose.onChair ? 30 * u : 0;
+    // On the painted stage the water fills the pit first, then climbs to her knees.
+    if (S.painted) {
+      const base = R.y + R.h, high = floorY - 44 * u;
+      level = floorY - (base - (level / maxRise) * (base - high));
+    }
     violinist(ctx, herX, floorY, u, t, pose);
     if (S.phase === 'lost' && S.age > 0.8) fish(ctx, herX + 2 * u, floorY - 118 * u, u, t);
     // The water, in front of everything.
-    if (level > 1) {
+    if (level > -(R.y + R.h - floorY) + 1) {
       const top = floorY - level;
       ctx.beginPath();
       ctx.moveTo(R.x, R.y + R.h);
@@ -547,12 +562,12 @@ export function openRescue(api, cfg = RESCUE) {
       ctx.lineTo(R.x + R.w, R.y + R.h);
       ctx.closePath();
       const wg = ctx.createLinearGradient(0, top, 0, R.y + R.h);
-      wg.addColorStop(0, 'rgba(70,170,255,.72)');
-      wg.addColorStop(1, 'rgba(20,70,170,.85)');
+      wg.addColorStop(0, LOOK.water[0]);
+      wg.addColorStop(1, LOOK.water[1]);
       ctx.fillStyle = wg;
       ctx.fill();
-      ctx.strokeStyle = 'rgba(220,245,255,.7)';
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = LOOK.foam;
+      ctx.lineWidth = 2.5;
       ctx.stroke();
       // Bubbles, and a rubber duck that has wandered in.
       ctx.fillStyle = 'rgba(220,245,255,.5)';
@@ -1292,6 +1307,49 @@ export function openRescue(api, cfg = RESCUE) {
 }
 
 // A wooden bucket with the goal's gem on its front (any color: a splash).
+// v58: an ivory plaque with a gold rim (as the level screen's).
+function plaque(ctx, x, y, w, h, r) {
+  ctx.save();
+  ctx.fillStyle = LOOK.goldDark;
+  rr(ctx, x, y + 3, w, h, r);
+  ctx.fill();
+  ctx.fillStyle = LOOK.gold;
+  rr(ctx, x, y, w, h, r);
+  ctx.fill();
+  const g = ctx.createLinearGradient(0, y, 0, y + h);
+  g.addColorStop(0, LOOK.ivory[0]);
+  g.addColorStop(1, LOOK.ivory[1]);
+  ctx.fillStyle = g;
+  rr(ctx, x + 3, y + 3, w - 6, h - 6, Math.max(2, r - 3));
+  ctx.fill();
+  ctx.restore();
+}
+// v58: the danger's name on a chunky red (or gold) pill with a gold edge.
+function pill(ctx, text, cx, cy, colors, shadow) {
+  ctx.save();
+  ctx.font = `17px ${GAME_FONT}`;
+  const w = Math.ceil(ctx.measureText(text).width) + 36, h = 34;
+  const x = cx - w / 2, y = cy - h / 2;
+  ctx.fillStyle = shadow;
+  rr(ctx, x, y + 4, w, h, h / 2);
+  ctx.fill();
+  ctx.fillStyle = LOOK.dangerEdge;
+  rr(ctx, x - 3, y - 3, w + 6, h + 6, h / 2 + 3);
+  ctx.fill();
+  const g = ctx.createLinearGradient(0, y, 0, y + h);
+  g.addColorStop(0, colors[0]);
+  g.addColorStop(0.6, colors[1]);
+  g.addColorStop(1, colors[2]);
+  ctx.fillStyle = g;
+  rr(ctx, x, y, w, h, h / 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.35)';
+  rr(ctx, x + 8, y + 3, w - 16, 6, 3);
+  ctx.fill();
+  ctx.restore();
+  bigText(ctx, text, cx, cy + 1, 17, '#fff', shadow);
+}
+
 function bucket(ctx, x, y, s, goal) {
   ctx.save();
   ctx.translate(x, y);
