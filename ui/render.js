@@ -1921,8 +1921,9 @@ export function drawCellPicture(ctx, cell, cx, cy, size, theme, opts) {
 // Soft pastel-lilac paint (v40; hot pink in v35-v39 was too loud to see the
 // gems on, and the pieces it once clashed with are lavender now):
 // painted cells side by side run together into one pool.
-const PAINT_RIM = '#c2aef0';  // the spreading paint's edge
-const PAINT_FILL = '#e6dcfb'; // and its inside (pastel; the gems must stay easy to see)
+// (v64: one tone darker, on trial; before: rim #c2aef0, fill #e6dcfb)
+const PAINT_RIM = '#9d80dc';  // the spreading paint's edge
+const PAINT_FILL = '#cbb8f2'; // and its inside ( the gems must stay easy to see)
 function drawPaint(ctx, board, layout, alone) {
   if (!board.paint) return;
   const { originX, originY, cell } = layout;

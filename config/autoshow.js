@@ -11,6 +11,10 @@ export const AUTOSHOW = {
   // it off for one player: save.settings.autoShow = false).
   enabled: true,
 
+  // These open after every level they are in, even when the player has turned
+  // the others off in Settings, and also while they wait for their Start.
+  always: ['firewalk'],
+
   // At most this many screens after one level; the rest still show their
   // "+3" on Home. Earlier in ORDER = shown first.
   max: 4,

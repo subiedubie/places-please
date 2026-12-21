@@ -26,7 +26,7 @@ import { theme } from '../config/theme.js';
 import { COLLECTIONS } from '../config/album.js';
 import { GAMES, useRewardChips } from './games/index.js'; // the side games' own play screens
 import { runShows } from './games/autoshow.js'; // after a level: the side games that moved
-import { pickShows, autoShowOn } from '../meta/autoshow.js';
+import { pickShows, showsFor, waitingShows } from '../meta/autoshow.js';
 import { openPacks, drawCard, SET_LOOK, drawFramed } from './games/packs.js'; // opening card packs
 
 // ---- Words and numbers you may want to change ----
@@ -927,12 +927,15 @@ export function createEvents(session, onChange) {
   // the last one closes: 'play' if the player asked to play a level from
   // one of them, otherwise 'done' or 'home'.
   function autoShow(result) {
-    if (!autoShowOn(session.save)) return Promise.resolve('done');
+    const cfg = showsFor(session.save); // (the Fire Walk opens even when the others are turned off)
+    if (!cfg || !cfg.enabled) return Promise.resolve('done');
     // (how many levels each every-N screen has waited: kept in the save's
     // settings, whose extra keys survive a reload)
     const set = session.save.settings || (session.save.settings = {});
     const counts = set.autoShowCounts && typeof set.autoShowCounts === 'object' ? set.autoShowCounts : (set.autoShowCounts = {});
-    const items = pickShows(result && result.eventLines, (id) => getDetail(id, now()), (kind) => Boolean(GAMES[kind]), undefined, counts);
+    const items = pickShows(result && result.eventLines, (id) => getDetail(id, now()), (kind) => Boolean(GAMES[kind]), cfg, counts);
+    items.push(...waitingShows(getEvents(now()), (kind) => Boolean(GAMES[kind]), cfg));
+    for (const it of items) sawOffer(it.id);
     safe(() => session.saveNow(), null);
     if (!items.length) return Promise.resolve('done');
     return runShows(items, (item, stop) => {
@@ -1660,6 +1663,12 @@ export function createEvents(session, onChange) {
   // (v63) Home is up after a level or at the start: show a finished
   // collection, or open a competition that is waiting for its Start (once
   // each), so nothing new sits there unseen.
+  const offerKey = (id) => `${id} ${new Date(now()).toDateString()}`; // (a Fire Walk is new each day)
+  const offersSeen = () => { const s = session.save.settings; return s && Array.isArray(s.offersSeen) ? s.offersSeen : []; };
+  function sawOffer(id) {
+    const set = session.save.settings || (session.save.settings = {});
+    set.offersSeen = [...offersSeen().filter((k) => k !== offerKey(id)), offerKey(id)].slice(-12);
+  }
   let popTimer = 0;
   function popNew(tries = 20) {
     clearTimeout(popTimer);
@@ -1667,12 +1676,9 @@ export function createEvents(session, onChange) {
       if ($('screen-home').hidden) return;
       if (document.querySelector('.mg, .ev-back:not([hidden]), .overlay:not([hidden]), .help-card:not([hidden])')) { if (tries > 0) popNew(tries - 1); return; }
       if (celebrateAlbum()) return;
-      const set = session.save.settings || (session.save.settings = {});
-      const seen = Array.isArray(set.offersSeen) ? set.offersSeen : [];
-      const key = (e) => `${e.id} ${new Date(now()).toDateString()}`; // (a Fire Walk is new each day)
-      const ev = getEvents(now()).find((e) => e.state === 'offer' && e.game && GAMES[e.game.kind] && !seen.includes(key(e)));
+      const ev = getEvents(now()).find((e) => e.state === 'offer' && e.game && GAMES[e.game.kind] && !offersSeen().includes(offerKey(e.id)));
       if (!ev) return;
-      set.offersSeen = [...seen, key(ev)].slice(-12);
+      sawOffer(ev.id);
       safe(() => session.saveNow(), null);
       playGame(ev.id);
     }, 900);

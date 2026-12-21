@@ -33,7 +33,7 @@ export const RULES = {
   revolve: 'The Revolving Stage turns one step after every move. Plan for where the gems will be.',
   tortoise: 'Bring the Tortoise down to the bottom. It leaves Petals all the way up its column, so clear those too.',
   paintkeg: 'Break a Paint Keg with 3 hits. It splashes paint on two squares.',
-  paint_floor: 'Paint every square. A match or blast that touches paint paints all the squares it clears.',
+  paint_floor: 'Paint every square. A match that touches paint paints all its squares. A power-up in paint paints every square it hits.',
   // Batch 1 obstacles
   crate:     'Make a match next to a Crate to break it.',
   hatbox:    'Make 2 matches next to a Hatbox to break it.',

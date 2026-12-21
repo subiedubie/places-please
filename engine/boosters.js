@@ -142,7 +142,7 @@ function blast(game, coords, cause) {
   }
 
   if (cleared.length > 0) events.push({ type: 'clear', cause, cells: cleared });
-  const painted = spreadPaint(board, cleared);
+  const painted = spreadPaint(board, coords); // (as a power-up's blast does)
   if (painted) events.push(painted);
   events.push(...floorGone, ...blockHits);
   if (events.length > 0) events.push({ type: 'frame', board: cloneBoard(board) });

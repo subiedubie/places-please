@@ -5,7 +5,7 @@ import { newGame, act, serialize, deserialize } from '../engine/game.js';
 import { generateLevel } from '../levels/generate.js';
 import { placeBlock, hitBlockEvents, get, isDrop, isPiece, floorAt, createBoard, piece, set, power, EMPTY } from '../engine/board.js';
 import { settle } from '../engine/resolve.js';
-import { fire } from '../engine/powers.js';
+import { fire, combine } from '../engine/powers.js';
 import { findLegalMoves } from '../engine/moves.js';
 import { makeRng } from '../engine/rng.js';
 import { DROP_RULES } from '../engine/drops.js';
@@ -119,4 +119,70 @@ test('dovecote and tortoise levels can be won, and petals never block a win for 
   }
   console.log('won with random play:', JSON.stringify(seen));
   assert.ok(seen.dove[1] >= 1 && seen.tortoise[1] >= 2);
+});
+
+// (v64) A power-up in paint paints every square it touches.
+const dry = (n = 7) => {
+  const b = createBoard(n, n);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) set(b, x, y, piece((x + 2 * y) % 5));
+  b.paint = new Array(n * n).fill(0);
+  return b;
+};
+const wet = (b, x, y) => b.paint[y * b.cols + x] === 1;
+
+test('a power-up in paint paints all it hits, obstacles and empty squares too, for every kind', () => {
+  for (const [kind, squares] of [
+    ['spot-h', [0, 1, 2, 3, 4, 5, 6].map((x) => [x, 3])],
+    ['spot-v', [0, 1, 2, 3, 4, 5, 6].map((y) => [3, y])],
+    ['show', [[1, 1], [5, 1], [1, 5], [5, 5], [3, 3], [2, 4]]],
+    ['under', [[3, 2], [2, 3], [4, 3], [3, 4]]],
+  ]) {
+    const b = dry();
+    set(b, 3, 3, power(kind));
+    placeBlock(b, 3, 2, 'crate');
+    set(b, 2, 3, EMPTY);
+    b.paint[3 * 7 + 3] = 1;
+    fire(b, { x: 3, y: 3 }, { rng: makeRng(1) });
+    for (const [x, y] of squares) assert.ok(wet(b, x, y), `${kind} ${x},${y}`);
+  }
+});
+
+test('a Magic Ball in paint paints every gem it takes; a dry one takes none along', () => {
+  for (const inPaint of [true, false]) {
+    const b = dry();
+    const reds = [];
+    set(b, 3, 3, power('prism'));
+    b.cells.forEach((c, i) => { if (isPiece(c) && c.color === 1) reds.push(i); });
+    if (inPaint) b.paint[3 * 7 + 3] = 1;
+    fire(b, { x: 3, y: 3 }, { rng: makeRng(1), swapColor: 1 });
+    assert.ok(reds.length > 3 && reds.every((i) => Boolean(b.paint[i]) === inPaint));
+  }
+});
+
+test('a power-up set off by another, and combinations, carry paint', () => {
+  // a dry Missile sets off a Missile standing in paint: its column is painted
+  const b = dry();
+  set(b, 0, 3, power('spot-h'));
+  set(b, 5, 3, power('spot-v'));
+  b.paint[3 * 7 + 5] = 1;
+  fire(b, { x: 0, y: 3 }, { rng: makeRng(1) });
+  for (let i = 0; i < 7; i++) { assert.ok(wet(b, i, 3), `row ${i}`); assert.ok(wet(b, 5, i), `column ${i}`); }
+  // Magic Ball in paint + Missile: every line it makes is painted
+  const c = dry();
+  set(c, 3, 3, power('prism'));
+  set(c, 4, 3, power('spot-h'));
+  c.paint[3 * 7 + 3] = 1;
+  const ev = combine(c, { x: 3, y: 3 }, { x: 4, y: 3 }, { rng: makeRng(1) });
+  for (const p of ev.find((e) => e.type === 'transform').cells) {
+    for (let i = 0; i < 7; i++) assert.ok(p.kind === 'spot-h' ? wet(c, i, p.y) : wet(c, p.x, i));
+  }
+});
+
+test('a power-up swiped out of paint still paints', () => {
+  const g = newGame({ ...LEVEL, paint: true, targets: [{ block: 'paint_floor', need: 64 }] }, 3);
+  set(g.board, 3, 3, power('spot-h'));
+  set(g.board, 3, 4, piece(0));
+  g.board.paint[3 * 8 + 3] = 1;
+  act(g, { type: 'swap', a: { x: 3, y: 3 }, b: { x: 3, y: 4 } });
+  for (let x = 0; x < 8; x++) assert.equal(g.board.paint[4 * 8 + x], 1, `${x}`);
 });

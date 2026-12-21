@@ -407,10 +407,11 @@ export function applyMove(game, action) {
       const powerCell = isPower(ca) ? ca : cb;
       const pieceCell = isPower(ca) ? cb : ca;
       const powerNowAt = isPower(ca) ? b : a;
+      const carry = isPainted(board, a.x, a.y) || isPainted(board, b.x, b.y); // swiped out of paint, or into it
       swapCells(board, a, b);
       events.push({ type: 'swap', a, b }, { type: 'frame', board: cloneBoard(board) });
       bump(game.tally.fired, powerCell.kind);
-      events.push(...fire(board, powerNowAt, { ...opts, swapColor: pieceCell.color }));
+      events.push(...fire(board, powerNowAt, { ...opts, swapColor: pieceCell.color, carry }));
     } else {
       // Two ordinary pieces: only allowed if it makes a match.
       swapCells(board, a, b);

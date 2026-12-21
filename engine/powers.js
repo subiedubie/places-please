@@ -54,6 +54,7 @@ function startRun(board, opts) {
     hitNow: new Set(), // blocks already hit by the effect going off right now (emptied for each new effect)
     queue: [], // power-ups waiting their turn: { x, y, kind, swapColor? }
     events: [], // the list we hand back
+    carry: Boolean(opts.carry), // the effect going off now came out of paint: it paints all it touches
   };
 }
 
@@ -122,7 +123,10 @@ function clearArea(run, coords, cause, chain = true, carry = false) {
     }
   }
   if (cells.length > 0) run.events.push({ type: 'clear', cause, cells });
-  const painted = spreadPaint(board, cells, carry); // paint goes where the blast goes
+  // Paint goes where the blast goes: if it started in paint, or any square it
+  // covers is painted, every square it covers is (v64: under obstacles and on
+  // empty squares too, not only where a gem was cleared).
+  const painted = spreadPaint(board, coords, carry || run.carry);
   if (painted) run.events.push(painted);
   run.events.push(...blockHits);
   return cells;
@@ -312,6 +316,7 @@ function runPower(run, item) {
   const { board } = run;
   run.hitNow = new Set(); // a new effect: every block may be hit once more
   const { x, y, kind } = item;
+  run.carry = Boolean(item.carry) || isPainted(board, x, y);
   if (item.special) {
     runSpecial(run, item);
   } else if (kind === 'spot-h') {
@@ -487,6 +492,7 @@ function drain(run) {
 //   opts.rng        random numbers (needed by the Understudy)
 //   opts.swapColor  for a Prism: the color it was swapped with
 //   opts.needs      (cell, x, y) => true for cells the level still needs
+//   opts.carry      true if it was swiped out of a painted square (paint levels)
 //   opts.fired      a Set of "x,y" keys to share between several calls
 export function fire(board, at, opts = {}) {
   const cell = get(board, at.x, at.y);
@@ -495,7 +501,7 @@ export function fire(board, at, opts = {}) {
   const key = keyOf(at.x, at.y);
   if (run.fired.has(key)) return []; // already went off
   run.fired.add(key);
-  run.queue.push({ x: at.x, y: at.y, kind: cell.kind, swapColor: opts.swapColor });
+  run.queue.push({ x: at.x, y: at.y, kind: cell.kind, swapColor: opts.swapColor, carry: opts.carry });
   drain(run);
   return run.events;
 }
@@ -528,6 +534,9 @@ export function combine(board, a, b, opts = {}) {
   const kb = cellB.kind;
   const kinds = [ka, kb];
   const run = startRun(board, opts);
+  // Either one in paint: the whole combination spreads it.
+  const carry = isPainted(board, a.x, a.y) || isPainted(board, b.x, b.y);
+  run.carry = carry;
 
   // Mark both as already gone off, so the blast below does not set them off
   // a second time.
@@ -582,7 +591,7 @@ export function combine(board, a, b, opts = {}) {
       // Queue them all up front, in board order, so each goes off exactly once.
       for (const { x, y, kind } of changed) {
         run.fired.add(keyOf(x, y));
-        run.queue.push({ x, y, kind });
+        run.queue.push({ x, y, kind, carry });
       }
     }
   } else if (ka === 'under' && kb === 'under') {
@@ -610,7 +619,7 @@ export function combine(board, a, b, opts = {}) {
       if (target) clearArea(run, [to], 'combo');
       set(board, to.x, to.y, power(carried)); // shown on the board until it goes off
     }
-    run.queue.push({ x: to.x, y: to.y, kind: carried });
+    run.queue.push({ x: to.x, y: to.y, kind: carried, carry });
   } else if (isSpot(ka) && isSpot(kb)) {
     // Spotlight + Spotlight: the row and the column through b.
     clearArea(run, both.concat(rowCells(board, b.y), colCells(board, b.x)), 'combo');

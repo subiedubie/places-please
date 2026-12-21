@@ -2,7 +2,7 @@
 // after another (meta/autoshow.js picks them, ui/games/autoshow.js runs them).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pickShows, autoShowOn } from '../meta/autoshow.js';
+import { pickShows, autoShowOn, showsFor, waitingShows } from '../meta/autoshow.js';
 import { runShows } from '../ui/games/autoshow.js';
 import { takeShowStep } from '../ui/games/kit.js';
 import { AUTOSHOW } from '../config/autoshow.js';
@@ -125,4 +125,16 @@ test('the bullseye opens by itself only every 10th level that moved it (v42)', (
   assert.equal(counts.archery, 5);
   // without a counts object (old callers), every level shows it
   assert.equal(pickShows([line('bull')], (id) => v[id] || null).length, 1);
+});
+
+// (v64) The Fire Walk opens after every level, whatever the setting says.
+test('the Fire Walk always opens, also while it waits for Start; the rest obey the setting', () => {
+  const off = showsFor({ settings: { autoShow: false } });
+  const kinds = { a: 'dig', b: 'firewalk', c: 'tour' };
+  const view = (id) => ({ game: { kind: kinds[id] } });
+  const lines = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+  assert.deepEqual(pickShows(lines, view, () => true, off).map((i) => i.id), ['b']);
+  assert.deepEqual(pickShows(lines, view, () => true, showsFor({ settings: {} })).map((i) => i.id), ['b', 'a', 'c']);
+  const on = [{ id: 'x', state: 'offer', game: { kind: 'dig' } }, { id: 'y', state: 'offer', game: { kind: 'firewalk' } }, { id: 'z', state: 'running', game: { kind: 'firewalk' } }];
+  assert.deepEqual(waitingShows(on).map((i) => i.id), ['y']);
 });

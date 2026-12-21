@@ -9,6 +9,24 @@ export function autoShowOn(save, cfg = AUTOSHOW) {
   return !(save && save.settings && save.settings.autoShow === false);
 }
 
+// The settings for this save: all the screens, or (turned off in Settings)
+// only the ones in cfg.always.
+export function showsFor(save, cfg = AUTOSHOW) {
+  if (!cfg || !cfg.enabled || autoShowOn(save, cfg)) return cfg;
+  const kinds = {};
+  for (const k of cfg.always || []) kinds[k] = cfg.kinds[k];
+  return { ...cfg, kinds };
+}
+
+// Games in cfg.always that wait for their Start: they open as well.
+//   events   the events now on (id, state, game)
+export function waitingShows(events, has = () => true, cfg = AUTOSHOW) {
+  if (!cfg || !cfg.enabled) return [];
+  return events
+    .filter((e) => e && e.state === 'offer' && e.game && (cfg.always || []).includes(e.game.kind) && has(e.game.kind))
+    .map((e) => ({ id: e.id, kind: e.game.kind, mode: 'play' }));
+}
+
 // The screens to show after a level, in order.
 //   lines   result.eventLines: [{ id, title, text }] (events the level moved)
 //   viewOf  id -> the event's view (meta/events/index.js detail), or null
