@@ -9,7 +9,7 @@ import { createSession } from '../meta/session.js';
 import { finaleSteps } from '../engine/finale.js';
 import { cloneBoard, get } from '../engine/board.js';
 import { theme } from '../config/theme.js';
-import { curtainGroups, curtainMeterBox, drawCurtainMeter, fitCanvas, layoutFor, drawBoard, drawTargetIcon } from './render.js';
+import { curtainGroups, curtainMeterBox, drawCurtainMeter, fitCanvas, layoutFor, steadyCell, boardHeight, drawBoard, drawTargetIcon } from './render.js';
 import { attachInput } from './input.js';
 import { playEvents, playSwap, wait, speedFactor as factorFor } from './anim.js';
 import { createLive } from './live.js'; // several things moving at once
@@ -128,10 +128,19 @@ function drawFrame(board, overlay) {
 // Measure the canvas again (first showing, phone rotated, window resized).
 function refit() {
   if (!onLevel || !session.game) return;
+  const b = session.game.board;
+  // The gems keep one size on every level; the bars above and below the
+  // board get tighter, a step at a time, until this board fits.
+  const screen = $('screen-level');
+  const box = $('board-box');
+  const cell = steadyCell(box.clientWidth, screen.clientHeight);
+  for (let step = 0; step <= 3; step++) {
+    for (let i = 1; i <= 3; i++) screen.classList.toggle('tight-' + i, i <= step);
+    if (box.clientHeight >= boardHeight(cell, b.rows)) break;
+  }
   const fit = stage ? stage.fit() : fitCanvas(canvas);
   ctx = fit.ctx || null;
-  const b = session.game.board;
-  layout = layoutFor(fit.w, fit.h, b.cols, b.rows);
+  layout = layoutFor(fit.w, fit.h, b.cols, b.rows, cell);
   if (live.active()) live.redraw();
   else drawFrame(shown || cloneBoard(b));
 }
@@ -184,6 +193,9 @@ function reloadIfIdle() {
 
 function goHome(round) {
   onLevel = false;
+  // Finished competitions make room for the next ones (not while a side
+  // game's screen is open: it may still be showing how one ended).
+  if (!document.querySelector('.mg')) session.events.clearFinished(Date.now());
   if (stage) stage.show(false);
   const save = session.save;
   const game = session.game;
@@ -229,6 +241,7 @@ async function endLevel(settle) {
   try { after = await eventUi.autoShow(result); } catch (err) { console.error(err); }
   goHome({ result, levelN, coinsBefore, before });
   if (after === 'play') $('home-play').click(); // "Play a level" on one of them
+  else eventUi.popNew(); // a finished collection, or a new competition to start
   if (result.status === 'won') maybeOfferRescue({ getSave: () => session.save, persist: () => session.saveNow(), onChange: () => { if (!ui.$('screen-home').hidden) goHome(); } });
 }
 
@@ -672,6 +685,7 @@ await within(Promise.all([loadArt(), useGems(session.save.settings && session.sa
 showGemButtons();
 stage = await stageReady;
 goHome();
+eventUi.popNew();
 
 // Lets the game open without a network connection once it has been loaded.
 // Offline support. Skipped on this PC (localhost) so that edits show up at once

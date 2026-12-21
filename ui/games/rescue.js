@@ -65,7 +65,7 @@ export function maybeOfferRescue(api, cfg = RESCUE) {
   // Open once Home is showing with nothing else on top of it.
   const tryOpen = () => {
     const home = document.getElementById('screen-home');
-    const busy = document.querySelector('.mg, .overlay:not([hidden]), .help-card:not([hidden])');
+    const busy = document.querySelector('.mg, .ev-back:not([hidden]), .overlay:not([hidden]), .help-card:not([hidden])');
     if (home && !home.hidden && !busy) { openRescue(api, cfg); return; }
     waited += 1000;
     if (waited < 120000 && rescueDue(api.getSave(), cfg)) offerTimer = setTimeout(tryOpen, 1000);

@@ -103,7 +103,7 @@ const LOOK = {
   shadow: 'rgba(120,60,20,.32)',                  // the walker's shadow
   hot: ['#ffa040', '#e0541a'],                    // the PLAYERS LEFT plaque
   ember: ['#ffb02a', '#ff6a1a'],
-  slipRibbon: ['#c8b8cc', '#8e7a96'],             // "Back tomorrow": a soft lilac grey
+  slipRibbon: ['#c8b8cc', '#8e7a96'],             // after a slip: a soft lilac grey
   veil: 'rgba(255,246,234,.78)',                  // behind the walker chooser
   none: 'rgba(0,0,0,0)',
 };
@@ -695,9 +695,9 @@ export function openFirewalk(api) {
       const left = G.stones - G.stone;
       g.note(`${left} more first-try ${left === 1 ? 'win' : 'wins'} to cross. A loss or a retry and you slip.`);
     } else if (G.state === 'won') {
-      g.note(G.others ? `You and ${G.others} ${G.others === 1 ? 'other' : 'others'} shared ${fmt(G.pot)}. A new walk at midnight.` : `You crossed alone: all ${fmt(G.pot)} were yours. A new walk at midnight.`);
+      g.note(G.others ? `You and ${G.others} ${G.others === 1 ? 'other' : 'others'} shared ${fmt(G.pot)}. The next competition is ready.` : `You crossed alone: all ${fmt(G.pot)} were yours. The next competition is ready.`);
     } else {
-      g.note(`You slipped on stone ${G.fell}. A new walk starts at midnight.`);
+      g.note(`You slipped on stone ${G.fell}. The next competition is ready.`);
     }
   }
 
@@ -779,7 +779,7 @@ export function openFirewalk(api) {
   function slip() {
     return run('slip', 2.6).then(() => {
       shownStone = 0;
-      banner = { text: 'Slipped! Back tomorrow', color: LOOK.slipRibbon, age: 0 };
+      banner = { text: 'Slipped! So close', color: LOOK.slipRibbon, age: 0 };
       return wait(900);
     });
   }
@@ -1137,7 +1137,7 @@ export function openFirewalk(api) {
       if (G.state === 'offer') ribbon(ctx, 'Press Start to walk', g.w / 2, by, 210, 30, ['#ffb21a', '#b05a00']);
       else if (G.state === 'running' && !busy) ribbon(ctx, shownStone ? `Stone ${shownStone} of 7` : 'Win to hop on!', g.w / 2, by, 170, 30);
       else if (G.state === 'won') ribbon(ctx, `${fmt(G.share)} coins each`, g.w / 2, by, 200, 30, ['#3ee07a', '#0a8a3a']);
-      else if (G.state === 'lost') ribbon(ctx, 'Back tomorrow', g.w / 2, by, 170, 30, LOOK.slipRibbon);
+      else if (G.state === 'lost') ribbon(ctx, 'Better luck next time', g.w / 2, by, 170, 30, LOOK.slipRibbon);
     }
     if (banner) {
       banner.age += dt;

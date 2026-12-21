@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { createAlbum } from '../meta/album.js';
 import { createRewards } from '../meta/rewards.js';
 import { defaultSave } from '../meta/save.js';
-import { ALBUM } from '../config/album.js';
+import { ALBUM, COLLECTIONS } from '../config/album.js';
 
 const NOV = new Date(2026, 10, 16, 9).getTime();
 const DEC = new Date(2026, 11, 2, 9).getTime();
@@ -94,14 +94,26 @@ test('a full set pays once, and the full album pays the grand prize once', () =>
     if (!(s === 8 && c === ALBUM.goldCard)) save.album.owned[`${s}-${c}`] = 1;
   }));
   packs = 0;
-  while (album.view(NOV).owned < 81 && packs < 3000) {
+  const first = save.album;
+  while (!first.grandPaid && packs < 3000) {
     album.openPack(NOV, true);
     packs++;
   }
-  assert.equal(album.view(NOV).owned, 81);
+  assert.equal(Object.keys(first.owned).length, 81);
+  assert.equal(first.setsPaid.length, 9);
+  // (v63) the next collection opens at once, with new plays and an empty book
+  const next = album.view(NOV);
+  assert.equal(next.owned, 0);
+  const now = COLLECTIONS[(first.edition + 1) % COLLECTIONS.length]; // (the packs above may have finished one already)
+  assert.equal(next.title, now.title);
+  assert.equal(next.last.title, COLLECTIONS[first.edition % COLLECTIONS.length].title);
+  assert.equal(next.sets[0].name, now.sets[0].name);
+  assert.equal(next.points, first.points || 0);
+  album.celebrated(NOV);
+  assert.equal(album.view(NOV).last, null);
+  assert.ok(now.sets.some((x) => x.name === album.openPack(NOV)[0].set));
   for (let i = 0; i < 20; i++) album.openPack(NOV);
-  assert.equal(rewards.tray(NOV).filter((i) => i.title === 'Album complete').length, 1);
-  assert.equal(save.album.setsPaid.length, 9);
+  assert.equal(rewards.tray(NOV).filter((i) => i.title === 'Album complete').length, first.edition + 1);
 });
 
 test('asking: once a day, a missing plain card, and it arrives from a castmate', () => {
@@ -122,7 +134,7 @@ test('a steady month finishes the album (packs, gold packs and daily asks)', () 
   // days from big wins, plus one ask a day.
   let finished = 0;
   for (let seed = 1; seed <= 40; seed++) {
-    const { album } = setup(seed);
+    const { album, rewards } = setup(seed);
     for (let day = 0; day < 28; day++) {
       const t = NOV - 15 * 86400000 + day * 86400000;
       const at = new Date(2026, 10, 1 + day, 10).getTime();
@@ -136,7 +148,7 @@ test('a steady month finishes the album (packs, gold packs and daily asks)', () 
       if (miss.length) album.ask(miss[0][0], miss[0][1], at);
       void t;
     }
-    if (album.view(new Date(2026, 10, 29, 23).getTime()).owned === 81) finished++;
+    if (rewards.tray(NOV).some((x) => x.title === 'Album complete')) finished++;
   }
   assert.ok(finished >= 30, `finished ${finished} of 40`);
 });
@@ -224,4 +236,41 @@ test('an album from before v53 starts with points for the extra copies it alread
   save.album.owned['8-7'] = 2; // 1 extra 5-star copy
   delete save.album.points;
   assert.equal(album.view(NOV).points, 2 * 1 + 5);
+});
+
+// (v63) Collections follow one another.
+test('every collection is 9 plays of 9 differently named cards', () => {
+  const names = new Set();
+  let n = 0;
+  for (const c of COLLECTIONS) {
+    assert.equal(c.sets.length, 9);
+    for (const s of c.sets) {
+      assert.equal(s.cards.length, 9, s.name);
+      assert.equal(s.stars.length, 9);
+      for (const x of [s.name, ...s.cards]) { names.add(x); n++; }
+    }
+  }
+  assert.equal(names.size, n);
+});
+
+test('an album completed before v63 rolls over with its prize; late in a month the new one runs on', () => {
+  const save = defaultSave();
+  const rewards = createRewards(() => save);
+  const album = createAlbum(() => save, rewards);
+  const owned = {};
+  ALBUM.sets.forEach((set, s) => set.cards.forEach((_, c) => { owned[`${s}-${c}`] = 1; }));
+  const late = new Date(2026, 11, 20, 23).getTime();
+  save.album = { month: '2026-12', seed: 5, opened: 90, owned, setsPaid: [0, 1, 2, 3, 4, 5, 6, 7, 8], grandPaid: true, points: 320 };
+  const v = album.view(late);
+  assert.equal(v.owned, 0);
+  assert.equal(v.points, 320);
+  assert.equal(v.endsAt, new Date(2027, 1, 1).getTime());
+  assert.equal(rewards.tray(late).filter((x) => x.title === 'Album complete').length, 1);
+  album.openPack(late);
+  const jan = new Date(2027, 0, 5).getTime();
+  assert.ok(album.view(jan).owned > 0, 'still open in January');
+  assert.equal(rewards.tray(jan).filter((x) => x.title === 'Album complete').length, 1);
+  // an unfinished one, from before v63, is left alone
+  save.album = { month: '2026-12', seed: 5, opened: 3, owned: { '0-0': 1 }, setsPaid: [], grandPaid: false };
+  assert.equal(album.view(late).owned, 1);
 });

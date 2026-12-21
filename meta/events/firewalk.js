@@ -124,7 +124,7 @@ export default {
     if (!res.won || (res.firstAttempt === false && !forgiven)) {
       d.fell = d.stone + 1;
       inst.state = 'lost';
-      return `Slipped off stone ${d.fell}: back tomorrow`;
+      return `Slipped off stone ${d.fell}`;
     }
     d.stone++;
     const crowd = walkers(inst, cfg, d.day);

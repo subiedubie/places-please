@@ -13,7 +13,10 @@ import { HOUR, DAY, addDays } from '../meta/events/calendar.js';
 const at = (y, m, d, h = 0) => new Date(y, m - 1, d, h).getTime();
 const MON = at(2026, 11, 16, 9);
 
-function setup(save = defaultSave(), rotation = ROTATION) {
+// (these tests are about a wait; without one see the end of the file)
+const WAIT = { ...ROTATION, waitHours: 3, next: null };
+
+function setup(save = defaultSave(), rotation = WAIT) {
   const rewards = createRewards(() => save);
   return { save, events: createEvents(() => save, rewards, EVENTS, rotation) };
 }
@@ -42,7 +45,7 @@ test('a finished competition stays up for the wait, then the next one comes on',
   done.done = true; done.state = 'won';
   const t1 = MON + HOUR;
   events.list(t1); // the finish is noticed here
-  const wait = ROTATION.waitHours * HOUR;
+  const wait = WAIT.waitHours * HOUR;
   let list = events.list(t1 + wait - 60000);
   assert.ok(list.some((e) => e.id === done.id), 'still shown during the wait');
   assert.equal(actives(list).length, 4);
@@ -58,7 +61,7 @@ test('a competition whose time runs out: its place is empty for the wait', () =>
   const { events } = setup();
   events.list(MON);
   const end = MON + ROTATION.activeHours * HOUR;
-  const wait = ROTATION.waitHours * HOUR;
+  const wait = WAIT.waitHours * HOUR;
   // (firewalk has its own, shorter length)
   const fw = (ROTATION.hours.firewalk ?? ROTATION.activeHours) * HOUR;
   let list = events.list(MON + fw + HOUR);
@@ -124,4 +127,42 @@ test('a save from the old calendar keeps up to 4 of its competitions, progress a
 test('turned off: the old calendar again', () => {
   const { events } = setup(defaultSave(), { ...ROTATION, enabled: false });
   assert.ok(events.list(MON).length > 7);
+});
+
+// (v63) No wait: a finished competition stays only until its ending is seen.
+test('no wait: finished ones go when seen, and the next comes on at once', () => {
+  const { save, events } = setup(defaultSave(), { ...ROTATION, waitHours: 0, next: null });
+  events.list(MON);
+  const done = Object.values(save.events.instances).find((i) => i.key === 'understage');
+  done.done = true; done.state = 'won';
+  assert.ok(events.list(MON + 5 * HOUR).some((e) => e.id === done.id), 'its ending can still be looked at');
+  assert.equal(events.clearFinished(MON + 5 * HOUR), true);
+  let list = events.list(MON + 5 * HOUR);
+  assert.ok(!list.some((e) => e.id === done.id));
+  assert.equal(actives(list).length, 4);
+  assert.ok(actives(list).map(keyOf).includes(ROTATION.pool[4]));
+  assert.equal(events.clearFinished(MON + 5 * HOUR), false);
+  // time runs out: the next is there at once
+  for (let h = 6; h < 24 * 9; h += 7) {
+    list = events.list(MON + h * HOUR);
+    assert.equal(actives(list).length, 4, `hour ${h}`);
+  }
+});
+
+test('one competition can be brought on out of turn, once', () => {
+  const { save, events } = setup(defaultSave(), { ...ROTATION, waitHours: 0, next: null });
+  events.list(MON);
+  const t = MON + 60 * HOUR; // the first fire walk (48 hours) is over
+  assert.ok(!events.list(t).map(keyOf).includes('firewalk'));
+  const bumped = setup(save, { ...ROTATION, waitHours: 0, next: { tag: 'x', key: 'firewalk' } }).events;
+  let list = bumped.list(t);
+  assert.equal(list.filter((e) => keyOf(e) === 'firewalk').length, 1);
+  assert.equal(list.find((e) => keyOf(e) === 'firewalk').state, 'offer');
+  assert.equal(actives(list).length, 5, 'nothing that was running is lost');
+  const fw = Object.values(save.events.instances).find((i) => i.key === 'firewalk');
+  fw.state = 'lost';
+  bumped.clearFinished(t + HOUR);
+  list = bumped.list(t + HOUR);
+  assert.equal(actives(list).length, 4, 'the extra place is gone');
+  assert.ok(!list.map(keyOf).includes('firewalk'), 'only once');
 });

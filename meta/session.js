@@ -271,6 +271,7 @@ export function createSession(storage, { now = () => Date.now(), names = {} } = 
     act: (id, action, t) => saved(events.act(id, action, t)),
     watch: (t) => events.watch(t),
     upcoming: (t) => events.upcoming(t), // when the next competitions come on (v43 rotation)
+    clearFinished: (t) => saved(events.clearFinished(t)), // (v63) finished ones go, the next come on
     count: (name, n, t) => saved(events.count(name, n, t)),
   };
   // The Box Office.
@@ -288,6 +289,7 @@ export function createSession(storage, { now = () => Date.now(), names = {} } = 
     active: (t) => saved(rewards.active(t)),
   };
   session.album = (t) => saved(album.view(t));
+  session.albumCelebrated = (t) => saved(album.celebrated(t));
   session.albumAsk = (s, c, t) => saved(album.ask(s, c, t));
   session.albumGive = (id, t) => saved(album.give(id, t));
   session.albumSure = (t) => saved(album.openSurePack(t)); // (v53) spend 500 card points

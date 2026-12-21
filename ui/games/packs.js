@@ -4,6 +4,7 @@
 // New cards get a NEW ribbon; gold cards shine. Then the next pack.
 //   openPacks([{ gold, cards: [{ set, setIndex, name, stars, gold, isNew, count, setHave }] }])
 import { openGame, bigText, burst, sparks, rays, backdrop, rr, ease, clamp01, lerp, TAU, GAME_FONT, HOUSE, plaque } from './kit.js';
+import { MORE_COLLECTIONS } from '../../config/collections.js';
 
 // (v59) THE PLAYBILL SCREEN'S COLORS: the light house page with a blush of
 // theatre rose; rose and gold light behind the pack. Change them here.
@@ -35,6 +36,8 @@ export const SET_LOOK = [
   { icon: '🎩', c: ['#a04ad8', '#3a0a6a'] },
   { icon: '🏮', c: ['#e04a3a', '#7a1000'] },
   { icon: '🕯️', c: ['#3a3a5a', '#0a0a1a'] },
+  // the later collections (config/collections.js), nine plays each
+  ...MORE_COLLECTIONS.flatMap((c) => c.sets.map((s) => ({ icon: s.icon, c: s.c }))),
 ];
 
 // One card face, w x h, top-left at (x, y).

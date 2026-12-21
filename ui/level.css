@@ -180,3 +180,45 @@ body:has(#screen-level:not([hidden])) {
 }
 #settings-gems { grid-template-columns: repeat(6, 1fr); gap: 5px; }
 #settings-gems .btn { padding-left: 0; padding-right: 0; min-width: 0; }
+
+/* ---- (v63) Tighter bars, so the gems never have to shrink ----
+   ui/main.js (refit) adds these one after another, only as far as the
+   level's board needs: tight-1, then tight-1 tight-2, then all three. */
+/* 1: the help line shows over the targets, everything a little smaller */
+#screen-level.tight-1 { padding-top: 18px; gap: 5px; position: relative; }
+#screen-level.tight-1 .hud { gap: 5px; }
+#screen-level.tight-1 .booster-hint { position: absolute; left: 0; right: 0; top: 74px; z-index: 3; min-height: 0; pointer-events: none; }
+#screen-level.tight-1 .booster-hint:not(:empty) { min-height: 50px; display: flex; align-items: center; justify-content: center; padding: 4px 12px 5px; border-radius: 16px; font-size: 14px; line-height: 1.2; background: #fffaf2; border: 2px solid var(--lv-gold); }
+#screen-level.tight-1 .medal { width: 68px; height: 68px; }
+#screen-level.tight-1 .medal-face { inset: 6px; }
+#screen-level.tight-1 #hud-moves { font-size: 26px; }
+#screen-level.tight-1 .targets { min-height: 54px; }
+#screen-level.tight-1 .target canvas { width: 36px; height: 36px; }
+#screen-level.tight-1 .booster { width: 56px; height: 56px; }
+#screen-level.tight-1 .booster canvas { width: 38px !important; height: 38px !important; }
+#screen-level.tight-1 .level-bottom { padding-top: 20px; }
+/* 2: the level's name moves up into the curtain, Pause and "?" beside it */
+#screen-level.tight-2 { padding-top: 0; }
+#screen-level.tight-2 .hud-round { width: 38px; height: 38px; min-width: 38px; min-height: 38px; }
+#screen-level.tight-2 #hud-level { font-size: 17px; padding: 4px 18px 6px; }
+#screen-level.tight-2 #hud-level::before, #screen-level.tight-2 #hud-level::after { height: 20px; top: 6px; }
+#screen-level.tight-2 #hud-tier { margin-top: 3px !important; font-size: 11px; padding: 0 8px 1px; }
+#screen-level.tight-2 .hud-gems { right: 46px; }
+#screen-level.tight-2 .hud-gems canvas { width: 28px; height: 28px; }
+#screen-level.tight-2 .booster-hint { top: 44px; }
+#screen-level.tight-2 .booster { width: 48px; height: 48px; border-width: 3px; }
+#screen-level.tight-2 .booster canvas { width: 33px !important; height: 33px !important; }
+#screen-level.tight-2 .booster-count { right: -9px; top: -5px; min-width: 22px; height: 22px; font: 13px/18px var(--game); padding: 0 4px; }
+#screen-level.tight-2 .level-bottom { padding-top: 18px; }
+/* 3: a low screen: Moves and targets as slim as they go */
+#screen-level.tight-3 { gap: 2px; }
+#screen-level.tight-3 .hud { gap: 2px; }
+#screen-level.tight-3 .medal { width: 50px; height: 50px; }
+#screen-level.tight-3 .medal-face { inset: 4px; }
+#screen-level.tight-3 #hud-moves { font-size: 21px; }
+#screen-level.tight-3 .medal .label { font-size: 9px; margin-top: 0; }
+#screen-level.tight-3 .targets { min-height: 44px; padding: 3px 12px; }
+#screen-level.tight-3 .target canvas { width: 32px; height: 32px; }
+#screen-level.tight-3 .target span { font-size: 16px; bottom: -4px; }
+#screen-level.tight-3 .hud-goals .hud-watch { flex-direction: row; }
+#screen-level.tight-3 .level-bottom { padding: 14px 16px 0; background-position: center 0, top; }

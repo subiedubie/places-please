@@ -5,8 +5,8 @@
 // Two kinds:
 //   ACTIVE      competitions with their own screen (the fire walk, the dig,
 //               the bullseye, races ...). At most `active` at once. Each runs
-//               until it is finished or its time is up; then its place stays
-//               empty for `waitHours` before the next one in `pool` appears.
+//               until it is finished or its time is up; then the next one in
+//               `pool` takes its place (after `waitHours`, if not 0).
 //   COLLECTORS  quiet counters that just fill up as you play levels. Each
 //               runs for its period (a month, a week, three days); when the
 //               period ends the next one in its list starts at once.
@@ -22,7 +22,13 @@ export const ROTATION = {
 
   // After an active competition is finished (won, lost, or all done), or its
   // time runs out, its place waits this many hours before the next appears.
-  waitHours: 3,
+  // 0 = no wait: a finished one goes as soon as you have seen how it ended.
+  waitHours: 0,
+
+  // Bring one competition on out of turn, once for every player: it takes an
+  // empty or finished place, or a place of its own beside the others. Change
+  // `tag` to do it again (with the same or another event); null = off.
+  next: { tag: 'v63', key: 'firewalk' },
 
   // How long an active competition runs if it is not finished first, in
   // hours. `hours` below can give one its own length.

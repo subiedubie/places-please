@@ -967,7 +967,7 @@ export const CURVE = {
     // trunks). They are not targets.
     coverFill: ['crate', 'hatbox', 'trunk'],
     maxSealedShare: 0.25, // at most this share of the cells may be cut off from falling pieces at the start
-    bigBlockMinFedSides: 4, // a big match-only block (Planter, Dovecote) needs at least this many neighbours falling pieces can refill
+    bigBlockMinFedSides: 5, // a big match-only block (Planter, Dovecote) needs at least this many neighbours falling pieces can refill
 
     // Obstacles that need a power-up to break. They are rationed.
     // (truss and ticketbooth are from batch 2; every cell they cover counts.)

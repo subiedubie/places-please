@@ -65,7 +65,9 @@ export function fedCells(cols, rows, isHole, isBarrier) {
 // Rule 4: a big block (2+ cells) that only matches can wear down (2+ 'match'
 //   hits: Planter, Dovecote) needs room around it:
 //   with only the holes on the board, at least minFedSides of its neighbours
-//   (or all of them, if it has fewer) must be reachable.
+//   must be reachable. (v63: a 2 x 2 block with fewer neighbours than that,
+//   in a corner or beside a hole, is refused: level 648 had a Planter in a
+//   corner that hardly any match could touch. Smaller ones need all of theirs.)
 export function blocksAreReachable(board, cellsOf, isHard, minFedSides) {
   const { cols, rows, isHole } = board;
   const sidesOf = (b) => {
@@ -103,7 +105,8 @@ export function blocksAreReachable(board, cellsOf, isHard, minFedSides) {
     const own = new Set(cells.map(([x, y]) => `${x},${y}`));
     const { fed } = fedCells(cols, rows, isHole, (x, y) => own.has(`${x},${y}`));
     const sides = [...sidesOf(b)];
-    if (sides.filter((k) => fed.has(k)).length < Math.min(minFedSides, sides.length)) return false;
+    const need = cells.length >= 4 ? minFedSides : Math.min(minFedSides, sides.length);
+    if (sides.filter((k) => fed.has(k)).length < need) return false;
   }
   return true;
 }

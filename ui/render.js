@@ -28,11 +28,25 @@ export function fitCanvas(canvas) {
   return { ctx, w, h };
 }
 
-// Work out where the board goes: the biggest square cells that fit,
-// centered in the canvas.
-export function layoutFor(canvasW, canvasH, cols, rows) {
+// (v63) The gems are the same size on every level: the size at which the
+// widest board (9 across) just fills the screen's width. Where the screen is
+// too low for the tallest board (11 rows) at that size, every level uses the
+// size at which that one fits. `screenH` is the height of the whole level
+// screen; CHROME is what its tightest bars take (ui/level.css, tight-3).
+const WIDEST = 9, TALLEST = 11, CHROME = 168;
+export function steadyCell(canvasW, screenH) {
+  return Math.max(8, Math.min(MAX_CELL,
+    Math.floor((canvasW - BOARD_PAD * 2) / WIDEST),
+    Math.floor((screenH - CHROME - BOARD_PAD * 2) / TALLEST)));
+}
+// The canvas height a board of `rows` needs at that size.
+export const boardHeight = (cell, rows) => cell * rows + BOARD_PAD * 2;
+
+// Work out where the board goes: the biggest square cells that fit (never
+// above `most`), centered in the canvas.
+export function layoutFor(canvasW, canvasH, cols, rows, most = MAX_CELL) {
   const cell = Math.max(8, Math.min(
-    MAX_CELL,
+    most,
     Math.floor((canvasW - BOARD_PAD * 2) / cols),
     Math.floor((canvasH - BOARD_PAD * 2) / rows),
   ));

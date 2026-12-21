@@ -1,8 +1,14 @@
-// PLAYBILL: the monthly card album. Nine plays (sets), nine cards each.
-// A new album starts on the 1st of every month.
+// PLAYBILL: the card album. Nine plays (sets), nine cards each. When every
+// card is in, the grand prize is paid and the next collection opens at once
+// (config/collections.js). One not finished ends with the month.
+import { MORE_COLLECTIONS } from './collections.js';
 
 export const ALBUM = {
+  firstTitle: 'Opening Night', // the name of the collection below (`sets`)
   title: 'Playbill',
+  // A collection opened with fewer days than this left in the month runs to
+  // the end of the next month instead.
+  minDays: 20,
 
   // How many cards a pack holds: between these two numbers.
   packSize: [3, 6],
@@ -96,3 +102,9 @@ export const ALBUM = {
     },
   ],
 };
+
+// Every collection in turn: [{ title, sets }], stars filled in from the first.
+export const COLLECTIONS = [
+  { title: ALBUM.firstTitle, sets: ALBUM.sets },
+  ...MORE_COLLECTIONS.map((c) => ({ title: c.title, sets: c.sets.map((s, i) => ({ stars: ALBUM.sets[i].stars, ...s })) })),
+];

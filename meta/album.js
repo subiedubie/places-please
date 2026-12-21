@@ -1,4 +1,6 @@
-// The card album (Playbill). One album a month: 9 sets of 9 cards; the last
+// The card album (Playbill): 9 sets of 9 cards. A finished album pays its grand
+// prize and the next collection opens at once (v63); an unfinished one ends
+// with its month. The last
 // card of each set is a gold card. Packs are drawn by seeded chance, so the
 // same save always draws the same cards. Extra copies are kept: they are what
 // you give to castmates who ask. Once a day you may ask your company for a
@@ -7,9 +9,11 @@
 // Kept in the save as:
 //   save.album = { month: '2026-11', seed, opened, owned: { 'set-card': count },
 //                  setsPaid: [set numbers], grandPaid, dry (packs in a row with no new card), points (card points),
+//                  edition (which collection: 0, 1, 2 ... they come round), endsAt,
+//                  last: { title, next, reward, shown } | null (the collection just finished, to celebrate),
 //                  ask: { s, c, at, arrivesAt, from, ok, done } | null }
-import { ALBUM } from '../config/album.js';
-import { monthAt, MINUTE, HOUR } from './events/calendar.js';
+import { ALBUM, COLLECTIONS } from '../config/album.js';
+import { monthAt, MINUTE, HOUR, DAY } from './events/calendar.js';
 import { hash, rng } from './events/util.js';
 
 // getSave: a function returning the current save object.
@@ -17,21 +21,47 @@ import { hash, rng } from './events/util.js';
 // team: meta/team.js (castmates' names and their requests), optional.
 // count: (name, n) adds to the events' running totals, optional.
 export function createAlbum(getSave, rewards, config = ALBUM, team = null, count = null) {
-  // The album for the month `now` is in; starts a new one on the 1st.
+  const collection = (a) => COLLECTIONS[(a.edition || 0) % COLLECTIONS.length];
+  // The plays of the open collection. (A test may pass its own config.)
+  const setsOf = (a) => (config === ALBUM ? collection(a).sets : config.sets);
+  // A play's number among all collections: its look and its icon frame.
+  const playNo = (a, s) => ((a.edition || 0) % COLLECTIONS.length) * ALBUM.sets.length + s;
+
+  // Open collection number `edition`.
+  function openNew(save, now, edition, last = null) {
+    const month = monthAt(now);
+    const short = month.end - now < (config.minDays || 0) * DAY;
+    save.album = {
+      month: month.key,
+      seed: edition ? hash(save.events?.seed || 0, 'album', month.key, edition) : hash(save.events?.seed || 0, 'album', month.key),
+      opened: 0,
+      owned: {},
+      setsPaid: [],
+      grandPaid: false,
+      ask: null,
+      edition,
+      // (only one opened early, after a finished one, may run over)
+      endsAt: last && short ? monthAt(month.end).end : month.end,
+      last,
+    };
+  }
+
+  // The open album; starts the next when this one is complete or its time is up.
   function book(now) {
     const save = getSave();
-    const month = monthAt(now);
-    if (!save.album || typeof save.album !== 'object' || save.album.month !== month.key) {
-      save.album = {
-        month: month.key,
-        seed: hash(save.events?.seed || 0, 'album', month.key),
-        opened: 0,
-        owned: {},
-        setsPaid: [],
-        grandPaid: false,
-        ask: null,
-      };
-    }
+    const old = save.album;
+    const real = old && typeof old === 'object' && old.month;
+    if (!real) openNew(save, now, 0);
+    else if (old.grandPaid) {
+      const title = collection(old).title;
+      // An album finished before v63 only left its prize among the others in
+      // the tray, with no moment of its own: it gets its moment now.
+      if (old.edition === undefined && !(save.rewards?.items || []).some((x) => x.title === 'Album complete')) {
+        rewards.add(config.grandPrize, 'Album complete', config.title, now);
+      }
+      openNew(save, now, (old.edition || 0) + 1, { title, reward: config.grandPrize, shown: false });
+      save.album.points = old.points || 0;
+    } else if (old.endsAt ? now >= old.endsAt : old.month !== monthAt(now).key) openNew(save, now, (old.edition || 0) + 1);
     const a = save.album;
     if (!a.owned || typeof a.owned !== 'object') a.owned = {};
     if (!Array.isArray(a.setsPaid)) a.setsPaid = [];
@@ -47,7 +77,7 @@ export function createAlbum(getSave, rewards, config = ALBUM, team = null, count
   const cardId = (s, c) => `${s}-${c}`;
   const isGold = (c) => c === config.goldCard;
   const have = (a, s, c) => a.owned[cardId(s, c)] || 0;
-  const setDone = (a, s) => config.sets[s].cards.every((_, c) => have(a, s, c) > 0);
+  const setDone = (a, s) => setsOf(a)[s].cards.every((_, c) => have(a, s, c) > 0);
 
   function add(a, s, c, now) {
     a.owned[cardId(s, c)] = have(a, s, c) + 1;
@@ -57,16 +87,16 @@ export function createAlbum(getSave, rewards, config = ALBUM, team = null, count
 
   // Pay any set finished, and the album if it is complete (once each).
   function payFinished(a, now) {
-    config.sets.forEach((set, s) => {
+    setsOf(a).forEach((set, s) => {
       if (setDone(a, s) && !a.setsPaid.includes(s)) {
         a.setsPaid.push(s);
         rewards.add(config.setReward, `${set.name} complete`, config.title, now);
         // (v52) A finished set also gives you its frame for your icon, kept
         // for good (the album starts again each month; frames do not).
-        if (team && team.addFrame) team.addFrame(s, now);
+        if (team && team.addFrame) team.addFrame(playNo(a, s), now);
       }
     });
-    if (!a.grandPaid && config.sets.every((_, s) => setDone(a, s))) {
+    if (!a.grandPaid && setsOf(a).every((_, s) => setDone(a, s))) {
       a.grandPaid = true;
       rewards.add(config.grandPrize, 'Album complete', config.title, now);
     }
@@ -77,7 +107,7 @@ export function createAlbum(getSave, rewards, config = ALBUM, team = null, count
   // onlyMissing: draw only from the cards you do not have yet.
   function draw(a, r, weights, goldOnly, onlyMissing = false) {
     const pool = [];
-    config.sets.forEach((set, s) => set.stars.forEach((stars, c) => {
+    setsOf(a).forEach((set, s) => set.stars.forEach((stars, c) => {
       if (goldOnly ? !isGold(c) : isGold(c)) return;
       if (onlyMissing && have(a, s, c)) return;
       pool.push({ s, c, stars });
@@ -98,15 +128,15 @@ export function createAlbum(getSave, rewards, config = ALBUM, team = null, count
 
   function cardOut(a, s, c, isNew) {
     return {
-      setIndex: s,
+      setIndex: playNo(a, s),
       cardIndex: c,
-      set: config.sets[s].name,
-      name: config.sets[s].cards[c],
-      stars: config.sets[s].stars[c],
+      set: setsOf(a)[s].name,
+      name: setsOf(a)[s].cards[c],
+      stars: setsOf(a)[s].stars[c],
       gold: isGold(c),
       isNew,
       count: have(a, s, c),
-      setHave: config.sets[s].cards.filter((_, k) => have(a, s, k) > 0).length,
+      setHave: setsOf(a)[s].cards.filter((_, k) => have(a, s, k) > 0).length,
     };
   }
 
@@ -118,11 +148,11 @@ export function createAlbum(getSave, rewards, config = ALBUM, team = null, count
     return plain[Math.floor(pick * plain.length) % plain.length];
   }
 
-  const plainMissing = (a) => config.sets.some((set, s) => set.cards.some((_, c) => !isGold(c) && !have(a, s, c)));
-  const goldMissing = (a) => config.sets.some((set, s) => !have(a, s, config.goldCard));
+  const plainMissing = (a) => setsOf(a).some((set, s) => set.cards.some((_, c) => !isGold(c) && !have(a, s, c)));
+  const goldMissing = (a) => setsOf(a).some((set, s) => !have(a, s, config.goldCard));
   const missingAny = (a) => plainMissing(a) || goldMissing(a);
   // Card points you already had from extra copies, for albums begun before v53.
-  const extraStars = (a) => config.sets.reduce((sum, set, s) => sum + set.stars.reduce((t, st, c) => t + Math.max(0, have(a, s, c) - 1) * st, 0), 0);
+  const extraStars = (a) => setsOf(a).reduce((sum, set, s) => sum + set.stars.reduce((t, st, c) => t + Math.max(0, have(a, s, c) - 1) * st, 0), 0);
 
   // One pack. kind: 'plain', 'gold' (from the big wins) or 'sure' (bought
   // with card points).
@@ -213,14 +243,21 @@ export function createAlbum(getSave, rewards, config = ALBUM, team = null, count
       return true;
     },
 
+    // The finished collection has been celebrated on the screen.
+    celebrated(now) {
+      const a = book(now);
+      if (a.last) a.last.shown = true;
+    },
+
     // The album as the screens show it (AlbumView in docs/EVENTS.md, plus
     // copies, gold cards, your request and your castmates' requests).
     view(now) {
       const a = book(now);
       let owned = 0;
       let total = 0;
-      const sets = config.sets.map((set, s) => ({
+      const sets = setsOf(a).map((set, s) => ({
         name: set.name,
+        look: playNo(a, s),
         cards: set.cards.map((name, c) => {
           const n = have(a, s, c);
           total++;
@@ -232,7 +269,7 @@ export function createAlbum(getSave, rewards, config = ALBUM, team = null, count
       }));
       const canAskAt = a.ask ? a.ask.at + config.requestHours * HOUR : 0;
       const ask = a.ask ? {
-        set: a.ask.s, card: a.ask.c, name: config.sets[a.ask.s].cards[a.ask.c],
+        set: a.ask.s, card: a.ask.c, name: setsOf(a)[a.ask.s].cards[a.ask.c],
         from: a.ask.from, arrivesAt: a.ask.arrivesAt,
         state: !a.ask.done ? 'waiting' : a.ask.ok ? 'arrived' : 'none',
       } : null;
@@ -240,12 +277,13 @@ export function createAlbum(getSave, rewards, config = ALBUM, team = null, count
         const [s, c] = requestedCard(q.pick);
         return {
           id: q.id, member: q.member.name, avatar: q.member.avatar,
-          set: s, card: c, name: config.sets[s].cards[c], stars: config.sets[s].stars[c],
+          set: s, card: c, name: setsOf(a)[s].cards[c], stars: setsOf(a)[s].stars[c],
           canGive: have(a, s, c) >= 2, closesAt: q.closesAt,
         };
       }) : [];
       return {
-        month: a.month, sets, owned, total, grandPrize: config.grandPrize, endsAt: monthAt(now).end,
+        month: a.month, sets, owned, total, grandPrize: config.grandPrize, endsAt: a.endsAt || monthAt(now).end,
+        title: collection(a).title, last: a.last && !a.last.shown ? a.last : null,
         ask, canAskAt, askHours: config.requestHours, asks,
         points: a.points || 0, sureCost: config.sureCost, canSure: (a.points || 0) >= config.sureCost && missingAny(a),
       };

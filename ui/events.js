@@ -23,6 +23,7 @@ import { drawArt, hasArt } from './art.js';
 import { picture } from './shop.js'; // (v55) atlas pictures for Home's tab bar
 import { drawEventIcon, eventColors } from './eventicons.js'; // the round picture badges
 import { theme } from '../config/theme.js';
+import { COLLECTIONS } from '../config/album.js';
 import { GAMES, useRewardChips } from './games/index.js'; // the side games' own play screens
 import { runShows } from './games/autoshow.js'; // after a level: the side games that moved
 import { pickShows, autoShowOn } from '../meta/autoshow.js';
@@ -901,7 +902,7 @@ export function createEvents(session, onChange) {
     const open = ev && ev.game && GAMES[ev.game.kind];
     if (!open) return null;
     closeSheet();
-    return open({
+    const screen = open({
       id,
       view: () => getDetail(id, now()),
       act: (action) => safe(() => session.events.act(id, action, now()), null),
@@ -909,6 +910,16 @@ export function createEvents(session, onChange) {
       changed,
       session,
     }) || null;
+    // (v63) Opened from Home: if it was finished in there, closing it brings
+    // the next competition on. (After a level, main.js does that.)
+    if (screen && !play) {
+      const close = screen.close;
+      screen.close = (reason) => {
+        close(reason);
+        setTimeout(() => { if (!$('screen-home').hidden && !document.querySelector('.mg')) { changed(); popNew(); } }, 0);
+      };
+    }
+    return screen;
   }
 
   // THE AUTO-SHOW: after a level, open the screens of the side games it
@@ -1370,7 +1381,8 @@ export function createEvents(session, onChange) {
           ? 'Tap a frame to wear it. Finish more plays in the Playbill album to earn more.'
           : 'Finish a play in the Playbill album (all nine cards) to earn its frame.'));
         const frow = h('div', 'ev-avatars ev-frame-row');
-        const plays = list(safe(() => getAlbum(t)?.sets, [])).map((x) => x.name);
+        const plays = COLLECTIONS.flatMap((c) => c.sets.map((x) => x.name));
+        const open = new Set(list(safe(() => getAlbum(t)?.sets, [])).map((x) => x.look));
         const none = h('button', 'ev-avatar-btn ev-frame-btn' + (team.frame === null || team.frame === undefined ? ' on' : ''));
         none.type = 'button';
         none.setAttribute('aria-label', 'No frame');
@@ -1379,6 +1391,7 @@ export function createEvents(session, onChange) {
         frow.appendChild(none);
         for (let k = 0; k < SET_LOOK.length; k++) {
           const got = earned.includes(k);
+          if (!got && !open.has(k)) continue; // (a collection not open now)
           const b = h('button', 'ev-avatar-btn ev-frame-btn' + (team.frame === k ? ' on' : '') + (got ? '' : ' locked'));
           b.type = 'button';
           b.setAttribute('aria-label', (plays[k] || `Play ${k + 1}`) + (got ? '' : ', not earned yet'));
@@ -1567,6 +1580,7 @@ export function createEvents(session, onChange) {
           return TEXT.album;
         }
         const top = h('div', 'ev-top');
+        if (album.title) top.appendChild(heading(`Collection: ${album.title}`));
         const meta = h('div', 'ev-meta');
         meta.appendChild(h('span', 'ev-summary', `${num(album.owned)}/${num(album.total)} cards`));
         if (album.endsAt !== null && album.endsAt !== undefined) meta.appendChild(countdown(album.endsAt, 'Ends in ', 'ev-time strong'));
@@ -1591,7 +1605,7 @@ export function createEvents(session, onChange) {
         const grid = h('div', 'ev-grid ev-setgrid');
         list(album.sets).forEach((set, i) => {
           const have = ownedIn(set);
-          const look = SET_LOOK[i % SET_LOOK.length];
+          const look = SET_LOOK[(set.look ?? i) % SET_LOOK.length];
           const cell = h('button', 'ev-settile' + (set.done ? ' done' : ''));
           cell.type = 'button';
           cell.style.setProperty('--a', look.c[0]);
@@ -1612,6 +1626,56 @@ export function createEvents(session, onChange) {
         return TEXT.album;
       },
     });
+  }
+
+  // (v63) A finished collection's moment: the prize, then the next one opens.
+  function celebrateAlbum() {
+    const last = getAlbum(now())?.last;
+    if (!last) return false;
+    openSheet({
+      cls: 'album-sheet',
+      render(body, t) {
+        const album = getAlbum(t);
+        body.appendChild(artPic('chest-open', 110));
+        body.appendChild(heading(`You found all ${num(album.total)} cards!`));
+        body.appendChild(h('p', 'note', `"${last.title}" is complete. Your grand prize:`));
+        body.appendChild(renderReward(last.reward, 30));
+        body.appendChild(h('p', 'note', `The next collection, "${album.title}", is open now: nine new plays, nine new frames.`));
+        const b = h('button', 'btn primary', 'Collect and start the next');
+        b.type = 'button';
+        b.onclick = () => {
+          const item = getTray(now()).find((x) => x.title === 'Album complete');
+          if (item) safe(() => session.rewards.claim(item.id, now()), null);
+          safe(() => session.albumCelebrated(now()), null);
+          changed();
+          openAlbum();
+        };
+        body.appendChild(b);
+        return 'Bravo!';
+      },
+    });
+    return true;
+  }
+
+  // (v63) Home is up after a level or at the start: show a finished
+  // collection, or open a competition that is waiting for its Start (once
+  // each), so nothing new sits there unseen.
+  let popTimer = 0;
+  function popNew(tries = 20) {
+    clearTimeout(popTimer);
+    popTimer = setTimeout(() => {
+      if ($('screen-home').hidden) return;
+      if (document.querySelector('.mg, .ev-back:not([hidden]), .overlay:not([hidden]), .help-card:not([hidden])')) { if (tries > 0) popNew(tries - 1); return; }
+      if (celebrateAlbum()) return;
+      const set = session.save.settings || (session.save.settings = {});
+      const seen = Array.isArray(set.offersSeen) ? set.offersSeen : [];
+      const key = (e) => `${e.id} ${new Date(now()).toDateString()}`; // (a Fire Walk is new each day)
+      const ev = getEvents(now()).find((e) => e.state === 'offer' && e.game && GAMES[e.game.kind] && !seen.includes(key(e)));
+      if (!ev) return;
+      set.offersSeen = [...seen, key(ev)].slice(-12);
+      safe(() => session.saveNow(), null);
+      playGame(ev.id);
+    }, 900);
   }
 
   // The nine cards of one set.
@@ -1635,7 +1699,7 @@ export function createEvents(session, onChange) {
         const grid = h('div', 'ev-cardgrid');
         list(set.cards).forEach((card, k) => {
           const cell = h('div', 'ev-cardcell');
-          cell.appendChild(cardPic(card, index, 96));
+          cell.appendChild(cardPic(card, set.look ?? index, 96));
           if (card.count > 1) cell.appendChild(h('span', 'ev-copies', `×${card.count}`));
           if (!card.owned && !card.gold && canAsk) {
             const b = h('button', 'btn quiet ev-askbtn', 'Request');
@@ -1760,5 +1824,5 @@ export function createEvents(session, onChange) {
     mount.append(seg, h('p', 'note', TEXT.rivalsNote));
   }
 
-  return { home, snapshot, autoShow, openRound, level, results, resultsInto, settings, openTray, openAlbum, openDetail, openLives, openTeam, closeSheet, renderReward, openSheet, refreshSheet: () => drawSheet(false) };
+  return { popNew, home, snapshot, autoShow, openRound, level, results, resultsInto, settings, openTray, openAlbum, openDetail, openLives, openTeam, closeSheet, renderReward, openSheet, refreshSheet: () => drawSheet(false) };
 }

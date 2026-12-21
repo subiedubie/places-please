@@ -201,7 +201,8 @@ export function createEvents(getSave, rewards, events = EVENTS, rotation = ROTAT
     const rot = ev.rot;
     const n = Math.max(0, R.active | 0);
     while (rot.slots.length < n) rot.slots.push({ id: null, endsAt: null, doneAt: null, freeAt: 0 });
-    if (rot.slots.length > n) rot.slots.length = n;
+    // (an extra place, from R.next, goes when its competition is over)
+    rot.slots = rot.slots.filter((sl, i) => i < n || (sl.extra && sl.id));
     const pool = (R.pool || []).filter((k) => events[k] && MECHANICS[events[k].type]);
     if (first) {
       // A save from before the rotation: keep the competitions it was
@@ -230,6 +231,21 @@ export function createEvents(getSave, rewards, events = EVENTS, rotation = ROTAT
       if (!collectorIds.has(inst.slotId) && !placed.has(inst.id)) delete ev.instances[inst.id];
     }
     const running = () => new Set(Object.values(ev.instances).map((i) => i.key));
+    // One competition asked for out of turn (config/rotation.js, next).
+    const want = R.next;
+    if (want && rot.nextTag !== want.tag && pool.includes(want.key)) {
+      rot.nextTag = want.tag;
+      const live = Object.values(ev.instances).find((i) => i.key === want.key);
+      if (!first && (!live || finished(live))) {
+        const over = (sl) => sl.id && ev.instances[sl.id] && finished(ev.instances[sl.id]);
+        let sl = live ? rot.slots.find((x) => x.id === live.id) : rot.slots.find((x) => !x.id) || rot.slots.find(over);
+        if (!sl) { sl = { id: null, endsAt: null, doneAt: null, freeAt: 0, extra: true }; rot.slots.push(sl); }
+        if (sl.id) delete ev.instances[sl.id];
+        const end = now + (R.hours?.[want.key] ?? R.activeHours) * HOUR;
+        const made = beginKey(ev, want.key, `active-${rot.slots.indexOf(sl)}`, now, end, now);
+        sl.id = made ? made.id : null; sl.endsAt = made ? end : null; sl.doneAt = null;
+      }
+    }
     rot.slots.forEach((sl, i) => {
       const inst = sl.id ? ev.instances[sl.id] : null;
       if (sl.id && !inst) {
@@ -238,14 +254,15 @@ export function createEvents(getSave, rewards, events = EVENTS, rotation = ROTAT
         sl.id = null; sl.doneAt = null; sl.endsAt = null;
       } else if (inst) {
         if (finished(inst) && !sl.doneAt) sl.doneAt = now;
-        if (sl.doneAt && now >= sl.doneAt + wait) {
+        // (with no wait it stays until clearFinished: its ending is shown first)
+        if (sl.doneAt && wait > 0 && now >= sl.doneAt + wait) {
           // finished, and the wait is over: put it away, the next comes on
           delete ev.instances[inst.id];
           sl.freeAt = sl.doneAt + wait;
           sl.id = null; sl.doneAt = null; sl.endsAt = null;
         }
       }
-      if (!sl.id && now >= (sl.freeAt || 0) && pool.length) {
+      if (!sl.id && !sl.extra && now >= (sl.freeAt || 0) && pool.length) {
         const on = running();
         for (let j = 1; j <= pool.length; j++) {
           const k = (rot.cursor + j + pool.length) % pool.length;
@@ -262,6 +279,24 @@ export function createEvents(getSave, rewards, events = EVENTS, rotation = ROTAT
     });
   }
 
+  // The player has seen how the finished competitions ended: put them away
+  // and bring on the next ones now (only when there is no wait). Returns
+  // true if anything changed.
+  function clearFinished(now) {
+    if (!rotating || rotation.waitHours > 0) return false;
+    const ev = sync(now);
+    let any = false;
+    for (const sl of ev.rot.slots) {
+      const inst = sl.id && ev.instances[sl.id];
+      if (!inst || !finished(inst)) continue;
+      delete ev.instances[inst.id];
+      sl.id = null; sl.doneAt = null; sl.endsAt = null; sl.freeAt = now;
+      any = true;
+    }
+    if (any) sync(now);
+    return any;
+  }
+
   // When the next competition comes on, for each empty or finished place:
   // [{ at }] (the screens may show "Next one in 2h").
   function upcoming(now) {
@@ -269,6 +304,7 @@ export function createEvents(getSave, rewards, events = EVENTS, rotation = ROTAT
     if (!rotating || !ev.rot) return [];
     const wait = Math.max(0, rotation.waitHours || 0) * HOUR;
     return ev.rot.slots
+      .filter((sl) => !sl.extra)
       .map((sl) => (!sl.id ? sl.freeAt : sl.doneAt ? sl.doneAt + wait : null))
       .filter((t) => t !== null && t > now)
       .map((at) => ({ at }));
@@ -395,6 +431,7 @@ export function createEvents(getSave, rewards, events = EVENTS, rotation = ROTAT
     onLevel(result) {
       const now = result.now;
       rewards.takeFresh(); // only rewards from this level are reported
+      clearFinished(now); // anything finished before this level makes room
       const ev = sync(now);
       const res = { ...result, tally: result.tally || { cleared: [], made: {}, fired: {} } };
       const eventLines = [];
@@ -449,6 +486,8 @@ export function createEvents(getSave, rewards, events = EVENTS, rotation = ROTAT
 
     // When the next competitions come on: [{ at }] (rotation only).
     upcoming,
+
+    clearFinished,
 
     // Is the Season's gold row open now? (lives up to 8)
     passGold(now) {
