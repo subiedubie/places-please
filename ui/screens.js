@@ -4,7 +4,7 @@
 // What happens when a button is pressed is decided in ui/main.js.
 
 import { drawTargetIcon, drawPowerIcon } from './render.js';
-import { drawArt } from './art.js';
+import { drawArt, currentGems } from './art.js';
 import { updateWatch } from './watch.js'; // the live side-game counter
 import { ECONOMY } from '../config/economy.js';
 import { nameFor } from '../config/help.js';
@@ -192,7 +192,7 @@ export function createScreens(theme) {
 
     // Build the target chips once per level; after that only the numbers change.
     // (A target is either a piece color or an obstacle kind.)
-    const key = game.level.n + ':' + game.targets
+    const key = currentGems() + ':' + game.level.n + ':' + game.targets
       .map((t) => (typeof t.block === 'string' ? 'b-' + t.block : 'c-' + t.color)).join(',');
     const box = $('hud-targets');
     if (key !== targetKey) {

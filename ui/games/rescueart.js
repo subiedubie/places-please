@@ -6,6 +6,7 @@
 // ui/games/rescue.js draws its older flat version instead.
 import { PPU, RESCUE_FRAMES as F } from '../../art/rescue.js';
 import { VIOLINIST as V, STAGE } from '../../art/violinist.js';
+import { FIRE_STAGES } from '../../art/rescue-fire.js';
 
 // One Blender unit is this many of the screen's units (`u`): she sits about
 // 120 units tall in the scenes' own measure, and 3 Blender units tall.
@@ -35,12 +36,15 @@ const SWAY = 0.022;      // how far she sways while she plays (radians)
 const FLOOR_SHARE = 0.78; // her floor sits this far down the scene; the pit shows below
 let painted = null;
 let stagePic = null;
+let firePic = null;
 function loadPainted() {
   if (painted || typeof Image === 'undefined') return;
   painted = new Image();
   painted.src = new URL('../../art/violinist.webp', import.meta.url).href;
   stagePic = new Image();
   stagePic.src = new URL('../../art/rescue-stage.webp', import.meta.url).href;
+  firePic = new Image();
+  firePic.src = new URL('../../art/rescue-fire.webp', import.meta.url).href;
 }
 const ok = (img) => Boolean(img && img.complete && img.naturalWidth);
 export const paintedReady = () => ok(painted) && ok(stagePic);
@@ -52,11 +56,83 @@ export function paintedLayout(R) {
   return { floorY, u };
 }
 
+// How big the painted stage is drawn (k) and where its corner is, to cover R
+// with its floor on floorY.
+function stageFit(R, floorY) {
+  const W = STAGE.w, H = STAGE.h, fy = STAGE.floor * H;
+  const k = Math.max(R.w / W, (floorY - R.y) / fy, (R.y + R.h - floorY) / (H - fy));
+  return { k, x: R.x + (R.w - W * k) / 2, y: floorY - fy * k };
+}
+
+// ---- v61: the curtain really burning (art/rescue-fire.webp): the painted
+// stage repainted in three stages of fire, two paintings of each. Which
+// stage shows follows the danger; the two paintings swap softly, and the
+// flames alone are drawn again on top, rippling upward, so it flickers. ----
+const FIRE_IN = [[0, 0.06], [0.22, 0.42], [0.62, 0.86]]; // the danger at which each stage starts to show, and is fully there
+const SWAP_S = 0.34;      // seconds from one painting to the other
+const RIPPLE = 5;         // how far the flames ripple sideways (stage pixels)
+const STRIP = 14;         // height of the slices that ripple (sheet pixels)
+export const fireReady = () => paintedReady() && ok(firePic);
+// d: the danger 0..1; amount: 1 burning, fading to 0 as it is put out.
+export function drawCurtainFire(ctx, R, floorY, d, t, amount = 1, still = false) {
+  if (!fireReady() || amount <= 0) return false;
+  const { k, x, y } = stageFit(R, floorY);
+  const shows = FIRE_IN.map(([a, b]) => Math.max(0, Math.min(1, (d - a) / (b - a || 1))));
+  // The biggest stage showing, and the one under it while it grows in.
+  let top = 0;
+  for (let i = 0; i < shows.length; i++) if (shows[i] > 0) top = i;
+  const beat = still ? 0 : t / SWAP_S;
+  const mix = still ? 0 : 0.5 - 0.5 * Math.cos(beat * Math.PI);
+  ctx.save();
+  for (let i = Math.max(0, top - 1); i <= top; i++) {
+    const [a, b] = FIRE_STAGES[i];
+    const show = (i === 0 ? Math.max(0.55, shows[0]) : shows[i]) * amount;
+    piece(a, show);
+    piece(b, show * mix);
+    if (still) continue;
+    ctx.globalCompositeOperation = 'lighter';
+    ripple(a, show * (0.34 + 0.14 * Math.sin(t * 11)) * (1 - mix), i);
+    ripple(b, show * (0.34 + 0.14 * Math.sin(t * 13 + 2)) * mix, i + 5);
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  ctx.restore();
+  return true;
+
+  function piece(f, alpha) {
+    if (alpha <= 0.01) return;
+    ctx.globalAlpha = Math.min(1, alpha);
+    const [sx, sy, w, h] = f.at;
+    ctx.drawImage(firePic, sx, sy, w, h, x + f.on[0] * k, y + f.on[1] * k, f.on[2] * k, f.on[3] * k);
+  }
+  function ripple(f, alpha, seed) {
+    if (alpha <= 0.01) return;
+    ctx.globalAlpha = Math.min(1, alpha);
+    const [, , w, h] = f.at;
+    const [sx, sy] = f.hot;
+    const m = f.on[3] / h; // stage pixels per sheet pixel
+    for (let v = 0; v < h; v += STRIP) {
+      const n = Math.min(STRIP, h - v);
+      const dx = Math.sin(v * 0.045 + t * 9 + seed) * RIPPLE + Math.sin(v * 0.11 + t * 15) * RIPPLE * 0.4;
+      const dy = -4 - 5 * Math.sin(t * 6 + seed);
+      ctx.drawImage(firePic, sx, sy + v, w, n, x + (f.on[0] + dx) * k, y + (f.on[1] + v * m + dy) * k, f.on[2] * k, n * m * k + 0.5);
+    }
+  }
+}
+// Where embers start for danger d: a random spot in the fire, on the screen.
+export function emberSpot(R, floorY, d) {
+  const { k, x, y } = stageFit(R, floorY);
+  const i = d > FIRE_IN[2][0] ? 2 : d > FIRE_IN[1][0] ? 1 : 0;
+  const [bx, by, bw, bh] = FIRE_STAGES[i][0].on;
+  // (the fire is an upside-down L: up the left curtain, then along the top)
+  const along = i > 0 && Math.random() < 0.5;
+  return along ? { x: x + (bx + Math.random() * bw * 0.9) * k, y: y + (by + bh * 0.2) * k }
+    : { x: x + (bx + Math.random() * Math.min(bw, 190)) * k, y: y + (by + Math.random() * bh) * k };
+}
+
 // The painted stage, covering R, its floor on floorY.
 function drawPaintedStage(ctx, R, floorY) {
   const W = STAGE.w, H = STAGE.h, fy = STAGE.floor * H;
-  const k = Math.max(R.w / W, (floorY - R.y) / fy, (R.y + R.h - floorY) / (H - fy));
-  const x = R.x + (R.w - W * k) / 2;
+  const { k, x } = stageFit(R, floorY);
   ctx.drawImage(stagePic, x, floorY - fy * k, W * k, H * k);
 }
 

@@ -4,7 +4,7 @@
 // To publish an update:
 //   1. run `node tools/update-sw-list.js` (rewrites the list below)
 //   2. raise the version number in CACHE (v1 -> v2 -> ...)
-const CACHE = 'places-please-v60';
+const CACHE = 'places-please-v61';
 
 // The list between the two markers is written by tools/update-sw-list.js.
 // Do not edit it by hand.
@@ -15,11 +15,18 @@ const FILES = [
   './art/atlas.webp',
   './art/dig.js',
   './art/dig.webp',
+  './art/firewalk-bg.webp',
+  './art/firewalk.js',
+  './art/firewalk.webp',
   './art/fonts/lilita-one-OFL.txt',
   './art/fonts/lilita-one.woff2',
   './art/fonts/limelight-OFL.txt',
   './art/fonts/limelight.woff2',
+  './art/gemsets.js',
+  './art/gemsets.webp',
   './art/home-front.webp',
+  './art/rescue-fire.js',
+  './art/rescue-fire.webp',
   './art/rescue-stage.webp',
   './art/rescue.js',
   './art/rescue.webp',

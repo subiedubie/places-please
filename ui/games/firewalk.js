@@ -11,6 +11,78 @@ import {
   ease, clamp01, lerp, TAU, HOUSE,
 } from './kit.js';
 import { addPicture } from '../eventicons.js';
+import { WALK_ART as A } from '../../art/firewalk.js';
+
+// v61: the painted pictures (tools/art/pack_firewalk.py). Until they have
+// loaded, the older drawn shapes below stand in for them.
+let sheet = null;
+let runway = null;
+function loadArt() {
+  if (sheet || typeof Image === 'undefined') return;
+  sheet = new Image();
+  sheet.src = new URL('../../art/firewalk.webp', import.meta.url).href;
+  runway = new Image();
+  runway.src = new URL('../../art/firewalk-bg.webp', import.meta.url).href;
+}
+const ready = (img) => !!img && img.complete && img.naturalWidth > 0;
+const painted = () => ready(sheet) && ready(runway);
+// Where things are in the runway picture, as parts of its height: the curtain
+// ends, the far deck ends (the coals start), the near ledge starts.
+const CUT = [0, 0.155, 0.225, 0.892, 1];
+
+// A painted walker, feet on (x, y); `s` is about the piggy's height.
+function paintWalker(ctx, kind, x, y, s, o = {}) {
+  const b = A[kind] || A.piggy;
+  if (!ready(sheet)) { drawWalker(ctx, kind, x, y, s, o); return; }
+  const { sx = 1, sy = 1, dizzy = 0, t = 0, sooty = 0 } = o;
+  const k = s / A.piggy[3];
+  const w = b[2] * k;
+  const h = b[3] * k;
+  ctx.save();
+  ctx.translate(x, y);
+  if (dizzy > 0) ctx.rotate(Math.sin(t * 5) * 0.06);
+  ctx.scale(sx, sy);
+  ctx.drawImage(sheet, b[0], b[1], b[2], b[3], -w / 2, -h, w, h);
+  if (sooty > 0) {
+    ctx.fillStyle = `rgba(40,34,34,${0.4 * sooty})`;
+    for (const [a, c, d] of [[-0.2, 0.3, 0.09], [0.2, 0.62, 0.07], [0.06, 0.22, 0.06]]) { ctx.beginPath(); ctx.arc(s * a, -s * c, s * d, 0, TAU); ctx.fill(); }
+  }
+  ctx.restore();
+  if (dizzy > 0) {
+    ctx.save();
+    ctx.globalAlpha *= Math.min(1, dizzy);
+    for (let i = 0; i < 3; i++) {
+      const a = t * 4 + (i * TAU) / 3;
+      star(ctx, x + Math.cos(a) * s * 0.42, y - s * sy * 1.02 + Math.sin(a) * s * 0.12, s * 0.1, '#ffe070');
+    }
+    ctx.restore();
+  }
+}
+
+// A painted stone; (x, y) is the middle of its flat top, w its width.
+function paintStone(ctx, x, y, w, crossed, pulse, seed) {
+  if (!ready(sheet)) { stoneRock(ctx, x, y, w, crossed, pulse, seed); return; }
+  const k = w / A.stone[2];
+  const b = crossed ? A.gold : A.stone;
+  const bottom = y + A.stone[3] * k * 0.6;
+  const gl = ctx.createRadialGradient(x, bottom - w * 0.14, w * 0.2, x, bottom - w * 0.14, w * 0.68);
+  gl.addColorStop(0, 'rgba(255,140,40,.75)');
+  gl.addColorStop(1, 'rgba(255,90,0,0)');
+  ctx.fillStyle = gl;
+  ctx.fillRect(x - w * 0.7, y - w * 0.5, w * 1.4, w * 1.3);
+  if (pulse > 0) {
+    ctx.fillStyle = `rgba(255,236,150,${0.35 + 0.5 * pulse})`;
+    ctx.beginPath();
+    ctx.ellipse(x, y + w * 0.06, w * (0.53 + 0.04 * pulse), w * (0.33 + 0.03 * pulse), 0, 0, TAU);
+    ctx.fill();
+  }
+  // the painted gold stone is a little narrower: draw both the same width
+  const h = b[3] * (w / b[2]);
+  ctx.save();
+  if (seed % 3 === 0) { ctx.translate(x, 0); ctx.scale(-1, 1); ctx.translate(-x, 0); }
+  ctx.drawImage(sheet, b[0], b[1], b[2], b[3], x - w / 2, bottom - h, w, h);
+  ctx.restore();
+}
 
 // v59: the screen's colors in one place. A light warm big top: pale rose and
 // cream tent stripes, a light wood stage floor, and a bed of glowing coals
@@ -327,7 +399,6 @@ function timeLeft(ms) {
   return h > 0 ? `${h}h ${String(m % 60).padStart(2, '0')}m` : `${m}m`;
 }
 const DOT_COLORS = ['#ff4f7a', '#3a9bff', '#18c060', '#ffb21a', '#a64bff', '#ff8412', '#0fb4d0', '#ffe070'];
-const ZIG = [-0.5, 0.45, -0.38, 0.55, -0.45, 0.3, -0.12];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 // How long the walker crouches at the edge before each jump (it jumps by
 // itself; thousandths of a second).
@@ -339,11 +410,13 @@ function paintCoinChip(c, cx, cy, s) { coin(c, cx, cy, s * 0.4); }
 export function openFirewalk(api) {
   let v = api.view();
   if (!v || !v.game) return null;
+  loadArt();
   const g = openGame({ title: v.title, top: LOOK.pageTop, bottom: LOOK.pageBottom });
   const fx = [];
   const words = [];
   const embers = [];
-  let bg = null; // the big top and the pit, drawn once per size
+  let bg = null; // the theatre and the coals, drawn once per size
+  let bgPainted = false; // bg was made from the painted picture
   const L = {};
 
   // What is on screen (it lags the rules while animations play).
@@ -368,20 +441,106 @@ export function openFirewalk(api) {
     const H = g.h;
     L.hudY = 8;
     L.hudH = 70;
-    L.farY = L.hudY + L.hudH + Math.min(80, H * 0.11);
+    // the tub on the far deck, below the counters
+    L.tubW = Math.min(W * 0.3, 150);
+    L.tubH = (L.tubW * A.tub[3]) / A.tub[2];
+    L.farY = L.hudY + L.hudH + 52 + L.tubH;
     L.nearY = H - 54;
-    L.stoneW = Math.min(W * 0.22, 92);
-    L.amp = Math.min(W * 0.3, 150);
-    L.spots = [];
-    // 0 = the near shore, 1..7 the stones, 8 = the far side.
-    for (let i = 0; i <= 8; i++) {
-      const d = i / 8;
-      const k = i === 8 ? 1 : ease.out(d) * 0.9; // a clear gap before the far side
-      const y = lerp(L.nearY - 10, L.farY + 12, k);
-      const x = i === 0 || i === 8 ? W / 2 : W / 2 + ZIG[i - 1] * L.amp * (1 - d * 0.35);
-      L.spots.push({ x, y, s: lerp(1, 0.6, d) });
+    L.tubX = W / 2;
+    L.tubY = L.farY - 14;                      // its foot
+    L.waterY = L.tubY - L.tubH * 0.7;          // the middle of the water
+    // Seven big stones, left and right in turn: each a bit smaller and closer
+    // to the last, the way they would look going away from you.
+    const wide = Math.min(W, 520);
+    const w = (i) => wide * lerp(0.36, 0.19, (i - 1) / 6);
+    L.spots = [{ x: W / 2, y: L.nearY + 4, w: w(1), s: wide * 0.24 }];
+    const first = L.nearY - w(1) * 0.42;
+    const last = L.farY + w(7) * 0.42;
+    let sum = 0;
+    for (let i = 2; i <= 7; i++) sum += w(i) + w(i - 1);
+    let y = first;
+    for (let i = 1; i <= 7; i++) {
+      if (i > 1) y -= ((first - last) * (w(i) + w(i - 1))) / sum;
+      L.spots.push({ x: W / 2 + (i % 2 ? -1 : 1) * w(i) * 0.54, y, w: w(i), s: w(i) * 0.7 });
     }
+    const s8 = L.tubW * 0.54;
+    L.spots.push({ x: L.tubX, y: L.waterY + s8 * 0.4, w: L.tubW, s: s8 });
     bg = null;
+  }
+
+  // The runway picture is drawn in four bands (curtain, far deck, coals, near
+  // ledge), each stretched a little so the deck and ledge land on farY / nearY.
+  function bands() {
+    const deck = Math.min(L.farY * 0.5, ((CUT[2] - CUT[1]) * 1152 * g.w) / 768);
+    return [[0, L.farY - deck], [L.farY - deck, L.farY], [L.farY, L.nearY], [L.nearY, g.h]];
+  }
+
+  // The side flames of the picture, rippled strip by strip and added on top.
+  function sideFlames(ctx, t) {
+    const [fx0, fy0, fw, fh] = A.flames;
+    const N = 26;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let pass = 0; pass < 2; pass++) {
+      const up = (t * (0.9 + pass * 0.35) + pass * 0.5) % 1; // rises, fading in and out
+      ctx.globalAlpha = Math.sin(up * Math.PI) * 0.6;
+      for (let i = 0; i < N; i++) {
+        const a = lerp(CUT[2] - 0.03, CUT[3], i / N);
+        const e = lerp(CUT[2] - 0.03, CUT[3], (i + 1) / N);
+        const yOf = (q) => L.farY + ((q - CUT[2]) / (CUT[3] - CUT[2])) * (L.nearY - L.farY);
+        const d = i / N;
+        const x = Math.sin(t * 6 + i * 0.9 + pass * 2) * lerp(1, 4, d);
+        ctx.drawImage(sheet, fx0, fy0 + a * fh, fw, (e - a) * fh, x, yOf(a) - up * lerp(6, 22, d), g.w, yOf(e) - yOf(a) + 0.5);
+      }
+    }
+    ctx.restore();
+  }
+
+  // The tub of water at the end, where the walker cools its feet.
+  function drawTub(ctx, t) {
+    const x = L.tubX - L.tubW / 2;
+    const y = L.tubY - L.tubH;
+    ctx.fillStyle = 'rgba(40,14,6,.4)';
+    ctx.beginPath();
+    ctx.ellipse(L.tubX, L.tubY - 3, L.tubW * 0.42, 6, 0, 0, TAU);
+    ctx.fill();
+    if (ready(sheet)) ctx.drawImage(sheet, ...A.tub, x, y, L.tubW, L.tubH);
+    else {
+      ctx.fillStyle = '#a8562e';
+      rr(ctx, x + 8, y + L.tubH * 0.3, L.tubW - 16, L.tubH * 0.7, 12);
+      ctx.fill();
+      ctx.fillStyle = '#48b8e0';
+      ctx.beginPath();
+      ctx.ellipse(L.tubX, L.waterY, L.tubW * 0.46, L.tubH * 0.22, 0, 0, TAU);
+      ctx.fill();
+    }
+    // a slow glint on the water
+    ctx.strokeStyle = `rgba(255,255,255,${0.25 + 0.2 * Math.sin(t * 2)})`;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(L.tubX + Math.sin(t) * 5, L.waterY + 4, L.tubW * 0.2, L.tubH * 0.07, 0, 0.3, 2.4);
+    ctx.stroke();
+  }
+
+  // The walker sitting in the tub: only what is above the water, with rings.
+  function bather(ctx, kind, x, y, s, o, t) {
+    const wl = L.waterY + s * 0.06;
+    const rx = s * 0.46;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x - s * 2, wl - s * 4, s * 4, s * 4);
+    ctx.ellipse(x, wl, rx, s * 0.13, 0, 0, Math.PI);
+    ctx.clip();
+    paintWalker(ctx, kind, x, y, s, o);
+    ctx.restore();
+    for (let i = 0; i < 2; i++) {
+      const k = (t * 0.5 + i * 0.5) % 1;
+      ctx.strokeStyle = `rgba(255,255,255,${0.75 * (1 - k)})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(x, wl + 1, rx * (1 + k * 0.4), s * 0.13 * (1 + k * 0.6), 0, -0.15, Math.PI + 0.15);
+      ctx.stroke();
+    }
   }
 
   // The still parts, drawn once: tent stripes, valance, bunting, the pit.
@@ -393,6 +552,14 @@ export function openFirewalk(api) {
     c.height = Math.round(H * g.dpr);
     const b = c.getContext('2d');
     b.setTransform(g.dpr, 0, 0, g.dpr, 0, 0);
+    bgPainted = painted();
+    if (bgPainted) {
+      const iw = runway.naturalWidth;
+      const ih = runway.naturalHeight;
+      bands().forEach(([y0, y1], i) => b.drawImage(runway, 0, CUT[i] * ih, iw, (CUT[i + 1] - CUT[i]) * ih, 0, y0, W, y1 - y0 + 0.6));
+      bg = c;
+      return;
+    }
     // the tent: stripes fanning from a peak above the screen
     const px = W / 2;
     const py = -H * 0.35;
@@ -622,6 +789,7 @@ export function openFirewalk(api) {
     shownStone = 8;
     celebrate = 0.0001;
     banner = { text: 'Across the coals!', color: ['#3ee07a', '#0a8a3a'], age: 0 };
+    words.push({ text: 'Aaah!', x: L.tubX + L.tubW * 0.62, y: L.waterY - 10, age: 0, size: 24, life: 1.8, color: '#fff', stroke: '#1a6a9a' });
     burst(fx, L.spots[8].x, L.spots[8].y - 30, { n: 60, colors: ['#ffe070', '#fff', '#ff7ab0', '#7ad8ff'], speed: 420, size: 6, kind: 'star', life: 1.5 });
     await wait(2300); // let the banner finish first
     const sub = G.others
@@ -661,11 +829,11 @@ export function openFirewalk(api) {
   };
 
   // ---- drawing ----
-  function walkerAt(i) { const sp = L.spots[i]; return { x: sp.x, y: sp.y - L.stoneW * sp.s * 0.12, s: 62 * sp.s }; }
+  function walkerAt(i) { const sp = L.spots[i]; return { x: sp.x, y: sp.y + (i > 0 && i < 8 ? sp.w * 0.05 : 0), s: sp.s }; }
 
   g.draw = (ctx, dt, t) => {
     const G = v.game;
-    if (!bg) paintBackdrop();
+    if (!bg || (!bgPainted && painted())) paintBackdrop();
     ctx.drawImage(bg, 0, 0, g.w, g.h);
 
     // the coals breathe
@@ -677,9 +845,10 @@ export function openFirewalk(api) {
     ctx.fillStyle = gl;
     ctx.fillRect(0, L.farY - 20, g.w, L.nearY - L.farY + 40);
 
-    // flames licking up along both sides of the pit
+    if (bgPainted) sideFlames(ctx, t);
+    // flames licking up along both sides of the pit (before the picture loads)
     ctx.fillStyle = 'rgba(255,120,20,.75)';
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 4 && !bgPainted; i++) {
       const d = (i + 0.5) / 4;
       const y = lerp(L.farY + 20, L.nearY - 4, d);
       const xl = lerp(g.w * 0.2, -10, d) + 14;
@@ -689,7 +858,7 @@ export function openFirewalk(api) {
       flame(ctx, xr, y, h * 0.5, h, t, i + 7);
     }
     ctx.fillStyle = 'rgba(255,230,120,.8)';
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 4 && !bgPainted; i++) {
       const d = (i + 0.5) / 4;
       const y = lerp(L.farY + 20, L.nearY - 4, d);
       const xl = lerp(g.w * 0.2, -10, d) + 14;
@@ -723,15 +892,11 @@ export function openFirewalk(api) {
     for (let i = 7; i >= 1; i--) {
       const sp = L.spots[i];
       const next = G.state === 'running' && !busy && i === shownStone + 1;
-      stoneRock(ctx, sp.x, sp.y, L.stoneW * sp.s, i <= reached, next ? 0.5 + 0.5 * Math.sin(t * 5) : 0, i);
-      if (next) bigText(ctx, String(i), sp.x, sp.y + L.stoneW * sp.s * 0.02, 14 * sp.s + 4, '#fff', HOUSE.roseDark);
+      paintStone(ctx, sp.x, sp.y, sp.w, i <= reached, next ? 0.5 + 0.5 * Math.sin(t * 5) : 0, i);
+      if (next) bigText(ctx, String(i), sp.x, sp.y, sp.w * 0.24, '#fff', HOUSE.roseDark);
     }
 
-    // the pot waiting on the far side
-    const far = L.spots[8];
-    rays(ctx, far.x - 46, far.y - 18, 40, t, 'rgba(255,230,140,.25)', 10);
-    chest(ctx, far.x - 46, far.y - 14, 34, celebrate > 0 ? clamp01(celebrate * 2) : 0);
-    bigText(ctx, fmt(G.pot), far.x + 34, far.y + 7, 13, '#fff', HOUSE.roseDark);
+    drawTub(ctx, t);
 
     // the opening crowd: dots burst out of the shore, then fly to the counter
     if (crowdDots.length && anim) {
@@ -815,6 +980,13 @@ export function openFirewalk(api) {
         } else {
           const k = clamp01((a - 0.72) / 0.43);
           wx = to.x; wy = to.y; ws = to.s;
+          if (!anim.landed && shownStone === 7) {
+            anim.landed = true;
+            soot = 0;
+            burst(fx, L.tubX, L.waterY, { n: 46, colors: ['#ffffff', '#9be4ff', '#4fc0ee'], speed: 330, size: 6, life: 1 });
+            burst(fx, L.tubX, L.waterY - 8, { n: 12, colors: ['rgba(255,255,255,.8)'], speed: 70, size: 9, gravity: -90, life: 1.4 }); // the feet hiss
+            words.push({ text: 'Splash!', x: L.tubX, y: L.farY + 34, age: 0, size: 30, color: '#fff', stroke: '#1a6a9a' });
+          }
           if (!anim.landed) {
             anim.landed = true;
             burst(fx, to.x, to.y, { n: 18, colors: ['#ffe070', '#ff8a2a', '#fff'], speed: 220, size: 4, life: 0.7 });
@@ -886,22 +1058,31 @@ export function openFirewalk(api) {
     } else if (v.game.state === 'lost') {
       dizzy = 0.6;
     }
-    // shadow
-    ctx.save();
-    ctx.fillStyle = LOOK.shadow;
-    const ground = walkerAt(shownStone);
-    ctx.beginPath();
-    ctx.ellipse(wx, Math.max(wy, ground.y) + 2, ws * 0.36, ws * 0.09, 0, 0, TAU);
-    ctx.fill();
-    ctx.restore();
-    drawWalker(ctx, v.game.avatar, wx, wy, ws, { sx, sy, blink, dizzy, t, sooty: soot });
+    const how = { sx, sy, blink, dizzy, t, sooty: soot };
+    // in the tub, or splashing down into it (the last part of the last hop)
+    const bathing = anim ? anim.kind === 'hop' && shownStone === 7 && !!anim.landed : shownStone === 8;
+    if (bathing) {
+      const dip = anim ? Math.sin(clamp01((anim.age - 0.72) / 0.43) * Math.PI) * ws * 0.3 : 0;
+      wy += dip + Math.sin(t * 2.2) * 1.5;
+      bather(ctx, v.game.avatar, wx, wy, ws, { ...how, sx: 1, sy: 1 }, t);
+      if (Math.random() < dt * 3) burst(fx, wx + (Math.random() - 0.5) * L.tubW * 0.6, L.waterY, { n: 1, colors: ['rgba(255,255,255,.85)', '#c8f0ff'], speed: 24, size: 4, gravity: -50, life: 1 });
+    } else {
+      ctx.save();
+      ctx.fillStyle = LOOK.shadow;
+      const ground = walkerAt(shownStone);
+      ctx.beginPath();
+      ctx.ellipse(wx, Math.max(wy, ground.y) + 1, ws * 0.36, ws * 0.09, 0, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+      paintWalker(ctx, v.game.avatar, wx, wy, ws, how);
+    }
     ctx.globalAlpha = 1;
     if (v.game.state === 'won' && shownStone === 8 && !anim) {
       // a little crown for the one who crossed
       ctx.fillStyle = '#ffc21a';
       ctx.strokeStyle = '#7a4000';
       ctx.lineWidth = 1.5;
-      const cy = wy - ws * 0.98;
+      const cy = wy - (ws * (A[v.game.avatar] || A.piggy)[3]) / A.piggy[3] * (v.game.avatar === 'bunny' ? 0.72 : 0.97);
       ctx.beginPath();
       ctx.moveTo(wx - 12, cy + 8); ctx.lineTo(wx - 12, cy - 2); ctx.lineTo(wx - 6, cy + 3); ctx.lineTo(wx, cy - 6);
       ctx.lineTo(wx + 6, cy + 3); ctx.lineTo(wx + 12, cy - 2); ctx.lineTo(wx + 12, cy + 8); ctx.closePath();
@@ -939,7 +1120,7 @@ export function openFirewalk(api) {
     const pipY = y0 + ph + 18;
     const pipW = Math.min(26, (g.w - 80) / 7);
     const px0 = g.w / 2 - (pipW * 7 + 6 * 6) / 2;
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 7 && shownStone < 8; i++) {
       const on = i < reached;
       const x = px0 + i * (pipW + 6);
       ctx.fillStyle = on ? '#ffc21a' : HOUSE.cream;
@@ -990,7 +1171,7 @@ export function openFirewalk(api) {
         ctx.beginPath();
         ctx.arc(c.x, c.y, c.r, 0, TAU);
         ctx.fill();
-        drawWalker(ctx, c.a, c.x, c.y + c.r * 0.55, c.r * 1.35, { t, blink: 0 });
+        paintWalker(ctx, c.a, c.x, c.y + c.r * 0.72, c.r * 1.15, { t });
         bigText(ctx, LOOKS[c.a].name, c.x, c.y + c.r + 16, 13, mine ? '#fff' : HOUSE.roseDark, mine ? HOUSE.roseDark : LOOK.none);
       }
       bigText(ctx, 'Tap one', g.w / 2, cells[0].y + cells[0].r + 40, 14, HOUSE.ink, LOOK.none);

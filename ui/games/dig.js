@@ -5,7 +5,7 @@
 // corner of one shows you can work out where the rest of it lies.
 // On opening, the hammers won since the last look fly into the counter, and
 // a pulsing ring points at a good block to start on.
-import { drawArt, hasArt } from '../art.js';
+import { drawArt, hasArt, drawGemArt } from '../art.js';
 import {
   openGame, panel, bigText, ribbon, chest, hammer, burst, sparks, floaters, rays, backdrop, rr, HOUSE,
   ease, clamp01, lerp, TAU, drawPrompt,
@@ -65,6 +65,7 @@ function digPic(ctx, name, x, y, s, alpha = 1) {
 const GEM_TINT = ['#ffb21a', '#ff3a5a', '#3a7bff', '#18c060', '#a64bff'];
 
 function gemPic(ctx, color, cx, cy, w, h) {
+  if (drawGemArt(ctx, color, cx, cy, Math.min(w, h) * 1.02)) return;
   if (hasArt('gem' + color) && drawArt(ctx, 'gem' + color, cx, cy, Math.min(w, h) * 1.02 * (w === h ? 1 : 1), Math.min(w, h) * 1.02)) {
     if (w !== h) {
       // A long gem: draw the jewel stretched along a glowing bar.

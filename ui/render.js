@@ -6,7 +6,7 @@
 
 import { get } from '../engine/board.js';
 import { OBSTACLES, OBSTACLES2, DROPPER } from '../config/obstacles.js';
-import { drawArt, hasArt } from './art.js'; // the rendered pictures
+import { drawArt, hasArt, drawGemArt } from './art.js'; // the rendered pictures
 
 const TAU = Math.PI * 2;
 const GLOW = 'rgba(255, 255, 255, 0.45)'; // lighter detail drawn on a piece
@@ -322,6 +322,7 @@ const SHAPES = {
 export function drawPiece(ctx, colorIndex, cx, cy, size, theme) {
   const info = theme.pieces[colorIndex];
   if (!info) return; // a color this theme does not know: draw nothing
+  if (drawGemArt(ctx, colorIndex, cx, cy, size * 1.02)) return; // the set on trial (ui/art.js)
   if (drawArt(ctx, 'gem' + colorIndex, cx, cy, size * 1.02, size * 1.02)) return;
   const shape = SHAPES[info.shape] || SHAPES.rose;
   ctx.save();

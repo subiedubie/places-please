@@ -30,7 +30,7 @@ import { drawBoard, drawPiece } from '../render.js';
 import { playEvents, playSwap } from '../anim.js';
 import { gestureToAction, EARLY_COMMIT } from '../input.js';
 import { fx } from '../fx.js';
-import { loadRescueArt, drawViolinist, drawProp, drawPropAt, drawStage, paintedReady, paintedLayout } from './rescueart.js';
+import { loadRescueArt, drawViolinist, drawProp, drawPropAt, drawStage, paintedReady, paintedLayout, fireReady, drawCurtainFire, emberSpot } from './rescueart.js';
 import {
   openGame, panel, bigText, ribbon, coin, burst, sparks, floaters, rays, backdrop, rr, ease, clamp01, lerp, TAU, GAME_FONT,
 } from './kit.js';
@@ -618,20 +618,23 @@ export function openRescue(api, cfg = RESCUE) {
       for (let x = R.x; x <= R.x + R.w; x += 24 * u) ctx.quadraticCurveTo(x + 12 * u, vY + vH * 0.5, x + 24 * u, vY);
       ctx.stroke();
     }
-    // A tassel cord hanging over her head.
+    const real = fireReady(); // v61: the painted burning curtain (rescueart.js); the flat flames below are only the stand-in
     const cordTop = vY + 6 * u, cordEnd = floorY - 136 * u;
-    ctx.strokeStyle = '#ffc21a';
-    ctx.lineWidth = 2 * u;
-    ctx.beginPath();
-    ctx.moveTo(herX, cordTop);
-    ctx.lineTo(herX + Math.sin(t * 1.3) * 2 * u, cordEnd);
-    ctx.stroke();
-    ctx.fillStyle = '#ffc21a';
-    ctx.beginPath();
-    ctx.moveTo(herX - 4 * u, cordEnd + 8 * u);
-    ctx.lineTo(herX + 4 * u, cordEnd + 8 * u);
-    ctx.lineTo(herX, cordEnd - 2 * u);
-    ctx.fill();
+    if (!real) {
+      // A tassel cord hanging over her head.
+      ctx.strokeStyle = '#ffc21a';
+      ctx.lineWidth = 2 * u;
+      ctx.beginPath();
+      ctx.moveTo(herX, cordTop);
+      ctx.lineTo(herX + Math.sin(t * 1.3) * 2 * u, cordEnd);
+      ctx.stroke();
+      ctx.fillStyle = '#ffc21a';
+      ctx.beginPath();
+      ctx.moveTo(herX - 4 * u, cordEnd + 8 * u);
+      ctx.lineTo(herX + 4 * u, cordEnd + 8 * u);
+      ctx.lineTo(herX, cordEnd - 2 * u);
+      ctx.fill();
+    }
 
     let d = S.d;
     let scale = 1;
@@ -653,7 +656,20 @@ export function openRescue(api, cfg = RESCUE) {
         ? { sit: 1, arms: 'up', face: 'scared', shake: 1.5 }
         : { sit: 1, arms: 'play', face: mood === 'calm' ? 'calm' : 'worried' };
     }
-    if (scale > 0.01) {
+    if (real && scale > 0.01) {
+      drawCurtainFire(ctx, R, floorY, d, t, scale, reduced());
+      // The firelight breathing on the stage, and embers floating off.
+      const glow = ctx.createRadialGradient(R.x + R.w * 0.2, R.y + R.h * 0.45, 0, R.x + R.w * 0.2, R.y + R.h * 0.45, R.w * (0.35 + 0.4 * d));
+      glow.addColorStop(0, `rgba(255,130,30,${(0.2 + 0.05 * Math.sin(t * 8)) * scale})`);
+      glow.addColorStop(1, 'rgba(255,110,20,0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(R.x, R.y, R.w, R.h);
+      if (!reduced() && bits.length < MAX_BITS && Math.random() < S.dt * (6 + 16 * d) * scale) {
+        const e = emberSpot(R, floorY, d);
+        burst(bits, e.x, e.y, { n: 1, colors: ['#ffd45e', '#ff9a2a', '#ff6a1a'], speed: 26, size: 2.2, gravity: -70, life: 1.3 });
+      }
+      if (Math.random() < 0.05 * scale) { const e = emberSpot(R, floorY, d); puff(e.x, e.y - 12 * u, 9 * u, 1, '90,80,90'); }
+    } else if (scale > 0.01) {
       // Flames up the left drape, then along the valance toward her.
       const reach = R.x + (herX - R.x) * Math.min(1, d * 1.25);
       const burnTop = floorY - (floorY - vY) * Math.min(1, 0.25 + d * 3);

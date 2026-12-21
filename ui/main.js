@@ -17,7 +17,8 @@ import { createScreens } from './screens.js';
 import { createEvents } from './events.js';
 import { createBoosterUi } from './boosters.js';
 import { createStage } from './stage.js'; // the PixiJS drawing of the board
-import { loadArt } from './art.js';
+import { loadArt, useGems, currentGems, GEM_CHOICES } from './art.js';
+import { drawPiece } from './render.js';
 import { createShopUi } from './shop.js';
 import { fx } from './fx.js';
 import { flyTo } from './fly.js';
@@ -574,6 +575,35 @@ $('settings-framecheck').onclick = () => { setFrameCheck(!frameCheckOn()); showF
 showFrameCheckButton();
 $('speed-normal').onclick = () => { session.setSetting('speed', 'normal'); ui.settings(session, ''); };
 $('speed-fast').onclick = () => { session.setSetting('speed', 'fast'); ui.settings(session, ''); };
+// THE GEM SETS (v61, on trial): the button on the level screen shows the next
+// set each time it is tapped; Settings lists them all. Kept in the save.
+function showGemButtons() {
+  const now = currentGems();
+  const b = $('level-gems');
+  const c = b.querySelector('canvas');
+  const g = c.getContext('2d');
+  g.clearRect(0, 0, c.width, c.height);
+  drawPiece(g, 1, c.width / 2, c.height / 2, c.width, theme);
+  b.querySelector('span').textContent = now === 'now' ? 'Old' : now;
+  b.setAttribute('aria-label', `Gems: ${now === 'now' ? 'old' : 'set ' + now}. Tap for the next set.`);
+  $('settings-gems').replaceChildren(...GEM_CHOICES.map((name) => {
+    const x = document.createElement('button');
+    x.className = 'btn seg' + (name === now ? ' on' : '');
+    x.textContent = name === 'now' ? 'Old' : name;
+    x.onclick = () => pickGems(name);
+    return x;
+  }));
+}
+async function pickGems(name) {
+  session.setSetting('gems', name);
+  await useGems(name);
+  showGemButtons();
+  if (!onLevel || !session.game) return;
+  ui.hud({ ...session.game, targets: shownTargets.length ? shownTargets : session.game.targets });
+  if (stage && layout) stage.repaint();
+  else refit();
+}
+$('level-gems').onclick = () => pickGems(GEM_CHOICES[(GEM_CHOICES.indexOf(currentGems()) + 1) % GEM_CHOICES.length]);
 $('autoshow-on').onclick = () => { session.setSetting('autoShow', true); ui.settings(session, ''); };
 $('autoshow-off').onclick = () => { session.setSetting('autoShow', false); ui.settings(session, ''); };
 
@@ -638,7 +668,8 @@ $('settings-recovered-btn').onclick = () => {
 // missing the game opens anyway with the simpler drawing.
 const within = (p, ms, other) => Promise.race([p, wait(ms).then(() => other)]);
 const stageReady = createStage(canvas, theme);
-await within(loadArt(), 6000, false);
+await within(Promise.all([loadArt(), useGems(session.save.settings && session.save.settings.gems)]), 6000, false);
+showGemButtons();
 stage = await stageReady;
 goHome();
 

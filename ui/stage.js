@@ -589,6 +589,8 @@ export async function createStage(canvas, theme) {
       markers = m && (m.colors.length || m.powers.length) ? { colors: m.colors.slice(), powers: m.powers.slice() } : null;
       dirty = true;
     },
+    // The gems look different now: make every picture again.
+    repaint() { clearCache(); sync(); dirty = true; },
     show(on) {
       live = on;
       dirty = true;

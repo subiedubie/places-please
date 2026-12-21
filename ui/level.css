@@ -169,3 +169,14 @@ body:has(#screen-level:not([hidden])) {
   border: 2px solid var(--lv-gold); box-shadow: 0 2px 0 var(--lv-gold-dark);
   background: linear-gradient(#fffdf8, var(--lv-ivory)); color: var(--lv-rose-dark);
 }
+
+/* (v61, on trial) the button that changes the gems, with the set's letter. */
+#screen-level .hud-top { position: relative; }
+#screen-level .hud-gems { position: absolute; right: 52px; top: 0; } /* (out of the row, so the level name stays centered) */
+#screen-level .hud-gems canvas { width: 32px; height: 32px; }
+#screen-level .hud-gems span {
+  position: absolute; right: -7px; bottom: -6px; min-width: 20px; padding: 2px 5px 3px; border-radius: 11px;
+  background: var(--lv-rose); color: #fff; font: 13px/15px var(--game); border: 2px solid #fff;
+}
+#settings-gems { grid-template-columns: repeat(6, 1fr); gap: 5px; }
+#settings-gems .btn { padding-left: 0; padding-right: 0; min-width: 0; }

@@ -98,6 +98,8 @@
           <div id="hud-level" class="mid"></div>
           <div id="hud-tier" class="label"></div>
         </div>
+        <!-- (v61, on trial) which gem pictures to use: each tap shows the next set (ui/main.js). -->
+        <button id="level-gems" class="hud-round hud-gems"><canvas width="96" height="96"></canvas><span></span></button>
         <!-- "?": the rules for the obstacles on this board (ui/help.js). -->
         <button id="level-help" class="hud-round help-q" aria-label="Rules for this board">?</button>
       </div>
@@ -157,6 +159,11 @@
           <button id="speed-normal" class="btn seg">Normal</button>
           <button id="speed-fast" class="btn seg">Fast</button>
         </div>
+      </div>
+      <div class="card">
+        <div class="label">Gems</div>
+        <p class="note">Try each set in a level. The Gems button at the top of a level changes them too.</p>
+        <div id="settings-gems" class="segmented"></div>
       </div>
       <div class="card">
         <div class="label">After a level, show the side games it moved</div>
