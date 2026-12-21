@@ -12,6 +12,48 @@ SETS = 'ABCDE'
 src = sys.argv[1]
 dst = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'art')
 
+# Matched colors, so no gem shouts over the others (the first blue did). In
+# OKLCH, a color wheel built on how eyes see: every gem's lightness is
+# kept in a narrow band and its strength near the others'. Yellow has to stay
+# lighter (dark yellow is brown), red a bit deeper (light red is pink). (lightness, strength, hue) per column.
+TONE = [(.85, .17, 93), (.615, .225, 25), (.665, .17, 251), (.71, .205, 143), (.645, .19, 304)]
+M1 = np.array([[.4122214708, .5363325363, .0514459929], [.2119034982, .6806995451, .1073969566], [.0883024619, .2817188376, .6299787005]])
+M2 = np.array([[.2104542553, .7936177850, -.0040720468], [1.9779984951, -2.4285922050, .4505937099], [.0259040371, .7827717662, -.8086757660]])
+
+
+def to_rgb(L, C, h):
+    return (np.stack([L, C * np.cos(h), C * np.sin(h)], -1) @ np.linalg.inv(M2).T) ** 3 @ np.linalg.inv(M1).T
+
+
+def balance(g, tone):
+    a = np.asarray(g).astype(float) / 255
+    c = a[..., :3]
+    lin = np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)
+    lab = np.cbrt(lin @ M1.T) @ M2.T
+    L, C, h = lab[..., 0], np.hypot(lab[..., 1], lab[..., 2]), np.arctan2(lab[..., 2], lab[..., 1])
+    m = a[..., 3] > .9
+    h0 = np.arctan2(np.median(lab[..., 2][m]), np.median(lab[..., 1][m]))
+    off = np.angle(np.exp(1j * (h - h0)))
+    # only the gem's own color moves; set E's gold rim stays gold
+    w = np.clip((np.radians(55) - np.abs(off)) / np.radians(20), 0, 1)
+    own = m & (w > .5)
+    Lt, Ct, ht = tone
+    Lm, Cm = L[own].mean(), C[own].mean()
+    # white glints stay white and dark edges stay dark
+    L2 = np.where(L < Lm, L * Lt / Lm, 1 - (1 - L) * (1 - Lt) / (1 - Lm))
+    L2, C2 = L + (L2 - L) * w, C * (1 + (Ct / Cm - 1) * w)
+    h2 = h + np.angle(np.exp(1j * (np.radians(ht) - h0))) * w
+    # colors a screen cannot show: lose strength, not lightness or hue
+    lo, hi = np.zeros_like(C2), np.ones_like(C2)
+    for _ in range(12):
+        mid = (lo + hi) / 2
+        t = to_rgb(L2, C2 * mid, h2)
+        ok = ((t > -.002) & (t < 1.002)).all(-1)
+        lo, hi = np.where(ok, mid, lo), np.where(ok, hi, mid)
+    t = np.clip(to_rgb(L2, C2 * lo, h2), 0, 1)
+    out = np.where(t <= .0031308, t * 12.92, 1.055 * t ** (1 / 2.4) - .055)
+    return Image.fromarray((np.dstack([out, a[..., 3]]) * 255).round().astype('uint8'), 'RGBA')
+
 
 def cut_row(path):
     im = Image.open(path).convert('RGB')
@@ -39,7 +81,7 @@ sheet = Image.new('RGBA', (5 * CELL, len(SETS) * CELL))
 for row, k in enumerate(SETS):
     for col, g in enumerate(cut_row(sorted(glob.glob(os.path.join(src, f'g2_{k}_*.png')))[-1])):
         s = min(FIT / g.width, FIT / g.height)
-        g = g.resize((round(g.width * s), round(g.height * s)), Image.LANCZOS)
+        g = balance(g.resize((round(g.width * s), round(g.height * s)), Image.LANCZOS), TONE[col])
         cell = Image.new('RGBA', (CELL, CELL))
         at = ((CELL - g.width) // 2, (CELL - g.height) // 2 - 2)
         sh = Image.new('RGBA', (CELL, CELL))
