@@ -26,6 +26,7 @@ import { initHelp, showLevelIntro } from './help.js'; // rule cards, "?" and How
 import { startWatch, markersOf, updateWatch } from './watch.js';
 import { initFrameCheck, frameCheckOn, setFrameCheck } from './framecheck.js'; // Settings: Smoothness check (v49) // side games counted on the board
 import { maybeOfferRescue } from './games/rescue.js'; // Save the Violinist, offered now and then
+import { setHomeBackdrop } from './homebg.js'; // this week's painting behind Home
 
 // Copy the colors from config/theme.js into the page, so that file is the
 // one place to change them.
@@ -214,6 +215,7 @@ function goHome(round) {
   ui.home(save, tier, resuming, gift, retry);
   shopUi.home();
   boosters.refreshHome(resuming); // pre-level boosters, and the bonus-level name
+  setHomeBackdrop(Date.now());
   ui.show('home'); // before the badges: they are sized to the height of Home
   eventUi.home(round ? { result: round.result, before: round.before } : null);
   if (round) {

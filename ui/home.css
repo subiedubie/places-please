@@ -19,11 +19,12 @@
 
 /* ---- The painting ---- */
 /* It is as tall as the screen and centred; on a wide screen the sides are
-   filled with the colors of the sky and the street. */
+   filled with the colors of the sky and the street. The painting changes
+   every week (ui/homebg.js sets --home-art and --home-fill from config/homes.js). */
 body:has(#screen-home:not([hidden])) {
   background:
-    url(../art/home-front.webp) center bottom / auto 100% no-repeat,
-    linear-gradient(#cdb6db, #e7c2c0 45%, #e2c0a8 70%, #c9a789);
+    var(--home-art, url(../art/home-front.webp)) center bottom / auto 100% no-repeat,
+    var(--home-fill, linear-gradient(#cdb6db, #e7c2c0 45%, #e2c0a8 70%, #c9a789));
 }
 #screen-home::before { display: none; } /* the old spotlight (ui/fancy.css) */
 #screen-home { gap: 6px; }
@@ -67,6 +68,16 @@ body:has(#screen-home:not([hidden])) {
 .home-mid > .home-top { margin: max(0px, calc(var(--hm-marquee-top) - 120px)) 0 0; height: auto; }
 .home-mid::after { display: none; }
 .home-top .title.marquee { font-size: 20px; padding: 6px 10px 7px; border-width: 8px; }
+/* The painted marquee (art/home-marquee.webp: gold frame, bulbs, cream face),
+   the same on every weekly painting. Its face is 7-93% across, 20-85% down. */
+.home-top .title.marquee {
+  width: min(64vw, 246px); aspect-ratio: 1439 / 681; margin: 0 auto; padding: 4% 9% 2%;
+  display: flex; align-items: center; justify-content: center;
+  background: url(../art/home-marquee.webp) center / 100% 100% no-repeat;
+  border: 0; border-radius: 0; box-shadow: none;
+  color: #8a1030; text-shadow: 0 1px 0 #fff6e0; font-size: 24px;
+  filter: drop-shadow(0 6px 8px rgba(60, 10, 20, .35));
+}
 
 /* The competition card: smaller, like a poster in the window. */
 .home-mid > #home-show { flex: none; display: block; container-type: normal; }

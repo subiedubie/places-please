@@ -19,6 +19,7 @@
 
 import { drawPiece, drawPowerIcon } from './render.js';
 import { drawArt } from './art.js';
+import { HOME_BADGES } from '../art/homebadges.js';
 import { EVENTS } from '../config/events.js';
 import { theme as defaultTheme } from '../config/theme.js';
 
@@ -676,6 +677,24 @@ export function eventColors(event) {
   return SHOW_COLORS[eventPicture(event)] || SHOW_COLORS.star;
 }
 
+// ---- The painted badges (v67+): their own sheet, art/homebadges.webp ----
+// Made by tools/art/pack_homebadges.py. Fetched as soon as this file loads;
+// until it arrives (or for a badge not on it) the atlas badge is drawn.
+let homeSheet = null;
+if (typeof Image !== 'undefined' && Object.keys(HOME_BADGES).length) {
+  const img = new Image();
+  img.onload = () => { homeSheet = img; };
+  img.src = new URL('../art/homebadges.webp', import.meta.url).href;
+}
+function drawHomeBadge(ctx, name, s) {
+  const f = HOME_BADGES[name];
+  if (!homeSheet || !f) return false;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(homeSheet, f[0], f[1], f[2], f[3], 0, 0, s, s);
+  return true;
+}
+
 // ---- The one function the screens call ----
 
 // The event's name in config/events.js. A running event's id looks like
@@ -711,7 +730,8 @@ export function drawEventIcon(ctx, event, size, theme) {
   };
 
   // The rendered badge, if there is one, with the part that varies on top.
-  if (drawArt(ctx, 'badge-' + name, s / 2, s / 2, s, s)) {
+  // The painted sheet (art/homebadges.webp) wins over the older atlas one.
+  if (drawHomeBadge(ctx, name, s) || drawArt(ctx, 'badge-' + name, s / 2, s / 2, s, s)) {
     if (!OVERLAYS[name]) return;
     ctx.save();
     ctx.scale(s / 100, s / 100);
