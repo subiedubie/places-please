@@ -101,7 +101,7 @@
         <!-- (v61, on trial) which gem pictures to use: each tap shows the next set (ui/main.js). -->
         <button id="level-gems" class="hud-round hud-gems"><canvas width="96" height="96"></canvas><span></span></button>
         <!-- (on trial) opens a small picker with every star and every bomb (ui/main.js). -->
-        <button id="level-powers" class="hud-round hud-gems hud-powers" aria-label="Choose the star and the bomb" aria-expanded="false"><canvas width="96" height="96"></canvas></button>
+        <button id="level-powers" class="hud-round hud-gems hud-powers" aria-label="Choose the power-up pictures" aria-expanded="false"><canvas width="96" height="96"></canvas></button>
         <div id="power-pick" class="power-pick" hidden></div>
         <!-- "?": the rules for the obstacles on this board (ui/help.js). -->
         <button id="level-help" class="hud-round help-q" aria-label="Rules for this board">?</button>
@@ -169,10 +169,9 @@
         <div id="settings-gems" class="segmented"></div>
       </div>
       <div class="card">
-        <div class="label">Star and bomb</div>
-        <p class="note">Four new looks for each, plus the old star tilted. The bomb button at the top of a level changes them too.</p>
-        <div id="settings-star" class="segmented"></div>
-        <div id="settings-bomb" class="segmented" style="margin-top: 8px"></div>
+        <div class="label">Power-ups and boosters</div>
+        <p class="note">Every new look for each one. Old is the one you had before. The bomb button at the top of a level changes them too.</p>
+        <div id="settings-powers"></div>
       </div>
       <div class="card">
         <div class="label">After a level, show the side games it moved</div>

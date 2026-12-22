@@ -48,13 +48,16 @@ export function drawGemArt(ctx, color, cx, cy, size) {
   return true;
 }
 
-// ---- THE NEW STAR AND BOMB (on trial): four looks for each
-// (and today's star tilted), switched with
-// the Star and Bomb buttons on the level screen or in Settings. 'now' = the
+// ---- THE NEW POWER-UPS AND BOOSTERS (on trial): several looks for each,
+// switched with
+// the picker on the level screen or in Settings. 'now' = the
 // ones in atlas.webp. The picture is always fetched, since the
 // picker shows every look.
-export const POWER_CHOICES = { under: [...POWER_SETS.names.under, 'now'], show: [...POWER_SETS.names.show, 'now'] };
-const powerSet = { under: 'now', show: 'now' }; // under = Ninja Star, show = Grenade
+// One choice can cover two pictures: the Missile lying and standing, the Magic
+// Ball and its Super form.
+const POWER_GROUP = { 'spot-h': 'spot', 'spot-v': 'spot', 'prism-super': 'prism' };
+export const POWER_CHOICES = Object.fromEntries(Object.entries(POWER_SETS.names).map(([kind, names]) => [kind, [...names, 'now']]));
+const powerSet = Object.fromEntries(Object.keys(POWER_CHOICES).map((kind) => [kind, 'now'])); // under = Ninja Star, show = Grenade
 let powerSheet = null;
 let powerLoading = null;
 export const currentPower = (kind) => powerSet[kind];
@@ -74,7 +77,8 @@ export function usePower(kind, name) {
 function drawPowerArt(ctx, name, cx, cy, w, h, look) {
   const kind = name.replace('-bare', '');
   const row = POWER_SETS.rows.indexOf(kind);
-  const col = row < 0 ? -1 : POWER_SETS.names[kind].indexOf(look || powerSet[kind]);
+  const group = POWER_GROUP[kind] || kind;
+  const col = row < 0 ? -1 : POWER_SETS.names[group].indexOf(look || powerSet[group]);
   if (col < 0 || !powerSheet) return false;
   const c = POWER_SETS.cell;
   ctx.imageSmoothingEnabled = true;
@@ -86,9 +90,9 @@ function drawPowerArt(ctx, name, cx, cy, w, h, look) {
 export const hasArt = (name) => Boolean(sheet && FRAMES[name]);
 
 // Draw a picture centered at (cx, cy), w x h in size. False if there is none.
-// `look` (star and bomb only): draw that look instead of the chosen one.
+// `look` (power-ups and boosters only): draw that look instead of the chosen one.
 export function drawArt(ctx, name, cx, cy, w, h, look) {
-  if (drawPowerArt(ctx, name, cx, cy, w, h, look)) return true; // (on trial) the new star and bomb
+  if (drawPowerArt(ctx, name, cx, cy, w, h, look)) return true; // (on trial) the new power-ups and boosters
   if (!hasArt(name)) return false;
   const [x, y, fw, fh] = FRAMES[name];
   ctx.imageSmoothingEnabled = true;
