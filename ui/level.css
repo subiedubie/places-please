@@ -178,7 +178,21 @@ body:has(#screen-level:not([hidden])) {
   position: absolute; right: -7px; bottom: -6px; min-width: 20px; padding: 2px 5px 3px; border-radius: 11px;
   background: var(--lv-rose); color: #fff; font: 13px/15px var(--game); border: 2px solid #fff;
 }
+/* (on trial) the star and bomb picker: its button beside Pause */
+#screen-level .hud-powers { right: auto; left: 52px; }
+#screen-level.tight-2 .hud-powers { right: auto; left: 46px; }
+.power-pick {
+  position: absolute; left: 0; right: 0; top: 52px; z-index: 20; padding: 10px;
+  display: grid; gap: 8px;
+  background: #fffaf2; border: 3px solid var(--lv-gold); border-radius: 18px; box-shadow: 0 8px 22px rgba(60, 20, 30, .35);
+}
+.power-row { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
+.power-pick[hidden] { display: none; }
+#screen-level .power-choice, #settings-star .btn, #settings-bomb .btn { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 5px 0 6px; min-width: 0; }
+.power-choice canvas { width: 44px; height: 44px; }
 #settings-gems { grid-template-columns: repeat(6, 1fr); gap: 5px; }
+#settings-star { grid-template-columns: repeat(6, 1fr); gap: 5px; }
+#settings-bomb { grid-template-columns: repeat(5, 1fr); gap: 5px; }
 #settings-gems .btn { padding-left: 0; padding-right: 0; min-width: 0; }
 
 /* ---- (v63) Tighter bars, so the gems never have to shrink ----

@@ -17,7 +17,7 @@ import { createScreens } from './screens.js';
 import { createEvents } from './events.js';
 import { createBoosterUi } from './boosters.js';
 import { createStage } from './stage.js'; // the PixiJS drawing of the board
-import { loadArt, useGems, currentGems, GEM_CHOICES } from './art.js';
+import { loadArt, drawArt, useGems, currentGems, GEM_CHOICES, usePower, currentPower, POWER_CHOICES } from './art.js';
 import { drawPiece } from './render.js';
 import { createShopUi } from './shop.js';
 import { fx } from './fx.js';
@@ -617,6 +617,55 @@ async function pickGems(name) {
   else refit();
 }
 $('level-gems').onclick = () => pickGems(GEM_CHOICES[(GEM_CHOICES.indexOf(currentGems()) + 1) % GEM_CHOICES.length]);
+// THE NEW STAR AND BOMB (on trial): the bomb button on the level screen opens a
+// small picker with every star and every bomb; Settings lists them too.
+const POWER_BUTTONS = [['under', 'star', 'Star'], ['show', 'bomb', 'Bomb']]; // piece, name in the save, title
+function powerPicture(kind, look) { // look: a letter, or 'now' for the old one
+  const c = document.createElement('canvas');
+  c.width = c.height = 132;
+  drawArt(c.getContext('2d'), kind, 66, 66, 132, 132, look);
+  return c;
+}
+function powerRow(kind, id, title) {
+  return POWER_CHOICES[kind].map((name) => {
+    const x = document.createElement('button');
+    const said = name === 'now' ? 'Old' : name;
+    x.className = 'btn seg power-choice' + (name === currentPower(kind) ? ' on' : '');
+    x.setAttribute('aria-label', `${title} ${said}`);
+    x.append(powerPicture(kind, name), said);
+    x.onclick = () => pickPower(kind, id, name);
+    return x;
+  });
+}
+function showPowerButtons() {
+  const c = $('level-powers').querySelector('canvas');
+  const g = c.getContext('2d');
+  g.clearRect(0, 0, c.width, c.height);
+  drawArt(g, 'show', c.width / 2, c.height / 2, c.width, c.height);
+  for (const [kind, id, title] of POWER_BUTTONS) $('settings-' + id).replaceChildren(...powerRow(kind, id, title));
+  $('power-pick').replaceChildren(...POWER_BUTTONS.map(([kind, id, title]) => {
+    const row = document.createElement('div');
+    row.className = 'power-row';
+    row.append(...powerRow(kind, id, title));
+    return row;
+  }));
+}
+async function pickPower(kind, id, name) {
+  session.setSetting(id, name);
+  await usePower(kind, name);
+  showPowerButtons();
+  if (!onLevel || !session.game) return;
+  if (stage && layout) stage.repaint();
+  else refit();
+}
+function openPowerPick(open) {
+  $('power-pick').hidden = !open;
+  $('level-powers').setAttribute('aria-expanded', String(open));
+}
+$('level-powers').onclick = () => openPowerPick($('power-pick').hidden);
+document.addEventListener('pointerdown', (e) => { // a tap anywhere else closes it
+  if (!e.target.closest('#power-pick, #level-powers')) openPowerPick(false);
+}, true);
 $('autoshow-on').onclick = () => { session.setSetting('autoShow', true); ui.settings(session, ''); };
 $('autoshow-off').onclick = () => { session.setSetting('autoShow', false); ui.settings(session, ''); };
 
@@ -681,8 +730,10 @@ $('settings-recovered-btn').onclick = () => {
 // missing the game opens anyway with the simpler drawing.
 const within = (p, ms, other) => Promise.race([p, wait(ms).then(() => other)]);
 const stageReady = createStage(canvas, theme);
-await within(Promise.all([loadArt(), useGems(session.save.settings && session.save.settings.gems)]), 6000, false);
+await within(Promise.all([loadArt(), useGems(session.save.settings && session.save.settings.gems),
+  ...POWER_BUTTONS.map(([kind, id]) => usePower(kind, session.save.settings && session.save.settings[id]))]), 6000, false);
 showGemButtons();
+showPowerButtons();
 stage = await stageReady;
 goHome();
 eventUi.popNew();

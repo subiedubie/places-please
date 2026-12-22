@@ -4,7 +4,7 @@
 // To publish an update:
 //   1. run `node tools/update-sw-list.js` (rewrites the list below)
 //   2. raise the version number in CACHE (v1 -> v2 -> ...)
-const CACHE = 'places-please-v64';
+const CACHE = 'places-please-v65';
 
 // The list between the two markers is written by tools/update-sw-list.js.
 // Do not edit it by hand.
@@ -25,6 +25,8 @@ const FILES = [
   './art/gemsets.js',
   './art/gemsets.webp',
   './art/home-front.webp',
+  './art/powersets.js',
+  './art/powersets.webp',
   './art/rescue-fire.js',
   './art/rescue-fire.webp',
   './art/rescue-stage.webp',

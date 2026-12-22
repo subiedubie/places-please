@@ -3,6 +3,7 @@
 // simpler shapes instead.
 import { FRAMES } from '../art/atlas.js';
 import { GEM_SETS } from '../art/gemsets.js';
+import { POWER_SETS } from '../art/powersets.js';
 
 let sheet = null;
 
@@ -47,10 +48,47 @@ export function drawGemArt(ctx, color, cx, cy, size) {
   return true;
 }
 
+// ---- THE NEW STAR AND BOMB (on trial): four looks for each
+// (and today's star tilted), switched with
+// the Star and Bomb buttons on the level screen or in Settings. 'now' = the
+// ones in atlas.webp. The picture is always fetched, since the
+// picker shows every look.
+export const POWER_CHOICES = { under: [...POWER_SETS.names.under, 'now'], show: [...POWER_SETS.names.show, 'now'] };
+const powerSet = { under: 'now', show: 'now' }; // under = Ninja Star, show = Grenade
+let powerSheet = null;
+let powerLoading = null;
+export const currentPower = (kind) => powerSet[kind];
+// Use this look. With none chosen yet, the first new one is used. Resolves
+// once its picture is ready to draw.
+export function usePower(kind, name) {
+  powerSet[kind] = POWER_CHOICES[kind].includes(name) ? name : POWER_CHOICES[kind][0];
+  if (powerSheet || typeof Image === 'undefined') return Promise.resolve();
+  powerLoading = powerLoading || new Promise((done) => {
+    const img = new Image();
+    img.onload = () => { powerSheet = img; done(); };
+    img.onerror = () => { powerLoading = null; done(); };
+    img.src = new URL('../art/powersets.webp', import.meta.url).href;
+  });
+  return powerLoading;
+}
+function drawPowerArt(ctx, name, cx, cy, w, h, look) {
+  const kind = name.replace('-bare', '');
+  const row = POWER_SETS.rows.indexOf(kind);
+  const col = row < 0 ? -1 : POWER_SETS.names[kind].indexOf(look || powerSet[kind]);
+  if (col < 0 || !powerSheet) return false;
+  const c = POWER_SETS.cell;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(powerSheet, col * c, row * c, c, c, cx - w / 2, cy - h / 2, w, h);
+  return true;
+}
+
 export const hasArt = (name) => Boolean(sheet && FRAMES[name]);
 
 // Draw a picture centered at (cx, cy), w x h in size. False if there is none.
-export function drawArt(ctx, name, cx, cy, w, h) {
+// `look` (star and bomb only): draw that look instead of the chosen one.
+export function drawArt(ctx, name, cx, cy, w, h, look) {
+  if (drawPowerArt(ctx, name, cx, cy, w, h, look)) return true; // (on trial) the new star and bomb
   if (!hasArt(name)) return false;
   const [x, y, fw, fh] = FRAMES[name];
   ctx.imageSmoothingEnabled = true;
