@@ -166,3 +166,39 @@ test('one competition can be brought on out of turn, once', () => {
   assert.equal(actives(list).length, 4, 'the extra place is gone');
   assert.ok(!list.map(keyOf).includes('firewalk'), 'only once');
 });
+
+test('one brought on out of turn can come with shots and open after a level, once', () => {
+  const next = { tag: 'y', key: 'matinee', shots: 400, show: true };
+  const R = { ...ROTATION, waitHours: 0 };
+  const run = (save) => Object.values(save.events.instances).find((i) => i.key === 'matinee');
+  // not running yet
+  const a = setup(defaultSave(), { ...R, next: null });
+  a.events.list(MON);
+  assert.ok(!run(a.save));
+  let ev = setup(a.save, { ...R, next }).events;
+  ev.list(MON + HOUR);
+  assert.equal(run(a.save).data.shots, 400);
+  const id = run(a.save).id;
+  run(a.save).data.shots = 7;
+  assert.equal(ev.takeShow(MON + HOUR).id, id);
+  assert.equal(ev.takeShow(MON + HOUR), null, 'once');
+  ev.list(MON + 2 * HOUR);
+  assert.equal(run(a.save).data.shots, 7, 'the shots are given once');
+  // the next run is an ordinary one
+  run(a.save).done = true;
+  ev.clearFinished(MON + 3 * HOUR);
+  for (let h = 4; h < 24 * 40 && !(run(a.save) && run(a.save).id !== id); h += 6) ev.list(MON + h * HOUR);
+  assert.equal(run(a.save).data.shots, EVENTS.matinee.startShots);
+  assert.equal(ev.takeShow(MON + 41 * DAY), null);
+  // already running: it keeps its round
+  const b = setup(defaultSave(), { ...R, next: null, pool: ['matinee', 'firewalk', 'understage', 'bullseye'] });
+  b.events.list(MON);
+  run(b.save).data.round = 4;
+  const was = run(b.save).id;
+  ev = setup(b.save, { ...R, next }).events;
+  ev.list(MON + HOUR);
+  assert.equal(run(b.save).id, was);
+  assert.equal(run(b.save).data.round, 4);
+  assert.equal(run(b.save).data.shots, 400);
+  assert.equal(ev.takeShow(MON + HOUR).id, was);
+});

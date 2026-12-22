@@ -245,6 +245,9 @@ export function createEvents(getSave, rewards, events = EVENTS, rotation = ROTAT
         const made = beginKey(ev, want.key, `active-${rot.slots.indexOf(sl)}`, now, end, now);
         sl.id = made ? made.id : null; sl.endsAt = made ? end : null; sl.doneAt = null;
       }
+      const on = first ? null : Object.values(ev.instances).find((i) => i.key === want.key);
+      if (on && want.shots && Number.isInteger(on.data.shots)) on.data.shots = Math.max(on.data.shots, want.shots);
+      if (on && want.show) rot.show = on.id;
     }
     rot.slots.forEach((sl, i) => {
       const inst = sl.id ? ev.instances[sl.id] : null;
@@ -488,6 +491,16 @@ export function createEvents(getSave, rewards, events = EVENTS, rotation = ROTAT
     upcoming,
 
     clearFinished,
+
+    // The competition whose screen must open after this level (config/
+    // rotation.js, next.show), as its view; once only, then null.
+    takeShow(now) {
+      const rot = sync(now).rot;
+      if (!rot || !rot.show) return null;
+      const inst = getSave().events.instances[rot.show];
+      delete rot.show;
+      return inst && !finished(inst) ? viewOf(inst, now) : null;
+    },
 
     // Is the Season's gold row open now? (lives up to 8)
     passGold(now) {

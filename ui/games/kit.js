@@ -20,8 +20,8 @@
 //   g.showDone()                           // its moment is over
 //   g.stay()                               // the player is playing: no moving on
 export const TAU = Math.PI * 2;
-export const GAME_FONT = '"Lilita One", ui-rounded, system-ui, sans-serif';
-export const SHOW_FONT = 'Limelight, Georgia, serif';
+export const GAME_FONT = '"Signika", ui-rounded, system-ui, sans-serif';
+export const SHOW_FONT = 'Signika, system-ui, sans-serif';
 
 export const ease = {
   out: (t) => 1 - (1 - t) * (1 - t),

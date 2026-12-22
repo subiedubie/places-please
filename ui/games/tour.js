@@ -70,7 +70,7 @@ function bag(ctx, x, y, s, tier) {
   ctx.fillRect(x - s * 0.16, y - s * 0.3, s * 0.32, s * 0.06);
   // a coin mark
   ctx.fillStyle = 'rgba(255,255,255,.55)';
-  ctx.font = `${Math.round(s * 0.34)}px "Lilita One", system-ui, sans-serif`;
+  ctx.font = `${Math.round(s * 0.34)}px Signika, system-ui, sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText('$', x, y + s * 0.1);

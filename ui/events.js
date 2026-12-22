@@ -928,13 +928,19 @@ export function createEvents(session, onChange) {
   // one of them, otherwise 'done' or 'home'.
   function autoShow(result) {
     const cfg = showsFor(session.save); // (the Fire Walk opens even when the others are turned off)
-    if (!cfg || !cfg.enabled) return Promise.resolve('done');
+    const asked = safe(() => session.events.takeShow(now()), null); // (one brought on out of turn: first, whatever the settings)
+    if ((!cfg || !cfg.enabled) && !asked) return Promise.resolve('done');
     // (how many levels each every-N screen has waited: kept in the save's
     // settings, whose extra keys survive a reload)
     const set = session.save.settings || (session.save.settings = {});
     const counts = set.autoShowCounts && typeof set.autoShowCounts === 'object' ? set.autoShowCounts : (set.autoShowCounts = {});
     const items = pickShows(result && result.eventLines, (id) => getDetail(id, now()), (kind) => Boolean(GAMES[kind]), cfg, counts);
     items.push(...waitingShows(getEvents(now()), (kind) => Boolean(GAMES[kind]), cfg));
+    if (asked && asked.game && GAMES[asked.game.kind]) {
+      const at = items.findIndex((it) => it.id === asked.id);
+      if (at >= 0) items.splice(at, 1);
+      items.unshift({ id: asked.id, kind: asked.game.kind, mode: 'play' });
+    }
     for (const it of items) sawOffer(it.id);
     safe(() => session.saveNow(), null);
     if (!items.length) return Promise.resolve('done');
@@ -1467,7 +1473,7 @@ export function createEvents(session, onChange) {
       ctx.fillStyle = 'rgba(30,10,60,.55)';
       ctx.fillRect(1, 1, w - 2, hgt - 2);
       ctx.fillStyle = '#fff';
-      ctx.font = `${Math.round(w * 0.4)}px "Lilita One", sans-serif`;
+      ctx.font = `${Math.round(w * 0.4)}px Signika, sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText('?', w / 2, hgt * 0.42);

@@ -271,6 +271,7 @@ export function createSession(storage, { now = () => Date.now(), names = {} } = 
     act: (id, action, t) => saved(events.act(id, action, t)),
     watch: (t) => events.watch(t),
     upcoming: (t) => events.upcoming(t), // when the next competitions come on (v43 rotation)
+    takeShow: (t) => saved(events.takeShow(t)), // the one asked for out of turn opens after a level, once
     clearFinished: (t) => saved(events.clearFinished(t)), // (v63) finished ones go, the next come on
     count: (name, n, t) => saved(events.count(name, n, t)),
   };

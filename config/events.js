@@ -417,13 +417,16 @@ export const EVENTS = {
     shotsPerWin: [1, 2, 3, 5],
     startShots: 12,
     maxFlying: 40,
-    field: { w: 100, h: 150, cannonY: 140, muzzle: 9, top: 6, bottom: 90, side: 3, gap: 2 },
+    field: { w: 100, h: 150, cannonY: 132, muzzle: 30, top: 6, bottom: 90, side: 3, gap: 2 },
     physics: {
       ballsPerShot: 3, gap: 0.12, speed: 125, gravity: 55, radius: 1.7,
       bounce: 0.92, wallBounce: 0.96, minSpeed: 40, hurtSpeed: 12,
       maxHitsPerBall: 12, maxSeconds: 9, step: 1 / 240, maxAim: 1.36, aimTail: 22,
     },
+    // coil is drawn as the puffer fish and jelly as the shark (since v68)
     kinds: ['octopus', 'crab', 'coil', 'jelly'],
+    // always there: a shark in every round, the whole cast with the whale
+    always: { each: ['jelly'], boss: ['octopus', 'crab', 'jelly', 'coil', 'jelly'] },
     creatures: { octopus: { r: 8.5 }, crab: { r: 7 }, coil: { r: 6 }, jelly: { r: 6.5 }, whale: { r: 15 } },
     rounds: [
       { count: 4, hp: [2, 4] },
@@ -431,7 +434,7 @@ export const EVENTS = {
       { count: 6, hp: [3, 4], chest: { coins: 300, boosters: { spot: 1 } } },
       { count: 6, hp: [3, 5] },
       { count: 7, hp: [3, 5] },
-      { count: 4, hp: [3, 5], boss: 18, chest: { coins: 600, packs: 1 } },
+      { count: 5, hp: [3, 5], boss: 18, chest: { coins: 600, packs: 1 } },
       { count: 7, hp: [3, 6] },
       { count: 8, hp: [3, 6] },
       { count: 8, hp: [4, 6], chest: { coins: 900, boosters: { show: 1, drill: 1 } } },

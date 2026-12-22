@@ -4,7 +4,9 @@
    Limelight for the marquee, Lilita One for numbers and buttons. */
 @font-face { font-family: Limelight; src: url(../art/fonts/limelight.woff2) format('woff2'); font-display: swap; }
 @font-face { font-family: 'Lilita One'; src: url(../art/fonts/lilita-one.woff2) format('woff2'); font-display: swap; }
-:root { --show: Limelight, Georgia, serif; --game: 'Lilita One', ui-rounded, system-ui, sans-serif; }
+/* v67: Signika (bold) for every word in the game. */
+@font-face { font-family: Signika; src: url(../art/fonts/signika.woff2) format('woff2'); font-display: swap; }
+:root { --show: Signika, system-ui, sans-serif; --game: Signika, ui-rounded, system-ui, sans-serif; }
 
 #screen-home { position: relative; }
 #screen-home::before {           /* a bright spotlight behind everything */
@@ -282,7 +284,7 @@ html, body { position: fixed; inset: 0; width: 100%; }
   background: repeating-linear-gradient(90deg, #a80f3c 0 14px, #d6285c 14px 26px, #7a0a2c 26px 34px); border-bottom: 10px solid #ffc42a; }
 .act-curtain i:first-child { left: 0; --away: -102%; }
 .act-curtain i:nth-child(2) { right: 0; --away: 102%; }
-.act-curtain b { position: relative; font: 44px Limelight, Georgia, serif; color: #ffe9a8; text-shadow: 0 3px 0 #4a0418; animation: act-name 1.4s both; }
+.act-curtain b { position: relative; font: 44px Signika, sans-serif; color: #ffe9a8; text-shadow: 0 3px 0 #4a0418; animation: act-name 1.4s both; }
 @keyframes act-close { 0%, 100% { transform: translateX(var(--away)); } 38%, 62% { transform: none; } }
 @keyframes act-name { 0%, 30%, 72%, 100% { opacity: 0; } 42%, 60% { opacity: 1; } }
 

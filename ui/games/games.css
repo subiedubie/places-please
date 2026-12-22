@@ -231,3 +231,60 @@
 .pass-fill { background: linear-gradient(#9af0a0, #2fb24a); }
 .pass-bank { background: linear-gradient(#fffdf8, var(--lv-ivory)); border: 3px solid var(--lv-gold); box-shadow: 0 3px 0 var(--lv-gold-dark); color: #5a3a20; }
 .pass-bank .pass-gold-title { color: var(--lv-rose-dark); }
+
+/* ==== v67: PAINTED SCREENS (.mg-painted, set by the game): the picture fills
+   the whole screen; Back, the counter, the note and the button float on it. */
+.mg-painted { padding: 0; }
+.mg-painted .mg-box { position: absolute; inset: 0; }
+.mg-painted .mg-head {
+  grid-template-columns: 48px 1fr auto; padding: calc(env(safe-area-inset-top) + 8px) 8px 8px; min-height: 84px;
+  background: none; border: 0; box-shadow: none; pointer-events: none;
+}
+.mg-painted .mg-head > .mg-back { pointer-events: auto; }
+.mg-painted .mg-title { font-size: 0; background: none; padding: 0; } /* the painted sign shows it */
+.mg-painted .mg-back {
+  background: radial-gradient(circle at 40% 30%, #d8435a, #8e1426 78%); border-color: #f0c05a;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, .35), 0 3px 0 #8a5a14, 0 6px 10px rgba(40, 10, 10, .4);
+}
+.mg-painted .mg-back::before { background: #fff3d6; }
+.mg-painted .mg-chip {
+  min-width: 52px; box-sizing: border-box; flex-direction: column; gap: 0; padding: 3px 4px 4px; justify-content: center; border-radius: 16px;
+  background: linear-gradient(#b8283f, #7a1226); border: 3px solid #f0c05a; color: #fff3d6; font-size: 22px; line-height: 1;
+  box-shadow: 0 3px 0 #8a5a14, 0 6px 10px rgba(40, 10, 10, .4); text-shadow: 0 2px 0 #4a0814;
+}
+.mg-painted .mg-seq { position: relative; z-index: 2; margin: 22px auto 0; border: 0; border-radius: 18px; }
+.mg-painted .mg-foot {
+  margin-top: auto; background: none; border: 0; box-shadow: none; pointer-events: none; gap: 4px;
+  padding: 0 12px calc(env(safe-area-inset-bottom) + 10px);
+}
+.mg-painted .mg-foot .btn { pointer-events: auto; }
+.mg-painted .mg-note { color: #fff3d6; font-size: 18px; text-shadow: 0 0 4px #3a1206, 0 2px 0 #3a1206, 0 0 10px #3a1206; }
+.mg-painted .mg-foot .btn.primary {
+  width: 216px; height: 70px; padding: 0 0 3px; border: 0; border-radius: 0; color: #fff; font-size: 26px;
+  background: url(../../art/button-green.webp) center / 100% 100% no-repeat; box-shadow: none;
+  text-shadow: 0 2px 0 #0a4a1c, 0 0 4px #0a4a1c; filter: drop-shadow(0 4px 3px rgba(40, 10, 0, .45));
+}
+.mg-painted .mg-foot .btn::before, .mg-painted .mg-foot .btn::after { content: none; }
+.mg-painted .mg-foot .btn.primary:active { transform: translateY(2px) scale(.98); }
+.mg-painted .mg-toast { top: 40%; z-index: 4; }
+.mg-painted .mg-prize-back { background: rgba(255, 246, 226, .5); z-index: 5; }
+.mg-painted .mg-prize {
+  overflow: visible; padding: 74px 18px 20px; border-radius: 30px; color: #fff3d6;
+  background: radial-gradient(circle at 50% 20%, #d23a52, #8e1426 80%); border: 6px solid #efbd55;
+  box-shadow: inset 0 0 0 2px #7a1226, 0 6px 0 #9a6318, 0 18px 30px rgba(60, 10, 10, .45);
+}
+.mg-painted .mg-prize > .show-rays { display: none; }
+.mg-painted .mg-prize::before { /* the red chest sits on the card's top edge */
+  content: ''; position: absolute; left: 50%; top: -72px; width: 168px; height: 136px; margin-left: -84px;
+  background: url(../../art/chest-red.webp) center / contain no-repeat; filter: drop-shadow(0 6px 5px rgba(60, 10, 0, .45));
+}
+.mg-painted .mg-prize-title { color: #fff3d6; font-size: 32px; text-shadow: 0 2px 0 #5a1020, 0 0 6px #5a1020; }
+.mg-painted .mg-prize-sub { font-size: 18px; }
+.mg-painted .mg-prize-note { font-size: 16px; opacity: 1; }
+.mg-painted .mg-prize-chips { background: #fff3d6; border: 3px solid #efbd55; color: #5a1020; }
+.mg-painted .mg-prize-ok {
+  width: 200px; height: 65px; min-height: 0; padding: 0 0 3px; border: 0; color: #fff; font: 25px/1 var(--game);
+  background: url(../../art/button-green.webp) center / 100% 100% no-repeat; box-shadow: none; text-shadow: 0 2px 0 #0a4a1c;
+}
+.mg-painted .mg-prize-ok::before, .mg-painted .mg-prize-ok::after { content: none; }
+@media (prefers-reduced-motion: reduce) { .mg-painted .mg-prize { animation: none; } }

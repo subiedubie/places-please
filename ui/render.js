@@ -684,7 +684,7 @@ function hitBadge(ctx, x, y, r, n, oc) {
   ctx.ellipse(x, y - r * 0.36, r * 0.52, r * 0.28, 0, 0, TAU);
   ctx.fill();
   ctx.fillStyle = oc.badgeText || '#ffffff';
-  ctx.font = '800 ' + (r * 1.28).toFixed(1) + 'px "Lilita One", system-ui, -apple-system, sans-serif';
+  ctx.font = '800 ' + (r * 1.28).toFixed(1) + 'px Signika, system-ui, -apple-system, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.strokeStyle = '#1e0658';
@@ -2311,7 +2311,7 @@ export function drawCurtainMeter(ctx, color, have, need, w, h, theme) {
   ctx.restore();
   drawPiece(ctx, color, h * 0.52, h * 0.5, h * 0.86, theme);
   ctx.save();
-  ctx.font = `${Math.round(h * 0.56)}px "Lilita One", system-ui, sans-serif`;
+  ctx.font = `${Math.round(h * 0.56)}px Signika, system-ui, sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';

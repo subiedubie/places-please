@@ -37,7 +37,9 @@ export function layoutOf(inst, cfg, round) {
   }
   const kinds = R.kinds || cfg.kinds;
   for (let k = 0; k < R.count; k++) {
-    const kind = kinds[Math.floor(r() * kinds.length)];
+    const pick = kinds[Math.floor(r() * kinds.length)];
+    // the ones that always come first (a whale round: the whole cast)
+    const kind = ((cfg.always && cfg.always[R.boss ? 'boss' : 'each']) || [])[k] || pick;
     const rad = cfg.creatures[kind].r;
     const hp = R.hp[0] + Math.floor(r() * (R.hp[1] - R.hp[0] + 1));
     for (let tries = 0; tries < 400; tries++) {
