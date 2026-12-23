@@ -4,7 +4,7 @@
 // To publish an update:
 //   1. run `node tools/update-sw-list.js` (rewrites the list below)
 //   2. raise the version number in CACHE (v1 -> v2 -> ...)
-const CACHE = 'places-please-v81';
+const CACHE = 'places-please-v82';
 // The theaters behind the levels and the painted card sets are kept as they are first seen, not all at
 // the start, and stay through updates. Raise the number if a picture changes.
 const THEATERS = 'pp-theaters-2';
@@ -19,6 +19,11 @@ const FILES = [
   './art/archery.webp',
   './art/atlas.js',
   './art/atlas.webp',
+  './art/balloon-bg-elephant.webp',
+  './art/balloon-bg-mice.webp',
+  './art/balloon-bg-panda.webp',
+  './art/balloon.js',
+  './art/balloon.webp',
   './art/button-green.webp',
   './art/cards-common.webp',
   './art/chest-red.webp',
