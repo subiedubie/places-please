@@ -22,7 +22,7 @@ export function setTheater(level) {
   const name = THEATERS.list.includes(want) ? want : theaterFor(level);
   if (!name) return;
   document.documentElement.style.setProperty('--theater', `url("${urlOf(name)}")`);
-  const next = theaterFor(level + 1);
+  const next = theaterFor(level + THEATERS.every);
   if (next && next !== name) new Image().src = urlOf(next); // ready before it is needed
 }
 
