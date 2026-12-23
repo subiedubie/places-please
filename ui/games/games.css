@@ -264,6 +264,12 @@
   background: url(../../art/button-green.webp) center / 100% 100% no-repeat; box-shadow: none;
   text-shadow: 0 2px 0 #0a4a1c, 0 0 4px #0a4a1c; filter: drop-shadow(0 4px 3px rgba(40, 10, 0, .45));
 }
+.mg-painted .mg-foot .btn:not(.primary) { /* the second button: cream, plain gold edge */
+  width: min(134px, 34vw); min-width: 0; height: 58px; min-height: 0; padding: 0; border: 4px solid #efbd55; border-radius: 20px;
+  background: linear-gradient(#fffaf0, #f6dfb4); color: #7a1830; font-size: 21px; text-shadow: none;
+  box-shadow: 0 3px 0 #8a5a14, 0 6px 8px rgba(40, 10, 0, .4);
+}
+.mg-painted .mg-foot .btn.primary:not(:only-child) { width: min(212px, 54vw); min-width: 0; }
 .mg-painted .mg-foot .btn::before, .mg-painted .mg-foot .btn::after { content: none; }
 .mg-painted .mg-foot .btn.primary:active { transform: translateY(2px) scale(.98); }
 .mg-painted .mg-toast { top: 40%; z-index: 4; }

@@ -4,13 +4,16 @@
 // To publish an update:
 //   1. run `node tools/update-sw-list.js` (rewrites the list below)
 //   2. raise the version number in CACHE (v1 -> v2 -> ...)
-const CACHE = 'places-please-v69';
+const CACHE = 'places-please-v70';
 
 // The list between the two markers is written by tools/update-sw-list.js.
 // Do not edit it by hand.
 // FILES-START
 const FILES = [
   './',
+  './art/archery-bg.webp',
+  './art/archery.js',
+  './art/archery.webp',
   './art/atlas.js',
   './art/atlas.webp',
   './art/button-green.webp',
@@ -152,6 +155,7 @@ const FILES = [
   './ui/games/kit.js',
   './ui/games/lanes.js',
   './ui/games/packs.js',
+  './ui/games/painted.js',
   './ui/games/pairs.js',
   './ui/games/pass.js',
   './ui/games/pinata.js',
