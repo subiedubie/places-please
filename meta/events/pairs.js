@@ -15,7 +15,8 @@
 // so only what you have done needs saving.
 // Saved: inst.data = { tickets, step, matched: [cells], seen: [cells],
 //                      open: cell or -1 (first card of a paid turn),
-//                      streak (matches in a row), turns, pairs }
+//                      streak (matches in a row), turns, pairs,
+//                      size: how many cards the board had }
 import { hash, rng, scaleReward } from './util.js';
 
 function shuffle(list, r) {
@@ -38,9 +39,26 @@ export function dealOf(inst, cfg, s) {
   return { cols, rows, faces, spot: board.spot ? chosen[0] : null };
 }
 
+// If a board's size was changed (config/events.js) while it was half done, it
+// is dealt afresh and the tickets spent on its matches come back. Saves from
+// before `size` was kept used the sizes in `was`.
+function fitBoard(d, cfg) {
+  const st = cfg.steps[d.step];
+  if (!st) return;
+  const now = st.cols * st.rows;
+  const was = d.size ?? (d.step < 3 ? 12 : d.step < 6 ? 16 : d.step < 10 ? 20 : 24);
+  if (was !== now) {
+    d.tickets += d.matched.length / 2 + (d.open >= 0 ? 1 : 0);
+    d.matched = [];
+    d.seen = [];
+    d.open = -1;
+  }
+  d.size = now;
+}
+
 export default {
   begin(inst, cfg) {
-    inst.data = { tickets: cfg.startTickets || 0, step: 0, matched: [], seen: [], open: -1, streak: 0, turns: 0, pairs: 0 };
+    inst.data = { tickets: cfg.startTickets || 0, step: 0, matched: [], seen: [], open: -1, streak: 0, turns: 0, pairs: 0, size: cfg.steps[0].cols * cfg.steps[0].rows };
   },
 
   onLevel(inst, cfg, res) {
@@ -63,6 +81,7 @@ export default {
     const d = inst.data;
     if (inst.done) return { ok: false, reason: 'done', tickets: d.tickets };
     if (!action || !Number.isInteger(action.flip)) return { ok: false, reason: 'card', tickets: d.tickets };
+    fitBoard(d, cfg);
     const deal = dealOf(inst, cfg, d.step);
     const cell = action.flip;
     if (cell < 0 || cell >= deal.faces.length || d.matched.includes(cell) || cell === d.open) {
@@ -122,6 +141,7 @@ export default {
       d.matched = [];
       d.seen = [];
       d.open = -1;
+      d.size = cfg.steps[d.step] ? cfg.steps[d.step].cols * cfg.steps[d.step].rows : 0;
       // The reveal of a finished board means nothing.
       out.reveal = null;
       if (d.step >= cfg.steps.length) {
@@ -138,6 +158,7 @@ export default {
 
   view(inst, cfg) {
     const d = inst.data;
+    fitBoard(d, cfg);
     const over = d.step >= cfg.steps.length;
     const s = Math.min(d.step, cfg.steps.length - 1);
     const deal = dealOf(inst, cfg, s);

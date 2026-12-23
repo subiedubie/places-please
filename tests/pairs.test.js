@@ -21,19 +21,19 @@ const LOCAL = {
   steps: [
     { cols: 3, rows: 4, reward: { coins: 100 } },
     { cols: 3, rows: 4, reward: { boosters: { spot: 1 } } },
-    { cols: 3, rows: 4, spot: true, reward: { coins: 150 } },
+    { cols: 4, rows: 4, spot: true, reward: { coins: 150 } },
     { cols: 4, rows: 4, spot: true, reward: { boosters: { drill: 1 } } },
-    { cols: 4, rows: 4, spot: true, chest: true, reward: { coins: 500, packs: 1, boosters: { show: 1 } } },
-    { cols: 4, rows: 4, spot: true, reward: { coins: 200 } },
+    { cols: 4, rows: 5, spot: true, chest: true, reward: { coins: 500, packs: 1, boosters: { show: 1 } } },
+    { cols: 4, rows: 5, spot: true, reward: { coins: 200 } },
     { cols: 4, rows: 5, spot: true, reward: { boost: { powers: ['spot-h'], minutes: 15 } } },
     { cols: 4, rows: 5, spot: true, reward: { packs: 1 } },
     { cols: 4, rows: 5, spot: true, reward: { coins: 250, boosters: { coinflip: 1 } } },
     { cols: 4, rows: 5, spot: true, chest: true, reward: { coins: 1000, packs: 2, boosters: { prism: 1 } } },
-    { cols: 4, rows: 6, spot: true, reward: { coins: 300 } },
-    { cols: 4, rows: 6, spot: true, reward: { boosters: { stageleft: 1, trapdoor: 1 } } },
-    { cols: 4, rows: 6, spot: true, reward: { coins: 200, packs: 1 } },
-    { cols: 4, rows: 6, spot: true, reward: { coins: 400, boosters: { show: 1 } } },
-    { cols: 4, rows: 6, spot: true, chest: true, reward: { coins: 2000, packs: 2, boost: { powers: ['prism', 'show'], minutes: 30 } } },
+    { cols: 4, rows: 5, spot: true, reward: { coins: 300 } },
+    { cols: 4, rows: 5, spot: true, reward: { boosters: { stageleft: 1, trapdoor: 1 } } },
+    { cols: 4, rows: 5, spot: true, reward: { coins: 200, packs: 1 } },
+    { cols: 4, rows: 5, spot: true, reward: { coins: 400, boosters: { show: 1 } } },
+    { cols: 4, rows: 5, spot: true, chest: true, reward: { coins: 2000, packs: 2, boost: { powers: ['prism', 'show'], minutes: 30 } } },
   ],
   grand: { coins: 5000, gold: 1, packs: 2, boost: { powers: ['prism', 'show', 'spot-h'], minutes: 30 } },
 };
@@ -64,11 +64,26 @@ test('every board is an even grid; each picture appears exactly twice', () => {
   }
 });
 
-test('boards grow from 3x4 to 4x6; chests on steps 5, 10, 15; grand pays gold', () => {
+test('boards grow from 3x4 to 4x5; chests on steps 5, 10, 15; grand pays gold', () => {
   assert.deepEqual([cfg.steps[0].cols, cfg.steps[0].rows], [3, 4]);
-  assert.deepEqual([cfg.steps[14].cols, cfg.steps[14].rows], [4, 6]);
+  assert.deepEqual([cfg.steps[14].cols, cfg.steps[14].rows], [4, 5]);
   assert.deepEqual(cfg.steps.map((s, i) => (s.chest ? i + 1 : 0)).filter(Boolean), [5, 10, 15]);
   assert.equal(cfg.grand.gold, 1);
+});
+
+test('a board left half done when its size was changed starts over, tickets back', () => {
+  const old = fresh(3); // saved before sizes were kept: board 11 had 24 cards
+  Object.assign(old.data, { step: 10, tickets: 1, matched: [22, 23, 0, 5], seen: [0, 5, 22, 23], open: 21 });
+  delete old.data.size;
+  const v = pairs.view(old, cfg).game;
+  assert.equal(v.cards.length, 20);
+  assert.ok(v.cards.every((c) => !c.matched && !c.seen));
+  assert.equal(v.tickets, 4);
+  const same = fresh(3); // board 8 always had 20 cards: nothing is lost
+  const faces = dealOf(same, cfg, 7).faces;
+  Object.assign(same.data, { step: 7, matched: [0, faces.lastIndexOf(faces[0])], seen: [0], open: -1 });
+  delete same.data.size;
+  assert.equal(pairs.view(same, cfg).game.cards.filter((c) => c.matched).length, 2);
 });
 
 test('the same seed always deals the same board; different seeds differ', () => {
