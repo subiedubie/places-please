@@ -4,7 +4,7 @@
 // To publish an update:
 //   1. run `node tools/update-sw-list.js` (rewrites the list below)
 //   2. raise the version number in CACHE (v1 -> v2 -> ...)
-const CACHE = 'places-please-v79';
+const CACHE = 'places-please-v80';
 // The theaters behind the levels and the painted card sets are kept as they are first seen, not all at
 // the start, and stay through updates. Raise the number if a picture changes.
 const THEATERS = 'pp-theaters-2';
@@ -47,6 +47,16 @@ const FILES = [
   './art/pairs-wardrobe.webp',
   './art/pairs.js',
   './art/pairs.webp',
+  './art/parade-bg-blue.webp',
+  './art/parade-bg-gold.webp',
+  './art/parade-bg-green.webp',
+  './art/parade-bg-red.webp',
+  './art/parade-dragon-blue.webp',
+  './art/parade-dragon-gold.webp',
+  './art/parade-dragon-green.webp',
+  './art/parade-dragon-red.webp',
+  './art/parade.js',
+  './art/parade.webp',
   './art/pirate-day.webp',
   './art/pirate-night.webp',
   './art/pirate.js',

@@ -1,49 +1,53 @@
-// PAPER DRAGON PARADE: the plinko table's own play screen (rules and ball
-// physics in meta/events/parade.js). At the top, the paper dragon your team
-// is building, growing and taking colour as its stage fills, with the stage
-// bar beside it; under it, what each of the four team-mates has given; then
-// the tall table. Slide the lantern launcher along the top and let go to
-// drop a ball; drop more while the first is still falling.
+// DRAGON PARADE: the ball-drop game's own play screen (rules and ball
+// physics in meta/events/parade.js). A great dragon coils behind the board.
+// It starts as pale paper and takes colour from the head down to the tail
+// as the team fills its three stages; then the next dragon comes, in its own
+// setting. Slide the launcher along the top and let go to drop a ball; drop
+// more while the first is still falling. The pictures are made by
+// tools/art/pack_parade.py.
 //
 // Every ball runs the rules file's own physics step, so the path on screen
 // is the path the rules would compute. When a ball lands the screen reports
 // { ball, points, mult }; the rules cap it.
 import {
-  openGame, panel, bigText, ribbon, chest, burst, sparks, floaters, rays, backdrop, rr,
-  ease, clamp01, lerp, TAU, GAME_FONT, HOUSE,
+  openGame, bigText, burst, sparks, floaters, rays, rr,
+  ease, clamp01, lerp, TAU, HOUSE,
 } from './kit.js';
 import { addPicture } from '../eventicons.js';
+import { PAINT, loadPics, pieces, signBox, fitText, plaque, signBar, prizeWords } from './painted.js';
+import { PARADE_ART as A, CLAWS_AT } from '../../art/parade.js';
 import { TABLE, tableOf, newBall, stepBall } from '../../meta/events/parade.js';
 
 // ---- Look (all tunable here) ----
+const RATIO = 1664 / 768; // the shape of the settings and of the dragons' canvas
+const BOARD = { x: 0.17, w: 0.66, y: 0.33 }; // where the board stands on that canvas
+const HEAD = 0.36;        // the head's room above the board, in canvas widths
+// The dragons in the order of config/events.js: `mouth` is where the flame
+// starts on the canvas (shares), `face` 1 = looks right, -1 = left.
+const DRAGONS = [
+  { art: 'red', mouth: [0.672, 0.292], face: 1 },
+  { art: 'green', mouth: [0.278, 0.258], face: -1, claws: true },
+  { art: 'blue', mouth: [0.69, 0.289], face: 1 },
+  { art: 'gold', mouth: [0.672, 0.292], face: 1 },
+];
+const DRAGON_TOP = 0.13;   // the colour runs down from here ...
+const DRAGON_FOOT = 0.84;  // ... to here, in shares of the canvas's height
+const FLAME = { size: 0.3, seconds: 0.9 }; // its length in canvas widths
+const PAPER_DRAGON = { color: '#fff4dc', part: 0.55 }; // how pale the uncoloured part is
 const SLOT_COLORS = { 1: ['#7a5ad8', '#3a1a8a'], 2: ['#3aa0ff', '#0a4a9a'], 5: ['#ff5aa8', '#9a0a4a'], 10: ['#ffe070', '#c07000'] };
-const PAPER = ['#fbf3e2', '#e2d2b2']; // an uncoloured paper segment
-// THE PARADE'S SURFACES (v59: light, as the house): a lantern-festival
-// apricot page, a pale paper table, ivory cards with gold rims.
 const LOOK = {
-  pageTop: '#fff6ec', pageBottom: '#fbe1d0',  // the page: pale apricot
-  glowTop: 'rgba(255,255,255,.55)',           // a soft white glow high on the page
-  band: ['#fff0e2', '#fbd8c4'],               // the dragon's band: pale peach
-  ground: 'rgba(150,90,40,.22)',              // the dragon's shadow on the band
-  well: [HOUSE.cream, '#e6cfa8'],             // the stage bar's empty well
-  notchOff: 'rgba(173,127,42,.3)',            // a stage notch not reached
-  mate: HOUSE.ivory,                          // a teammate's card
-  you: '#a04a00', youStroke: '#8a3a00',       // your card (orange) and its outlines
-  table: ['#fffaf3', '#fbe9d8'],              // the plinko table's face: pale paper
-  lanternLight: 'rgba(255,150,90,.2)',        // warm light from the launcher's end
-  pegShadow: 'rgba(150,90,40,.35)',
-  rail: '#c08f30',                            // the gold rails on the table
-  track: 'rgba(173,127,42,.6)',               // the launcher's rail
-  guide: 'rgba(173,127,42,.45)',              // the dotted aim line
-  rose: HOUSE.roseDark, ink: HOUSE.ink,       // words on light surfaces
-  outline: '#7a2c44',                         // dark rose outline for white words
-  veil: 'rgba(255,248,238,.72)',              // over the table when out of balls
+  before: '#f8e2c0',                          // while the pictures load
+  table: ['#fffaf0', '#fbe6c8'],              // the board's face: pale paper
+  frame: ['#d63a50', '#7a1226'], gold: ['#ffe9a0', '#d9992c', '#8a5a14'], // its lacquered frame
+  pattern: 'rgba(214,160,80,.16)',            // the clouds printed on it
+  shadow: 'rgba(50,10,10,.35)', drum: 'rgba(110,50,20,.3)',
+  guide: 'rgba(122,24,48,.45)',
+  mate: ['#fffaf0', '#f6dfb4'], you: ['#b8283f', '#7a1226'], // the team's cards
+  outline: PAINT.dark, sunny: '#ffe070', veil: 'rgba(255,248,238,.7)', rays: 'rgba(255,230,140,.4)',
 };
-const NONE = 'rgba(0,0,0,0)'; // no outline (plain words on light)
 const MAX_FALLING = 10; // balls on the table at once
 const DROP_GAP = 0.22; // seconds between two drops
 const WINDUP = 0.16; // the launcher's little wind-up before a ball pops out
-const SEGMENTS = [6, 8, 10]; // body segments of the dragon at stages 1, 2, 3
 const REFRESH_SECONDS = 4; // how often the teammates' gifts are looked up again
 
 // The badge on Home: a red paper-dragon head on a lantern-gold disc.
@@ -52,7 +56,7 @@ addPicture('parade', {
   colors: ['#e0283a', '#6a0012'],
   badge: ['#fff0c8', '#e0a030'],
   paint(ctx) {
-    dragonHead(ctx, 44, 56, 58, ['#ff3a4a', '#8a0a1a', '#ffd23a'], 1, 0);
+    dragonHead(ctx, 44, 56, 58, ['#ff3a4a', '#8a0a1a', '#ffd23a']);
   },
 });
 
@@ -63,33 +67,21 @@ const fmt = (n) => {
   return n.toLocaleString('en-US');
 };
 
-function mix(a, b, k) {
-  const pa = parseInt(a.slice(1), 16);
-  const pb = parseInt(b.slice(1), 16);
-  const c = (s) => Math.round(lerp((pa >> s) & 255, (pb >> s) & 255, k));
-  return `rgb(${c(16)},${c(8)},${c(0)})`;
-}
-
-// ---- The dragon ----
-
-// The head, facing right, centred at (x, y), `s` across. colored 0..1.
-function dragonHead(ctx, x, y, s, colors, colored, t) {
+// The badge's dragon head, facing right, centred at (x, y), `s` across.
+function dragonHead(ctx, x, y, s, [main, dark, acc]) {
   ctx.save();
   ctx.translate(x, y);
   const k = s / 100;
   ctx.scale(k, k);
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
-  const main = mix(PAPER[0], colors[0], colored);
-  const dark = mix(PAPER[1], colors[1], colored);
-  const acc = mix('#d8c8a8', colors[2], colored);
-  const line = colored > 0.3 ? '#3a0a10' : '#8a7a5a';
+  const line = '#3a0a10';
   // mane spikes behind
   ctx.fillStyle = acc;
   ctx.strokeStyle = line;
   ctx.lineWidth = 3;
   for (let i = 0; i < 5; i++) {
-    const a = -2.2 + i * 0.42 + Math.sin(t * 3 + i) * 0.05;
+    const a = -2.2 + i * 0.42;
     ctx.beginPath();
     ctx.moveTo(Math.cos(a) * 26 - 10, Math.sin(a) * 26);
     ctx.lineTo(Math.cos(a - 0.15) * 50 - 14, Math.sin(a - 0.15) * 50);
@@ -99,7 +91,7 @@ function dragonHead(ctx, x, y, s, colors, colored, t) {
     ctx.stroke();
   }
   // horns
-  ctx.fillStyle = mix('#efe4c8', '#ffe9a0', colored);
+  ctx.fillStyle = '#ffe9a0';
   for (const [hx, hy, a] of [[-6, -26, -0.9], [8, -28, -0.6]]) {
     ctx.save();
     ctx.translate(hx, hy);
@@ -131,7 +123,7 @@ function dragonHead(ctx, x, y, s, colors, colored, t) {
   ctx.fill();
   ctx.stroke();
   // mouth (open a little, with a tongue of flame-red)
-  ctx.fillStyle = colored > 0.2 ? '#7a0010' : '#bfae8a';
+  ctx.fillStyle = '#7a0010';
   ctx.beginPath();
   ctx.moveTo(20, 2);
   ctx.lineTo(50, 0);
@@ -153,213 +145,79 @@ function dragonHead(ctx, x, y, s, colors, colored, t) {
   ctx.ellipse(10, -12, 9, 7, -0.2, 0, TAU);
   ctx.fill();
   ctx.stroke();
-  ctx.fillStyle = colored > 0.2 ? '#1a0a20' : '#8a7a5a';
+  ctx.fillStyle = '#1a0a20';
   ctx.beginPath();
-  ctx.arc(12 + Math.sin(t * 1.3) * 1.5, -12, 3.6, 0, TAU);
+  ctx.arc(12, -12, 3.6, 0, TAU);
   ctx.fill();
   // nostril
   ctx.fillStyle = line;
   ctx.beginPath();
   ctx.arc(42, -10, 2.4, 0, TAU);
   ctx.fill();
-  // whiskers, waving
+  // whiskers
   {
     ctx.strokeStyle = acc;
     ctx.lineWidth = 3;
     for (const sgn of [-1, 1]) {
       ctx.beginPath();
       ctx.moveTo(40, sgn < 0 ? -6 : 8);
-      const w = Math.sin(t * 2.4 + sgn) * 8;
-      ctx.bezierCurveTo(60, sgn * 10 - 4, 66, sgn * 22 + w, 80, sgn * 18 + w);
+      ctx.bezierCurveTo(60, sgn * 10 - 4, 66, sgn * 22, 80, sgn * 18);
       ctx.stroke();
     }
   }
   ctx.restore();
 }
 
-// The whole parade puppet: tail at the left, head at the right, segments
-// on poles between. stage 0..2 (3 = complete), fill 0..1 of this stage.
-function drawDragon(ctx, x, y, w, h, colors, stage, fill, t, glow = 0) {
-  const st = Math.min(2, stage);
-  const total = SEGMENTS[st];
-  const before = stage >= 3 ? total : st === 0 ? 0 : SEGMENTS[st - 1];
-  // how many segments are coloured: those from earlier stages, then the
-  // new ones one by one as the stage fills
-  const colored = stage >= 3 ? total : before + fill * (total - before);
-  const grow = 0.72 + 0.11 * st + 0.04 * (stage >= 3 ? 1 : fill);
-  const segW = (w * 0.72) / Math.max(total, 1);
-  const s = Math.min(h * 0.36, segW * 1.6) * grow;
-  const head = s * 1.9;
-  const len = segW * total * grow;
-  // from the tip of the tail fan to the tip of the whiskers
-  const span = s * 1.1 + len + head * 1.12;
-  const startX = x + w / 2 - span / 2 + s * 1.1;
-  const base = y + h * 0.48;
-  const amp = h * 0.1;
-  const wave = (i) => base + Math.sin(t * 2.2 - i * 0.62) * amp;
-  ctx.save();
-  // shrink to fit the box if the grown dragon is wider than it
-  const fit = Math.min(1, w / span);
-  if (fit < 1) {
-    ctx.translate(x + w / 2, base);
-    ctx.scale(fit, fit);
-    ctx.translate(-(x + w / 2), -base);
-  }
-  if (glow > 0) rays(ctx, x + w / 2, base, Math.max(w, h) * 0.6, t, `rgba(255,230,140,${0.28 * glow})`, 14);
-  // the ground shadow
-  ctx.fillStyle = LOOK.ground;
-  ctx.beginPath();
-  ctx.ellipse(x + w / 2, y + h - 6, len * 0.62, 6, 0, 0, TAU);
-  ctx.fill();
-  // poles (the puppeteers' sticks)
-  ctx.strokeStyle = '#6a3a10';
-  ctx.lineWidth = Math.max(2, s * 0.08);
-  for (let i = 0; i <= total; i += 2) {
-    const px = startX + i * segW * grow + segW * 0.5;
-    ctx.beginPath();
-    ctx.moveTo(px, wave(i));
-    ctx.lineTo(px, y + h - 6);
-    ctx.stroke();
-  }
-  // tail fan
-  {
-    const tx = startX;
-    const ty = wave(-0.6);
-    const k = clamp01(colored / Math.max(1, total) * 3);
-    ctx.fillStyle = mix(PAPER[0], colors[2], stage > 0 || colored > 0 ? Math.max(0.3, k) : 0);
-    ctx.strokeStyle = colored > 0 ? '#3a0a10' : '#8a7a5a';
-    ctx.lineWidth = 2;
-    for (let i = -2; i <= 2; i++) {
-      const a = Math.PI + i * 0.32 + Math.sin(t * 3 + i) * 0.06;
-      ctx.beginPath();
-      ctx.moveTo(tx + 4, ty);
-      ctx.lineTo(tx + Math.cos(a - 0.12) * s * 1.1, ty + Math.sin(a - 0.12) * s * 1.1);
-      ctx.lineTo(tx + Math.cos(a + 0.12) * s * 1.1, ty + Math.sin(a + 0.12) * s * 1.1);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-    }
-  }
-  // body segments, tail first, so the head sits on top
-  for (let i = 0; i < total; i++) {
-    const cx = startX + (i + 0.5) * segW * grow;
-    const cy = wave(i);
-    const k = clamp01(colored - i); // 0 = paper, 1 = full colour
-    const r = s * (0.42 + 0.12 * Math.sin((i / Math.max(1, total - 1)) * Math.PI));
-    const g = ctx.createLinearGradient(0, cy - r, 0, cy + r);
-    g.addColorStop(0, mix(PAPER[0], colors[0], k));
-    g.addColorStop(1, mix(PAPER[1], colors[1], k));
-    ctx.fillStyle = g;
-    ctx.strokeStyle = k > 0.3 ? '#3a0a10' : '#9a8a6a';
-    ctx.lineWidth = Math.max(1.5, s * 0.06);
-    if (k < 0.05) ctx.setLineDash([4, 3]);
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, segW * grow * 0.62, r, 0, 0, TAU);
-    ctx.fill();
-    ctx.stroke();
-    ctx.setLineDash([]);
-    // paper ribs
-    ctx.strokeStyle = k > 0.3 ? 'rgba(60,10,10,.35)' : 'rgba(120,100,70,.35)';
-    ctx.lineWidth = 1;
-    for (const f of [-0.35, 0, 0.35]) {
-      ctx.beginPath();
-      ctx.ellipse(cx + f * segW * grow * 0.6, cy, segW * grow * 0.12, r * 0.92, 0, 0, TAU);
-      ctx.stroke();
-    }
-    // belly stripe and spine spike in the accent colour once coloured
-    if (k > 0) {
-      ctx.globalAlpha = k;
-      ctx.fillStyle = colors[2];
-      ctx.beginPath();
-      ctx.ellipse(cx, cy + r * 0.55, segW * grow * 0.5, r * 0.22, 0, 0, TAU);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(cx - segW * grow * 0.25, cy - r * 0.85);
-      ctx.lineTo(cx, cy - r * 1.45);
-      ctx.lineTo(cx + segW * grow * 0.25, cy - r * 0.85);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = '#3a0a10';
-      ctx.stroke();
-      // the last stage adds gold scales
-      if (st >= 2) {
-        ctx.strokeStyle = '#ffe9a0';
-        ctx.lineWidth = 1.4;
-        for (let q = -1; q <= 1; q++) {
-          ctx.beginPath();
-          ctx.arc(cx + q * segW * grow * 0.22, cy - r * 0.1, r * 0.18, 0.2, Math.PI - 0.2);
-          ctx.stroke();
-        }
-      }
-      ctx.globalAlpha = 1;
-    }
-    // the next segment to colour twinkles
-    if (stage < 3 && i === Math.floor(colored) && k < 1) {
-      ctx.fillStyle = `rgba(255,240,170,${0.35 + 0.25 * Math.sin(t * 6)})`;
-      ctx.beginPath();
-      ctx.ellipse(cx, cy, segW * grow * 0.66, r * 1.05, 0, 0, TAU);
-      ctx.fill();
-    }
-  }
-  const hx = startX + total * segW * grow + head * 0.32;
-  const headColored = stage >= 1 ? 1 : clamp01(fill * 2);
-  dragonHead(ctx, hx, wave(total) - s * 0.15, head, colors, headColored, t);
-  ctx.restore();
+let art = null;
+let piece = () => {};
+const scenes = {}; // dragon number -> { bg, body, paper }, fetched when needed
+function loadArt() {
+  if (art || typeof Image === 'undefined') return;
+  art = loadPics({ sheet: 'parade' });
+  piece = pieces(art, A);
 }
-
-// ---- Table pieces ----
-
-function paintBallChip(c, cx, cy, s) { lacquerBall(c, cx, cy, s * 0.38); }
-
-function lacquerBall(ctx, x, y, r) {
-  const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r);
-  g.addColorStop(0, '#fff2c0');
-  g.addColorStop(0.35, '#ff4a3a');
-  g.addColorStop(1, '#7a0a10');
-  ctx.fillStyle = '#3a0008';
-  ctx.beginPath();
-  ctx.arc(x, y + r * 0.08, r * 1.05, 0, TAU);
-  ctx.fill();
-  ctx.fillStyle = g;
-  ctx.beginPath();
-  ctx.arc(x, y, r, 0, TAU);
-  ctx.fill();
-  ctx.strokeStyle = '#ffd23a';
-  ctx.lineWidth = Math.max(1, r * 0.18);
-  ctx.beginPath();
-  ctx.arc(x, y, r * 0.62, -0.3, Math.PI + 0.3);
-  ctx.stroke();
+function scene(i) {
+  if (scenes[i] || !DRAGONS[i] || typeof Image === 'undefined') return scenes[i];
+  scenes[i] = loadPics({ bg: `parade-bg-${DRAGONS[i].art}`, body: `parade-dragon-${DRAGONS[i].art}` });
+  return scenes[i];
 }
-
-function bumperLook(points) {
-  if (points >= 50) return ['#ffe070', '#c07000', '#5a2a00'];
-  if (points >= 25) return ['#ff6ab0', '#a0105a', '#4a0020'];
-  return ['#6ad8ff', '#1a6ab0', '#0a2a50'];
+// A picture (or a part of it) as pale paper.
+function paper(img, sx, sy, w, h) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const x = c.getContext('2d');
+  x.drawImage(img, sx, sy, w, h, 0, 0, w, h);
+  x.globalCompositeOperation = 'source-atop';
+  x.globalAlpha = PAPER_DRAGON.part;
+  x.fillStyle = PAPER_DRAGON.color;
+  x.fillRect(0, 0, w, h);
+  return c;
 }
+let paperClaws = null;
+const paperOf = (sc) => sc.paper || (sc.paper = paper(sc.body, 0, 0, sc.body.naturalWidth, sc.body.naturalHeight));
 
-// The page: the light apricot gradient, then a white glow fading to clear
-// WHITE (backdrop()'s own spot fades to clear black, which greys a light page).
-function page(ctx, w, h) {
-  backdrop(ctx, w, h, LOOK.pageTop, LOOK.pageBottom, 'rgba(255,255,255,0)');
-  const s = ctx.createRadialGradient(w / 2, h * 0.3, 0, w / 2, h * 0.3, Math.max(w, h) * 0.7);
-  s.addColorStop(0, LOOK.glowTop);
-  s.addColorStop(1, 'rgba(255,255,255,0)');
-  ctx.fillStyle = s;
-  ctx.fillRect(0, 0, w, h);
-}
+const paintBallChip = (c, cx, cy, s) => {
+  const go = () => piece(c, 'ball', cx, cy, s * 0.8);
+  if (!art) return;
+  if (art.sheet.complete && art.sheet.naturalWidth) go();
+  else art.sheet.addEventListener('load', go, { once: true });
+};
 
 export function openPlinko(api) {
+  loadArt();
   let v = api.view();
   if (!v || !v.game) return null;
-  const pending = [];
-  const g = openGame({ title: v.title, top: LOOK.pageTop, bottom: LOOK.pageBottom, onClose: () => settleAll() });
+  const g = openGame({ title: v.title, top: HOUSE.pageTop, bottom: HOUSE.pageBottom, onClose: () => settleAll() });
+  g.root.classList.add('mg-painted', 'mg-pale'); // the picture fills the screen (ui/games/games.css)
+  scene(v.game.dragon);
   const table = tableOf({ slots: v.game.slots, slotWidths: v.game.slotWidths, points: v.game.points });
   const fx = [];
   const words = [];
   const falling = []; // { b, ball, delay, trail: [[x,y]...] }
   const lit = new Map(); // obstacle id -> glow 0..1
   const slotFlash = new Array(table.slots.length).fill(0);
-  const orbs = []; // tokens flying up to the stage bar: { x, y, age, n }
+  const orbs = []; // tokens flying up to the stage bar: { x, y, age }
   const pops = []; // big "x10!" pops: { text, x, y, age, color, big }
   let launcherX = 180;
   let aiming = false;
@@ -368,7 +226,8 @@ export function openPlinko(api) {
   let shownHave = v.game.have;
   let barBump = 0;
   let celebrate = null; // { age, done: [...], allDone }
-  let growIn = 0;
+  let fade = 1; // a new dragon comes in: 0..1
+  let flame = 0; // seconds of fire left
   let refreshT = 0;
   let mateBump = {};
   let lastGave = {};
@@ -377,31 +236,43 @@ export function openPlinko(api) {
   let staticLayer = null;
 
   const L = {};
+  // The sign on top, the dragon's head, the board, the team, then the note
+  // and the button. The dragon's canvas is placed by the board.
   function layout() {
-    const W = g.w;
-    const H = g.h;
-    L.bandH = Math.round(Math.max(118, Math.min(170, H * 0.21)));
-    L.bandY = 6;
-    L.teamY = L.bandY + L.bandH + 10;
-    L.teamH = 40;
-    const top = L.teamY + L.teamH + 10;
-    const availH = H - top - 6;
-    L.s = Math.min((W - 16) / TABLE.w, availH / TABLE.h);
+    const root = g.root.getBoundingClientRect();
+    const head = g.head.getBoundingClientRect();
+    const seq = g.root.querySelector('.mg-seq');
+    const foot = g.foot.getBoundingClientRect();
+    L.w = Math.min(g.w, g.h * 0.72);
+    L.x = (g.w - L.w) / 2;
+    L.cx = g.w / 2;
+    L.signW = Math.min(L.w - 2 * 58, 330);
+    L.signH = (L.signW * A.sign[3]) / A.sign[2];
+    L.signY = head.top - root.top + Math.max(6, (head.height - L.signH) / 2) + L.signH / 2;
+    const under = Math.max(L.signY + L.signH / 2, seq ? seq.getBoundingClientRect().bottom - root.top : 0);
+    L.teamH = 42;
+    L.teamY = foot.top - root.top - L.teamH - 4;
+    const room = L.teamY - 14 - under;
+    L.dw = Math.min(L.w * 1.06, room / (HEAD + (BOARD.w * TABLE.h) / TABLE.w)); // the dragon's canvas
+    L.s = (L.dw * BOARD.w) / TABLE.w;
     L.tw = TABLE.w * L.s;
     L.th = TABLE.h * L.s;
-    L.tx = Math.round((W - L.tw) / 2);
-    L.ty = Math.round(top + (availH - L.th) / 2);
-    L.barW = 34;
-    L.barX = W - 12 - L.barW;
-    L.dragonW = L.barX - 22;
+    L.tx = L.cx - L.tw / 2;
+    L.ty = L.teamY - 14 - L.th;
+    if (room > L.th + L.dw * 0.44) L.ty -= (room - L.th - L.dw * 0.44) * 0.5; // room to spare: half of it goes under
+    L.dh = L.dw * RATIO;
+    L.dx = L.tx - BOARD.x * L.dw;
+    L.dy = L.ty - BOARD.y * L.dh;
+    // the setting covers the screen
+    L.bgH = Math.max(g.h, L.w * RATIO);
     staticLayer = null;
   }
-  g.onResize = layout;
+  g.onResize = () => layout();
   layout();
   const tx = (x) => L.tx + x * L.s;
   const ty = (y) => L.ty + y * L.s;
 
-  // The pegs, rails, frame and slot dividers never move: drawn once.
+  // The board, its rails and slots never move: drawn once.
   function buildStatic() {
     const c = document.createElement('canvas');
     const d = g.dpr;
@@ -409,56 +280,60 @@ export function openPlinko(api) {
     c.height = Math.ceil(g.h * d);
     const x = c.getContext('2d');
     x.setTransform(d, 0, 0, d, 0, 0);
-    panel(x, L.tx, L.ty, L.tw, L.th, 14 * L.s + 4, LOOK.table);
-    // soft lantern light at the top
-    const gl = x.createRadialGradient(L.tx + L.tw / 2, L.ty, 0, L.tx + L.tw / 2, L.ty, L.th * 0.8);
-    gl.addColorStop(0, LOOK.lanternLight);
-    gl.addColorStop(1, 'rgba(255,150,90,0)');
-    x.fillStyle = gl;
-    x.fillRect(L.tx, L.ty, L.tw, L.th);
+    const box = (o, fill) => { x.fillStyle = fill; x.beginPath(); x.roundRect(L.tx - o, L.ty - o, L.tw + 2 * o, L.th + 2 * o, 12 + o); x.fill(); };
+    const down = (list) => { const f = x.createLinearGradient(0, L.ty - 8, 0, L.ty + L.th + 8); list.forEach((q, i) => f.addColorStop(i / (list.length - 1), q)); return f; };
+    x.save();
+    x.shadowColor = LOOK.shadow; x.shadowBlur = 14 * d; x.shadowOffsetY = 6 * d;
+    box(9, LOOK.gold[2]);
+    x.restore();
+    box(9, down(LOOK.gold));
+    box(7, down(LOOK.frame));
+    box(1.5, down([...LOOK.gold].reverse()));
+    box(0, down(LOOK.table));
+    x.save();
+    x.beginPath(); x.roundRect(L.tx, L.ty, L.tw, L.th, 12); x.clip();
+    // clouds printed on the paper
+    x.strokeStyle = LOOK.pattern;
+    x.lineWidth = 2;
+    for (let r = 0; r * 26 * L.s < L.th; r++) {
+      for (let q = -1; q < 8; q++) {
+        for (const k of [1, 0.66, 0.33]) {
+          x.beginPath();
+          x.arc(tx((q + (r % 2 ? 0.5 : 0)) * 52 + 26), ty(r * 26 + 26), 26 * L.s * k, Math.PI, TAU);
+          x.stroke();
+        }
+      }
+    }
     // slot floors, coloured by multiplier
     for (let i = 0; i < table.slots.length; i++) {
-      const m = table.slots[i];
-      const [a, b] = SLOT_COLORS[m] || SLOT_COLORS[1];
-      const x0 = tx(table.edges[i]);
-      const x1 = tx(table.edges[i + 1]);
-      const y0 = ty(TABLE.slotTop + 8);
-      const y1 = ty(TABLE.h) - 2;
-      const gr = x.createLinearGradient(0, y0, 0, y1);
+      const [a] = SLOT_COLORS[table.slots[i]] || SLOT_COLORS[1];
+      const y0 = ty(TABLE.slotTop + 2);
+      const gr = x.createLinearGradient(0, y0, 0, ty(TABLE.h));
       gr.addColorStop(0, a + '00'); // (fades from the clear slot colour, not clear black)
-      gr.addColorStop(1, a);
+      gr.addColorStop(0.6, a);
       x.fillStyle = gr;
-      x.fillRect(x0 + 1, y0, x1 - x0 - 2, y1 - y0);
+      x.fillRect(tx(table.edges[i]), y0, tx(table.edges[i + 1]) - tx(table.edges[i]), ty(TABLE.h) - y0);
     }
     for (const sg of table.segs) {
       if (sg.kind === 'kicker') continue; // drawn live (they flash)
       if (sg.ay === 0 && sg.by === 0) continue; // the ceiling is the frame
       if (sg.ax === sg.bx && (sg.ax === 0 || sg.ax === TABLE.w)) continue; // side walls are the frame
-      x.strokeStyle = LOOK.rail;
-      x.lineWidth = Math.max(2, 3 * L.s);
       x.lineCap = 'round';
-      x.beginPath();
-      x.moveTo(tx(sg.ax), ty(sg.ay));
-      x.lineTo(tx(sg.bx), ty(sg.by) - 3);
-      x.stroke();
+      for (const [w, q] of [[6, LOOK.gold[2]], [3.6, LOOK.gold[0]]]) {
+        x.strokeStyle = q;
+        x.lineWidth = Math.max(w / 2.5, w * L.s);
+        x.beginPath();
+        x.moveTo(tx(sg.ax), ty(sg.ay));
+        x.lineTo(tx(sg.bx), ty(sg.by));
+        x.stroke();
+      }
     }
-    for (const ci of table.circles) {
-      if (ci.kind === 'bumper') continue; // drawn live
-      const r = Math.max(2, ci.r * L.s);
-      x.fillStyle = LOOK.pegShadow;
-      x.beginPath();
-      x.arc(tx(ci.x), ty(ci.y) + 1.5, r, 0, TAU);
-      x.fill();
-      const pg = x.createRadialGradient(tx(ci.x) - r * 0.4, ty(ci.y) - r * 0.4, 0, tx(ci.x), ty(ci.y), r);
-      pg.addColorStop(0, '#fff8d0');
-      pg.addColorStop(1, ci.kind === 'cap' ? '#d09020' : '#e8b040');
-      x.fillStyle = pg;
-      x.beginPath();
-      x.arc(tx(ci.x), ty(ci.y), r, 0, TAU);
-      x.fill();
-    }
+    x.restore();
     staticLayer = c;
   }
+
+  // The dragon breathes fire (a x10, or a stage filled).
+  const breathe = () => { flame = FLAME.seconds; };
 
   function refresh() {
     const nv = api.view();
@@ -472,11 +347,11 @@ export function openPlinko(api) {
     g.chip(String(v.game.balls), paintBallChip);
     const per = v.game.ballsPerWin;
     let text;
-    if (v.game.over) text = 'The parade is complete. Every dragon is dancing!';
-    else if (v.game.balls > 0) text = v.game.waiting
-      ? `Your team gave all it can: ${fmt(v.game.yourPart)} more must come from you.`
-      : 'Slide the lantern along the top and let go to drop a ball.';
-    else text = `Out of balls. Win a level for ${per[0]} (harder ones up to ${per[per.length - 1]}).`;
+    if (v.game.over) text = 'Every dragon is dancing!';
+    else if (v.game.balls < 1) text = `Win a level for ${per[0]} or more balls.`;
+    else if (v.game.waiting && v.game.yourPart > 0) text = `The team is waiting: ${fmt(v.game.yourPart)} to go!`;
+    else if (!v.game.mine) text = 'Slide, then let go to drop a ball.';
+    else text = `Next prize: ${prizeWords(v.game.reward)}`;
     if (text !== noteText) {
       noteText = text;
       g.note(text);
@@ -489,6 +364,7 @@ export function openPlinko(api) {
   g.buttons([{ text: 'Play a level', cls: 'primary', onClick: () => { g.close(); api.play(); } }]);
   for (const m of v.game.teammates) lastGave[m.name] = m.gave;
   refresh();
+  layout(); // (the note and the button are in place now)
 
   // Balls dropped before (the screen was closed while they fell) run again
   // from the top: the same ball from the same spot takes the same path.
@@ -546,13 +422,13 @@ export function openPlinko(api) {
     const big = mult >= 10;
     pops.push({ text: `×${mult}${big ? '!' : ''}`, x: sx, y: sy - 18, age: 0, color: (SLOT_COLORS[mult] || SLOT_COLORS[1])[0], big });
     burst(fx, sx, sy, { n: big ? 46 : 14 + mult * 2, colors: big ? ['#ffe070', '#fff', '#ff7ab0', '#7ad8ff'] : ['#fff3a0', (SLOT_COLORS[mult] || SLOT_COLORS[1])[0]], speed: big ? 420 : 200, size: big ? 6 : 4, kind: 'star', life: big ? 1.3 : 0.8 });
-    if (big) jiggle = 0.25;
+    if (big) breathe();
     if (!out || !out.ok) return out;
     v.game.mine = out.mine; // your card counts up at once
     words.push({ text: `+${fmt(out.tokens)}`, x: sx, y: sy - 46, age: 0, size: big ? 34 : 24, color: '#ffd23a', stroke: LOOK.outline, life: 1.4 });
     // tokens fly up to the stage bar
     const n = Math.min(10, 3 + Math.round(Math.log2(1 + out.tokens / 40)));
-    for (let i = 0; i < n; i++) orbs.push({ x: sx + (Math.random() - 0.5) * 30, y: sy - 10, age: -i * 0.05, n: out.tokens / n });
+    for (let i = 0; i < n; i++) orbs.push({ x: sx + (Math.random() - 0.5) * 30, y: sy - 10, age: -i * 0.05 });
     if (out.finished && out.finished.length) {
       // (a second stage filling during the celebration joins the queue)
       if (celebrate) { celebrate.done.push(...out.finished); celebrate.allDone = celebrate.allDone || out.allDone; }
@@ -585,160 +461,122 @@ export function openPlinko(api) {
       const dr = v.game.dragons[st.dragon];
       const last = st.stage === 2;
       await g.prize(st.reward, last ? `${dr.name} is finished!` : `${dr.name}: stage ${st.stage + 1}!`,
-        last ? 'Your team carries it into the parade.' : 'The dragon grows and takes more colour.');
+        last ? 'It joins the parade.' : 'More color for the dragon.');
     }
     if (c.allDone && !g.closed) {
-      await g.prize(v.game.grand, 'The parade is complete!', 'All four dragons are dancing. The grand prize is yours.');
+      await g.prize(v.game.grand, 'The parade is complete!', 'All four dragons are dancing.');
     }
     celebrate = null;
     if (g.closed) return;
-    const oldDragon = v.game.dragon;
+    const old = v.game.dragon;
     refresh();
     shownHave = v.game.have;
-    if (v.game.dragon !== oldDragon || c.done.length) growIn = 0.0001;
+    if (v.game.dragon !== old) { fade = 0; scene(v.game.dragon); }
     if (c.allDone) { api.changed(); }
   }
 
   g.draw = (ctx, dt, t) => {
     const G = v.game;
-    page(ctx, g.w, g.h);
+    ctx.fillStyle = LOOK.before;
+    ctx.fillRect(0, 0, g.w, g.h);
+    const no = Math.min(G.dragon, DRAGONS.length - 1);
+    const look = DRAGONS[no];
+    const sc = scene(no);
+    if (!art || !art.ok() || !sc || !sc.ok()) return;
     let jx = 0;
     if (jiggle > 0) { jiggle -= dt; jx = Math.sin(t * 60) * 3 * clamp01(jiggle / 0.25); }
+    if (fade < 1) fade = Math.min(1, fade + dt * 1.6);
 
     // live teammates
     refreshT += dt;
     if (refreshT > REFRESH_SECONDS && !celebrate) { refreshT = 0; refresh(); }
 
-    // ---- the dragon and its stage bar ----
-    panel(ctx, 10, L.bandY + 4, g.w - 20, L.bandH - 4, 16, LOOK.band);
-    const dIndex = G.dragon;
-    const dr = G.dragons[Math.min(dIndex, G.dragons.length - 1)];
+    // ---- the setting ----
+    if (L.x > 1) { // a tablet or a computer: plain curtain at both sides
+      ctx.fillStyle = PAINT.side[0]; ctx.fillRect(0, 0, g.w, g.h);
+      ctx.fillStyle = PAINT.side[1];
+      for (let x = 8; x < g.w; x += 34) ctx.fillRect(x, 0, 12, g.h);
+    }
+    ctx.save();
+    ctx.beginPath(); ctx.rect(L.x, 0, L.w, g.h); ctx.clip();
+    ctx.drawImage(sc.bg, L.cx - L.bgH / RATIO / 2, (g.h - L.bgH) / 2, L.bgH / RATIO, L.bgH);
+
+    // ---- the dragon: pale paper, in colour from the head down ----
+    const dr = G.dragons[no];
     const target = celebrate ? G.need : G.have;
     shownHave = lerp(shownHave, target, clamp01(dt * 5));
     if (Math.abs(shownHave - target) < 1) shownHave = target;
     const fill = G.over ? 1 : clamp01(shownHave / Math.max(1, G.need));
-    let gscale = 1;
-    if (growIn > 0) { growIn = Math.min(1, growIn + dt * 1.8); gscale = ease.outBack(growIn); if (growIn >= 1) growIn = 0; }
+    const part = G.over ? 1 : (G.stage + fill) / 3;
+    const line = lerp(DRAGON_TOP, DRAGON_FOOT, part); // how far down the colour is
+    const breath = Math.sin(t * 1.6) * 1.5; // it breathes a little
+    const fire = flame > 0 ? Math.sin(Math.min(1, (FLAME.seconds - flame) / 0.25) * Math.PI / 2) * Math.min(1, flame / 0.25) : 0;
+    if (celebrate || G.over) rays(ctx, L.cx, L.ty, L.dw * 0.7, t, LOOK.rays, 14);
     ctx.save();
-    const dcx = 10 + L.dragonW / 2;
-    const dcy = L.bandY + L.bandH / 2 + 8;
-    ctx.translate(dcx, dcy);
-    ctx.scale(gscale, gscale);
-    ctx.translate(-dcx, -dcy);
-    drawDragon(ctx, 18, L.bandY + 26, L.dragonW - 8, L.bandH - 30, dr.colors, G.over ? 3 : G.stage, fill, t, celebrate ? 1 : G.over ? 0.6 : 0);
+    ctx.translate(0, breath);
+    if (part < 1) ctx.drawImage(paperOf(sc), L.dx, L.dy, L.dw, L.dh);
+    if (part > 0) {
+      const ih = sc.body.naturalHeight;
+      ctx.drawImage(sc.body, 0, 0, sc.body.naturalWidth, line * ih, L.dx, L.dy, L.dw, line * L.dh);
+    }
+    if (flame > 0) {
+      flame = Math.max(0, flame - dt);
+      const len = L.dw * FLAME.size * fire * (1 + 0.06 * Math.sin(t * 40));
+      const fh = (len * A.flame[3]) / A.flame[2];
+      ctx.translate(L.dx + look.mouth[0] * L.dw, L.dy + look.mouth[1] * L.dh);
+      ctx.scale(look.face, 1);
+      if (len > 2) ctx.drawImage(art.sheet, ...A.flame, 0, -fh / 2, len, fh);
+    }
     ctx.restore();
-    bigText(ctx, dr.name, 24, L.bandY + 20, 17, '#fff', LOOK.outline, 'left');
-    bigText(ctx, G.over ? 'Complete!' : `Dragon ${dIndex + 1}/4 · Stage ${G.stage + 1}/3`, 24, L.bandY + 39, 13, LOOK.rose, NONE, 'left');
-    // the bar
-    const bx = L.barX;
-    const by = L.bandY + 18;
-    const bh = L.bandH - 64;
-    if (barBump > 0) barBump = Math.max(0, barBump - dt * 3);
-    const bw = L.barW * (1 + barBump * 0.12);
-    panel(ctx, bx + (L.barW - bw) / 2, by, bw, bh, 10, LOOK.well);
-    const fh = (bh - 6) * fill;
-    if (fh > 0) {
-      const fg = ctx.createLinearGradient(0, by + bh - fh, 0, by + bh);
-      fg.addColorStop(0, '#fff3a0');
-      fg.addColorStop(0.3, dr.colors[0]);
-      fg.addColorStop(1, dr.colors[1]);
-      ctx.fillStyle = fg;
-      rr(ctx, bx + (L.barW - bw) / 2 + 3, by + bh - 3 - fh, bw - 6, fh, 7);
-      ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,.35)';
-      ctx.fillRect(bx + (L.barW - bw) / 2 + 6, by + bh - 3 - fh + 2, 4, Math.max(0, fh - 4));
-    }
-    // three notches: one per stage of this dragon
-    for (let i = 0; i < 3; i++) {
-      const px = bx + L.barW / 2 + (i - 1) * 11;
-      const py = by + bh + 12;
-      const done = G.over || i < G.stage;
-      ctx.fillStyle = done ? '#2fb24a' : i === G.stage ? dr.colors[0] : LOOK.notchOff;
-      ctx.beginPath();
-      ctx.arc(px, py, i === G.stage && !G.over ? 5 : 4, 0, TAU);
-      ctx.fill();
-    }
-    // v60: the two numbers under the bar are moved in from the screen's edge if they would touch it
-    ctx.font = `13px ${GAME_FONT}`;
-    const numW = Math.max(ctx.measureText(`${fmt(G.need)}`).width, ctx.measureText(`of ${fmt(G.need)}`).width * 11 / 13);
-    const numX = Math.min(bx + L.barW / 2, g.w - 20 - numW / 2); // (inside the band's gold rim)
-    bigText(ctx, G.over ? 'Done' : `${fmt(shownHave)}`, numX, by + bh + 25, 13, LOOK.rose, NONE);
-    bigText(ctx, G.over ? '' : `of ${fmt(G.need)}`, numX, by + bh + 37, 11, LOOK.ink, NONE);
-    if (G.reward && !G.over) chest(ctx, bx + L.barW / 2, by - 4, 22, 0);
-    if (G.waiting && !G.over && !celebrate) ribbon(ctx, 'The team is waiting on you!', 10 + L.dragonW / 2, L.bandY + L.bandH - 12, Math.min(230, L.dragonW - 40), 20);
-
-    // ---- the team ----
-    const team = [{ name: 'You', gave: G.mine, you: true }, ...G.teammates];
-    const cw = (g.w - 20 - 6 * 3) / 4;
-    team.forEach((m, i) => {
-      const x = 10 + i * (cw + 6);
-      const y = L.teamY;
-      const bump = mateBump[m.name] || 0;
-      if (bump > 0) mateBump[m.name] = Math.max(0, bump - dt * 2);
-      const pulse = m.you && G.waiting ? 0.5 + 0.5 * Math.sin(t * 6) : 0;
-      panel(ctx, x, y - bump * 3, cw, L.teamH, 10, m.you ? [mix('#ffb21a', '#ff6a3a', pulse), LOOK.you] : LOOK.mate, true);
-      ctx.save();
-      ctx.font = `12px ${GAME_FONT}`;
-      let name = m.name;
-      while (name.length > 3 && ctx.measureText(name).width > cw - 10) name = name.slice(0, -1);
-      if (name !== m.name) name = name.slice(0, -1) + '…';
-      ctx.restore();
-      bigText(ctx, name, x + cw / 2, y + 11 - bump * 3, 12, m.you ? '#fff' : LOOK.ink, m.you ? LOOK.youStroke : NONE);
-      bigText(ctx, fmt(m.gave), x + cw / 2, y + 28 - bump * 3, 16, m.you ? '#fff3a0' : LOOK.rose, m.you ? LOOK.youStroke : NONE);
-    });
+    ctx.restore();
 
     // ---- the table ----
     ctx.save();
     ctx.translate(jx, 0);
     if (!staticLayer) buildStatic();
     ctx.drawImage(staticLayer, 0, 0, g.w, g.h);
+    if (look.claws) { // it holds the board's edge; these take colour with the rest
+      const [x, y, w, h] = A.claws;
+      const at = [L.dx + CLAWS_AT[0] * L.dw, L.dy + CLAWS_AT[1] * L.dh, CLAWS_AT[2] * L.dw, CLAWS_AT[3] * L.dh];
+      const k = clamp01((line - CLAWS_AT[1]) / CLAWS_AT[3]);
+      if (k < 1) {
+        if (!paperClaws) paperClaws = paper(art.sheet, x, y, w, h);
+        ctx.drawImage(paperClaws, ...at);
+      }
+      if (k > 0) ctx.drawImage(art.sheet, x, y, w, h * k, at[0], at[1], at[2], at[3] * k);
+    }
     // kickers
     for (const sg of table.segs) {
       if (sg.kind !== 'kicker') continue;
       const l = lit.get(sg.id) || 0;
-      ctx.strokeStyle = mix('#ff4a8a', '#ffffff', l);
-      ctx.lineWidth = Math.max(4, (6 + l * 3) * L.s);
       ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(tx(sg.ax), ty(sg.ay));
-      ctx.lineTo(tx(sg.bx), ty(sg.by));
-      ctx.stroke();
+      for (const [w, q] of [[10, LOOK.gold[2]], [6.5, l > 0.4 ? '#ffffff' : LOOK.frame[0]]]) {
+        ctx.strokeStyle = q;
+        ctx.lineWidth = (w + l * 3) * L.s;
+        ctx.beginPath();
+        ctx.moveTo(tx(sg.ax), ty(sg.ay));
+        ctx.lineTo(tx(sg.bx), ty(sg.by));
+        ctx.stroke();
+      }
     }
     // bumpers
     for (const c of table.circles) {
       if (c.kind !== 'bumper') continue;
       const l = lit.get(c.id) || 0;
-      const [a, b, line] = bumperLook(c.points);
       const r = c.r * L.s * (1 + 0.18 * ease.out(l));
       const x = tx(c.x);
       const y = ty(c.y);
       if (l > 0) {
-        const gl = ctx.createRadialGradient(x, y, 0, x, y, r * 2.4);
-        gl.addColorStop(0, `rgba(255,250,210,${0.65 * l})`);
-        gl.addColorStop(1, 'rgba(255,250,210,0)');
+        const gl = ctx.createRadialGradient(x, y, 0, x, y, r * 2.2);
+        gl.addColorStop(0, `rgba(255,220,110,${0.8 * l})`);
+        gl.addColorStop(1, 'rgba(255,220,110,0)');
         ctx.fillStyle = gl;
-        ctx.beginPath();
-        ctx.arc(x, y, r * 2.4, 0, TAU);
-        ctx.fill();
+        ctx.beginPath(); ctx.arc(x, y, r * 2.2, 0, TAU); ctx.fill();
       }
-      ctx.fillStyle = line;
-      ctx.beginPath();
-      ctx.arc(x, y + 2, r + 2, 0, TAU);
-      ctx.fill();
-      const bg = ctx.createRadialGradient(x - r * 0.3, y - r * 0.35, r * 0.1, x, y, r);
-      bg.addColorStop(0, mix('#ffffff', a, 0.4 - 0.4 * l));
-      bg.addColorStop(0.55, l > 0.5 ? '#ffffff' : a);
-      bg.addColorStop(1, b);
-      ctx.fillStyle = bg;
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, TAU);
-      ctx.fill();
-      ctx.strokeStyle = '#fff3c0';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(x, y, r * 0.72, 0, TAU);
-      ctx.stroke();
-      bigText(ctx, String(c.points), x, y + 1, Math.max(10, r * 0.85), '#fff', line);
+      ctx.fillStyle = LOOK.drum;
+      ctx.beginPath(); ctx.arc(x, y + 3 * L.s, r * 1.04, 0, TAU); ctx.fill();
+      piece(ctx, 'drum', x, y, r * 2.08);
+      bigText(ctx, String(c.points), x, y + 1, Math.max(10, r * 0.95), PAINT.words, PAINT.cream);
     }
     for (const [id, l] of lit) { const n = l - dt * 2.5; if (n <= 0) lit.delete(id); else lit.set(id, n); }
     // slot labels and flashes
@@ -755,19 +593,15 @@ export function openPlinko(api) {
         if (m >= 10) rays(ctx, cx, ty(TABLE.h - 30), 90 * fl, t, `rgba(255,230,140,${0.35 * fl})`, 12);
       }
       const glowTen = m >= 10 ? 0.5 + 0.5 * Math.sin(t * 4) : 0;
-      const size = Math.min(20, (x1 - x0) * 0.5) * (1 + fl * 0.35 + glowTen * 0.06);
-      bigText(ctx, `×${m}`, cx, ty(TABLE.h - 22), size, '#fff', (SLOT_COLORS[m] || SLOT_COLORS[1])[1]);
+      const size = (m >= 10 ? 21 * Math.max(0.6, L.s) : Math.min(21, (x1 - x0) * 0.52)) * (1 + fl * 0.35 + glowTen * 0.06);
+      bigText(ctx, `×${m}`, cx, ty(TABLE.h - (m >= 10 ? 60 : 24)), size, '#fff', (SLOT_COLORS[m] || SLOT_COLORS[1])[1]);
     }
 
-    // ---- the launcher (a paper lantern on a rail) ----
+    // ---- the launcher ----
     const lx = tx(launcherX);
-    const ly = L.ty - 2 + 14 * L.s;
-    ctx.strokeStyle = LOOK.track;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(tx(TABLE.dropMin), L.ty + 4);
-    ctx.lineTo(tx(TABLE.dropMax), L.ty + 4);
-    ctx.stroke();
+    const lw = 46 * L.s;
+    const lh = (lw * A.launcher[3]) / A.launcher[2];
+    const ly = L.ty + 12 * L.s - lh / 2; // its mouth, just inside the board
     if (windup > 0) windup = Math.max(0, windup - dt);
     const squash = windup > 0 ? Math.sin((1 - windup / WINDUP) * Math.PI) : 0;
     const noBalls = G.balls < 1 || G.over;
@@ -775,37 +609,31 @@ export function openPlinko(api) {
     ctx.translate(lx, ly);
     ctx.scale(1 + squash * 0.25, 1 - squash * 0.3);
     ctx.globalAlpha = noBalls ? 0.45 : 1;
-    const lw = 26 * Math.max(0.8, L.s);
-    const lh = 20 * Math.max(0.8, L.s);
-    const lg = ctx.createLinearGradient(0, -lh / 2, 0, lh / 2);
-    lg.addColorStop(0, '#ff6a4a');
-    lg.addColorStop(1, '#a00a1a');
-    ctx.fillStyle = lg;
-    ctx.strokeStyle = '#ffd23a';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, lw / 2, lh / 2, 0, 0, TAU);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#ffd23a';
-    ctx.fillRect(-lw * 0.22, -lh / 2 - 3, lw * 0.44, 4);
-    ctx.fillRect(-lw * 0.22, lh / 2 - 1, lw * 0.44, 4);
-    if (!noBalls) lacquerBall(ctx, 0, lh / 2 + 4, TABLE.ball * L.s * 0.8);
+    if (!noBalls) piece(ctx, 'ball', 0, lh / 2 + TABLE.ball * L.s * 0.6, TABLE.ball * L.s * 2);
+    piece(ctx, 'launcher', 0, 0, lw);
     ctx.restore();
     if (aiming) {
-      // a dotted guide straight down from the lantern
+      // a dotted guide straight down from it
       ctx.strokeStyle = LOOK.guide;
+      ctx.lineWidth = 2.5;
       ctx.setLineDash([3, 6]);
       ctx.beginPath();
-      ctx.moveTo(lx, ly + 14);
-      ctx.lineTo(lx, ty(110));
+      ctx.moveTo(lx, L.ty + 30 * L.s);
+      ctx.lineTo(lx, ty(118));
       ctx.stroke();
       ctx.setLineDash([]);
     }
     if (!noBalls && !aiming && falling.length === 0 && g.t - lastDrop > 1.5) {
       // a hint: the hand sliding back and forth
-      const hx = lx + Math.sin(t * 2) * 30;
-      bigText(ctx, '⟷', hx, ly + 26, 18, LOOK.rose, NONE);
+      const hx = lx + Math.sin(t * 2) * 14;
+      for (const q of [-1, 1]) { // two little arrows
+        ctx.fillStyle = PAINT.words;
+        ctx.beginPath();
+        ctx.moveTo(hx + q * 24, ty(48));
+        ctx.lineTo(hx + q * 13, ty(48) - 8);
+        ctx.lineTo(hx + q * 13, ty(48) + 8);
+        ctx.fill();
+      }
     }
 
     // ---- falling balls ----
@@ -819,7 +647,7 @@ export function openPlinko(api) {
           lit.set(h.id, 1);
           if (h.kind !== 'peg') {
             words.push({ text: `+${h.points}`, x: tx(h.x), y: ty(h.y) - 8, age: 0, size: h.points >= 50 ? 24 : h.points >= 25 ? 20 : 16, color: h.points >= 50 ? '#ffd23a' : '#fff', stroke: LOOK.outline, life: 0.9 });
-            burst(fx, tx(h.x), ty(h.y), { n: h.points >= 25 ? 10 : 6, colors: [bumperLook(h.points)[0], '#fff'], speed: 160, size: 3, gravity: 200, life: 0.45, kind: 'star' });
+            burst(fx, tx(h.x), ty(h.y), { n: h.points >= 25 ? 10 : 6, colors: ['#ffe070', '#ff6a4a', '#fff'], speed: 160, size: 3, gravity: 200, life: 0.45, kind: 'star' });
           } else if (Math.random() < 0.5) {
             burst(fx, tx(h.x), ty(h.y), { n: 2, colors: ['#fff3a0'], speed: 60, size: 2, gravity: 0, life: 0.25 });
           }
@@ -833,9 +661,9 @@ export function openPlinko(api) {
         ctx.arc(x, y, TABLE.ball * L.s * (0.4 + 0.5 * k / f.trail.length), 0, TAU);
         ctx.fill();
       });
-      lacquerBall(ctx, tx(f.b.x), ty(f.b.y), TABLE.ball * L.s);
+      piece(ctx, 'ball', tx(f.b.x), ty(f.b.y), TABLE.ball * L.s * 2.1);
       // a running score above the ball
-      if (f.b.points > 0) bigText(ctx, String(f.b.points), tx(f.b.x), ty(f.b.y) - TABLE.ball * L.s - 9, 11, '#fff', LOOK.outline);
+      if (f.b.points > 0) bigText(ctx, String(f.b.points), tx(f.b.x), ty(f.b.y) - TABLE.ball * L.s - 9, 13, '#fff', LOOK.outline);
       if (f.b.done) { falling.splice(i, 1); landed(f); }
     }
     ctx.restore();
@@ -855,8 +683,40 @@ export function openPlinko(api) {
     }
 
     // ---- token orbs flying to the bar ----
-    const ax = L.barX + L.barW / 2;
-    const ay = L.bandY + 18 + (L.bandH - 64) * (1 - fill);
+    const sign = signBox(A, L.cx, L.signY, L.signW);
+    const bh = sign.h * 0.4;
+    const bar = { x: sign.x + 2, y: sign.y + sign.h * 0.55, w: sign.w - 4 - bh * 1.1 };
+    // the sign: this dragon and its stage
+    if (barBump > 0) barBump = Math.max(0, barBump - dt * 3);
+    piece(ctx, 'sign', L.cx, L.signY, L.signW);
+    fitText(ctx, dr.name, L.cx, sign.y + sign.h * 0.29, sign.h * 0.42, sign.w - 10, PAINT.words);
+    signBar(ctx, bar.x, bar.y, bar.w, bh, fill, G.over ? 'All done!' : `Stage ${G.stage + 1}: ${fmt(shownHave)} of ${fmt(G.need)}`);
+    if (!G.over) piece(ctx, 'chest', sign.x + sign.w - bh * 0.5, bar.y + bh * 0.35, bh * (1.7 + 0.3 * barBump));
+
+    // the team: what each has given
+    const team = [{ name: 'You', gave: G.mine, you: true }, ...G.teammates];
+    const span = Math.min(L.w - 16, 400);
+    const cw = (span - 6 * 3) / 4;
+    team.forEach((m, i) => {
+      const x = L.cx - span / 2 + i * (cw + 6);
+      const bump = mateBump[m.name] || 0;
+      if (bump > 0) mateBump[m.name] = Math.max(0, bump - dt * 2);
+      const y = L.teamY - bump * 4 - (m.you && G.waiting ? Math.abs(Math.sin(t * 4)) * 3 : 0);
+      if (m.you) plaque(ctx, x, y, cw, L.teamH, 12);
+      else {
+        ctx.fillStyle = LOOK.gold[2]; rr(ctx, x, y + 3, cw, L.teamH, 12); ctx.fill();
+        ctx.fillStyle = '#f0c05a'; rr(ctx, x, y, cw, L.teamH, 12); ctx.fill();
+        const f = ctx.createLinearGradient(0, y, 0, y + L.teamH);
+        f.addColorStop(0, LOOK.mate[0]); f.addColorStop(1, LOOK.mate[1]);
+        ctx.fillStyle = f; rr(ctx, x + 3, y + 3, cw - 6, L.teamH - 6, 9); ctx.fill();
+      }
+      const ink = m.you ? PAINT.cream : PAINT.words;
+      fitText(ctx, m.name, x + cw / 2, y + 14, 15, cw - 14, ink);
+      fitText(ctx, fmt(m.gave), x + cw / 2, y + 30, 18, cw - 14, m.you ? LOOK.sunny : ink);
+    });
+
+    const ax = bar.x + bar.w * Math.max(0.06, fill);
+    const ay = bar.y + bh / 2;
     for (let i = orbs.length - 1; i >= 0; i--) {
       const o = orbs[i];
       o.age += dt;
@@ -864,13 +724,7 @@ export function openPlinko(api) {
       const k = ease.inOut(clamp01(o.age / 0.75));
       const x = lerp(o.x, ax, k) + Math.sin(k * Math.PI) * 40 * (i % 2 ? 1 : -1);
       const y = lerp(o.y, ay, k) - Math.sin(k * Math.PI) * 50;
-      ctx.fillStyle = '#ffe070';
-      ctx.strokeStyle = '#a05a00';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.arc(x, y, 5, 0, TAU);
-      ctx.fill();
-      ctx.stroke();
+      piece(ctx, 'ball', x, y, 15);
       if (o.age >= 0.75) {
         orbs.splice(i, 1);
         barBump = 1;
@@ -883,8 +737,9 @@ export function openPlinko(api) {
       celebrate.age += dt;
       if (!celebrate.shown) {
         celebrate.shown = true;
-        burst(fx, 10 + L.dragonW / 2, L.bandY + L.bandH / 2, { n: 60, colors: ['#ffe070', '#fff', dr.colors[0], dr.colors[2]], speed: 380, size: 6, kind: 'star', life: 1.4 });
-        words.push({ text: 'Stage complete!', x: g.w / 2, y: L.bandY + L.bandH / 2, age: 0, size: 30, color: '#ffd23a', stroke: LOOK.outline, life: 1.6 });
+        breathe();
+        burst(fx, L.cx, L.ty, { n: 60, colors: ['#ffe070', '#fff', dr.colors[0], dr.colors[2]], speed: 380, size: 6, kind: 'star', life: 1.4 });
+        words.push({ text: 'Stage complete!', x: g.w / 2, y: L.ty + L.th * 0.3, age: 0, size: 34, color: '#ffd23a', stroke: LOOK.outline, life: 1.6 });
         runCelebration();
       }
     }
@@ -894,16 +749,16 @@ export function openPlinko(api) {
 
     // ---- nothing to drop ----
     if (G.balls < 1 && !G.over && falling.length === 0 && !celebrate) {
-      const w = Math.min(280, g.w - 40);
-      const y = L.ty + L.th * 0.42;
+      const w = Math.min(L.tw - 10, 300);
+      const y = L.ty + L.th * 0.36 + Math.sin(t * 3) * 3;
       ctx.fillStyle = LOOK.veil;
-      rr(ctx, L.tx, L.ty, L.tw, L.th, 14);
+      rr(ctx, L.tx, L.ty, L.tw, L.th, 12);
       ctx.fill();
-      panel(ctx, g.w / 2 - w / 2, y - 50, w, 100, 18); // ivory, gold rim
-      bigText(ctx, 'Out of balls!', g.w / 2, y - 22, 26, '#fff', LOOK.outline);
-      bigText(ctx, `Win a level: +${G.ballsPerWin[0]} to +${G.ballsPerWin[G.ballsPerWin.length - 1]} balls`, g.w / 2, y + 10, 15, LOOK.ink, NONE);
-      bigText(ctx, 'Tap "Play a level" below', g.w / 2, y + 32, 13, LOOK.rose, NONE);
+      plaque(ctx, L.cx - w / 2, y, w, 84, 20);
+      fitText(ctx, 'No balls left!', L.cx, y + 28, 30, w - 24, PAINT.cream, PAINT.dark);
+      fitText(ctx, `Win a level for ${G.ballsPerWin[0]} or more`, L.cx, y + 60, 20, w - 24, LOOK.sunny, PAINT.dark);
     }
+    if (fade < 1) { ctx.globalAlpha = 1 - fade; ctx.fillStyle = LOOK.before; ctx.fillRect(0, 0, g.w, g.h); ctx.globalAlpha = 1; }
   };
   return g;
 }
