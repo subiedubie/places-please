@@ -76,3 +76,14 @@ export function signBar(ctx, x, y, w, h, part, words) {
   fitText(ctx, words, x + w / 2, y + h / 2 + 1, h * 0.86, w - 10, PAINT.cream, PAINT.dark);
 }
 
+// A prize in a few words for the ribbon: "500 coins + pack".
+export function prizeWords(r) {
+  if (!r) return '';
+  const out = [];
+  if (r.gold) out.push('gold pack');
+  if (r.coins) out.push(`${r.coins} coins`);
+  if (r.packs) out.push(r.packs === 1 ? 'pack' : `${r.packs} packs`);
+  if (r.boosters) { const n = Object.values(r.boosters).reduce((a, b) => a + b, 0); out.push(n === 1 ? 'booster' : `${n} boosters`); }
+  if (r.boost) out.push(`${r.boost.minutes}-min boost`);
+  return out.slice(0, 2).join(' + ');
+}

@@ -48,7 +48,7 @@ export const ROTATION = {
   pool: [
     'firewalk', 'understage', 'bullseye', 'critics',
     'costumepairs', 'matinee', 'dash', 'pinata',
-    'control', 'pursuit', 'scottish', 'balloonrise',
+    'animaltower', 'control', 'pursuit', 'scottish', 'balloonrise',
     'battle', 'callbacks', 'encore', 'ghostlight',
     'tournament', 'quickchange-star', 'callsheet', 'longtour',
     'company', 'critics-streak', 'quickchange-grenade', 'circuit',

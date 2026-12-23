@@ -5,6 +5,7 @@ import { openDig } from './dig.js';
 import { openFirewalk } from './firewalk.js';
 import { openArchery } from './archery.js';
 import { openPairs } from './pairs.js';
+import { openTower } from './tower.js';
 import { openCannon } from './cannon.js';
 import { openPlinko } from './plinko.js';
 import { openPass } from './pass.js';
@@ -29,6 +30,7 @@ export const GAMES = {
   firewalk: openFirewalk,
   archery: openArchery,
   pairs: openPairs,
+  tower: openTower,
   cannon: openCannon,
   plinko: openPlinko,
   pass: openPass,

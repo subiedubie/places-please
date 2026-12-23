@@ -398,6 +398,49 @@ export const EVENTS = {
     grand: { coins: 5000, gold: 1, packs: 2, boost: { powers: ['prism', 'show', 'spot-h'], minutes: 30 } },
   },
 
+  // ---- ANIMAL TOWER (type 'tower') -------------------------------------
+  // The circus. An animal swings in on a trapeze; one tap drops it on the
+  // tower. Levels won pay animals to drop. Nine shows, each a taller tower.
+  //   dropsPerWin  animals for a win, by difficulty
+  //   startDrops   animals given when it starts
+  //   animals      who comes (the screen has a picture for each)
+  //   scenes       the settings, taking turns show by show
+  //   swing.reach  how far the trapeze swings each way, in animal widths
+  //   land         how far off the middle still counts (animal widths)
+  //   wobble       what each landing does to the wobble (0 to 1; at 1 the
+  //                top `tumble` animals fall and it goes back to `calm`)
+  //   freeEvery    this many perfect landings in a row win an animal back
+  //   shows        each tower: its height, seconds for one swing there and
+  //                back, chest = shown as a chest
+  //   grand        paid after the last show
+  animaltower: {
+    type: 'tower',
+    title: 'Animal Tower',
+    blurb: 'Win levels for circus animals, then drop them one by one to build a tower. Land them in the middle to keep it steady.',
+    dropsPerWin: [2, 3, 4, 6],
+    startDrops: 8,
+    animals: ['elephant', 'hippo', 'bear', 'lion', 'seal', 'panda', 'tiger', 'monkey'],
+    scenes: ['tent', 'fair', 'theater'],
+    swing: { reach: 1.15 },
+    land: { perfect: 0.11, good: 0.28, sloppy: 0.5 },
+    wobble: { perfect: -0.15, good: 0.06, sloppy: 0.3, miss: 0.25 },
+    tumble: 3,
+    calm: 0.3,
+    freeEvery: 3,
+    shows: [
+      { height: 8, seconds: 2.8, reward: { coins: 100 } },
+      { height: 10, seconds: 2.6, reward: { boosters: { spot: 1 } } },
+      { height: 12, seconds: 2.4, chest: true, reward: { coins: 500, packs: 1, boosters: { show: 1 } } },
+      { height: 14, seconds: 2.3, reward: { coins: 200 } },
+      { height: 16, seconds: 2.2, reward: { packs: 1, boosters: { drill: 1 } } },
+      { height: 18, seconds: 2.1, chest: true, reward: { coins: 1000, packs: 2, boosters: { prism: 1 } } },
+      { height: 20, seconds: 2.0, reward: { coins: 300, boosters: { coinflip: 1 } } },
+      { height: 22, seconds: 1.9, reward: { coins: 400, packs: 1 } },
+      { height: 25, seconds: 1.8, chest: true, reward: { coins: 2000, packs: 2, boost: { powers: ['prism', 'show'], minutes: 30 } } },
+    ],
+    grand: { coins: 5000, gold: 1, packs: 2, boost: { powers: ['prism', 'show', 'spot-h'], minutes: 30 } },
+  },
+
   // ---- THE PIRATE MATINEE (type 'voyage') -----------------------------
   // A pirate show on a painted stage sea. Levels won pay cannon shots; one
   // shot fires a burst of cannonballs that ricochet off the walls, the top

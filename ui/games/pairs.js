@@ -7,7 +7,7 @@
 // The pictures are made by tools/art/pack_pairs.py.
 import { addPicture } from '../eventicons.js';
 import { openGame, bigText, burst, sparks, floaters, rays, rr, ease, clamp01, lerp, TAU, SHOW_FONT, HOUSE } from './kit.js';
-import { PAINT, loadPics, pieces, signBox, fitText, plaque, signBar } from './painted.js';
+import { PAINT, loadPics, pieces, signBox, fitText, plaque, signBar, prizeWords } from './painted.js';
 import { PAIRS_ART as A } from '../../art/pairs.js';
 
 // ---- The rooms, in turn: the picture, the card's back, who watches ----
@@ -69,18 +69,6 @@ function star(ctx, x, y, r, color) {
   }
   ctx.closePath();
   ctx.fill();
-}
-
-// A prize in a few words for the ribbon: "500 coins + pack".
-function prizeWords(r) {
-  if (!r) return '';
-  const out = [];
-  if (r.gold) out.push('gold pack');
-  if (r.coins) out.push(`${r.coins} coins`);
-  if (r.packs) out.push(r.packs === 1 ? 'pack' : `${r.packs} packs`);
-  if (r.boosters) { const n = Object.values(r.boosters).reduce((a, b) => a + b, 0); out.push(n === 1 ? 'booster' : `${n} boosters`); }
-  if (r.boost) out.push(`${r.boost.minutes}-min boost`);
-  return out.slice(0, 2).join(' + ');
 }
 
 // id: the event's id. api: { view(), act(action), play(), changed() }
