@@ -36,7 +36,7 @@ export function measure(n, plays, gift) {
     if (r.won && u <= level.moves) winsInLimit++;
   }
   return {
-    n, tier: level.tier, bonus: !!level.bonus, moves: level.moves,
+    n, used: [...used].sort((a, b) => a - b), tier: level.tier, bonus: !!level.bonus, moves: level.moves,
     median: pct(used, 0.5), p80: pct(used, 0.8), worst: Math.max(...used),
     winShare: winsInLimit / plays,
   };

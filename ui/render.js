@@ -10,6 +10,7 @@ import { drawArt, hasArt, drawGemArt, currentPower } from './art.js'; // the ren
 
 const TAU = Math.PI * 2;
 const GLOW = 'rgba(255, 255, 255, 0.45)'; // lighter detail drawn on a piece
+const GEM_WIDER = { 4: 1.16 };             // gem number: how much wider it is drawn
 const MAX_CELL = 64;                      // cells never get bigger than this
 const BOARD_PAD = 12;                     // free space kept around the board (v54: room for the gold frame; was 5)
 
@@ -336,8 +337,14 @@ const SHAPES = {
 export function drawPiece(ctx, colorIndex, cx, cy, size, theme) {
   const info = theme.pieces[colorIndex];
   if (!info) return; // a color this theme does not know: draw nothing
-  if (drawGemArt(ctx, colorIndex, cx, cy, size * 1.02)) return; // the set on trial (ui/art.js)
-  if (drawArt(ctx, 'gem' + colorIndex, cx, cy, size * 1.02, size * 1.02)) return;
+  // (v86) the purple gem is painted narrower than the rest: drawn wider, so
+  // all five look the same size.
+  const wide = GEM_WIDER[colorIndex] || 1;
+  if (wide !== 1) { ctx.save(); ctx.translate(cx, cy); ctx.scale(wide, 1); ctx.translate(-cx, -cy); }
+  const drawn = drawGemArt(ctx, colorIndex, cx, cy, size * 1.02) // the set on trial (ui/art.js)
+    || drawArt(ctx, 'gem' + colorIndex, cx, cy, size * 1.02, size * 1.02);
+  if (wide !== 1) ctx.restore();
+  if (drawn) return;
   const shape = SHAPES[info.shape] || SHAPES.rose;
   ctx.save();
   ctx.translate(cx, cy);

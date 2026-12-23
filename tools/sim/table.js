@@ -1,54 +1,75 @@
 // Turn the simulator's measurements (tools/sim/out/levels-*.json, written by
 // run.js) into config/moves.js, the move limit of every measured level.
 //
-//   node tools/sim/table.js
+//   node tools/sim/table.js [./out/run-.../]     (all.js runs it by itself)
 //
-// For each level: moves = the auto-player's median moves x HUMAN, so a typical
-// win leaves about LEFT[tier] of the moves over, rounded up. Never more than
-// the level had before (this only makes levels harder) and never under MIN.
-// Bonus levels (every 10th) and levels against the clock keep their moves.
+// For each level: the moves with which the auto-player, slowed down to a
+// person (HUMAN), wins the share WIN[tier] of its plays. Those plays use no
+// boosters and no streak gift. Levels that would need more than MAX moves are
+// printed: run.js again after they are put in LIGHTER (fewer blockers) or
+// FOUR (four gem colors). This script puts them there itself:
+//   first time too long -> LIGHTER, still too long -> FOUR as well.
 
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { generateLevel } from '../../levels/generate.js';
+import { LIGHTER as L0, FOUR as F0 } from '../../config/moves.js';
 
+// ---- HOW HARD THE GAME IS ----
+// Share of tries a typical player should win, without help:
+// [normal, medium, hard, extreme], and Benefit Night (all its goals met).
+const WIN = [0.6, 0.45, 0.3, 0.2];
+const WIN_BENEFIT = 0.5;
 // A person needs this many times the bot's moves (measured on 66 levels of
 // a real save, 28 Nov. 2026: 1.15).
 const HUMAN = 1.15;
-// Share of the moves a typical win should leave over, per tier
-// (normal, medium, hard, extreme).
-const LEFT = [0.25, 0.17, 0.08, 0.05];
-const MIN = 10;
+const MIN = 12;
+const MAX = 45;
 
-const dir = new URL('./out/', import.meta.url);
-const rows = [];
-for (const f of readdirSync(dir)) if (/^levels-.*-gift0\.json$/.test(f)) rows.push(...JSON.parse(readFileSync(new URL(f, dir))));
-rows.sort((a, b) => a.n - b.n);
+const dir = new URL(process.argv[2] || './out/', import.meta.url); // the run's folder
+const byLevel = new Map(); // the newest measurement of a level counts
+for (const f of readdirSync(dir).sort()) if (/^levels-.*-gift0\.json$/.test(f)) for (const r of JSON.parse(readFileSync(new URL(f, dir)))) if (!byLevel.has(r.n) || r.pass >= byLevel.get(r.n).pass) byLevel.set(r.n, r);
+const rows = [...byLevel.values()].sort((a, b) => a.n - b.n);
 
+const lighter = new Set(L0);
+const four = new Set(F0);
+const again = [];
 const table = {};
 const ratio = [[], [], [], []];
 for (const r of rows) {
-  if (r.bonus || generateLevel(r.n, undefined, { untuned: true }).seconds) continue; // against the clock: moves do not matter
-  const want = Math.ceil((HUMAN * r.median) / (1 - LEFT[r.tier]));
-  const m = Math.max(MIN, Math.min(r.moves, want));
-  table[r.n] = m;
-  ratio[r.tier].push(m / r.moves);
+  const level = generateLevel(r.n, undefined, { untuned: true });
+  if (level.seconds || (level.bonus && !level.set)) continue; // against the clock, or the first Benefit Night
+  const share = level.bonus ? WIN_BENEFIT : WIN[r.tier];
+  const need = Math.ceil(HUMAN * r.used[Math.min(r.used.length - 1, Math.max(0, Math.ceil(share * r.used.length) - 1))]);
+  if (need > MAX) {
+    if (!lighter.has(r.n)) { lighter.add(r.n); again.push(r.n); }
+    else if (!four.has(r.n)) { four.add(r.n); again.push(r.n); }
+    else console.log('still long', r.n, level.set || '', need);
+  }
+  // One that is long even so (two acts, one after the other) gets what it needs.
+  table[r.n] = Math.max(MIN, Math.min(lighter.has(r.n) && four.has(r.n) && !again.includes(r.n) ? 66 : MAX, need));
+  if (!level.bonus) ratio[r.tier].push(table[r.n] / r.moves);
 }
 // For levels past the table: the median cut per tier.
 const med = (xs) => { const s = [...xs].sort((a, b) => a - b); return s.length ? +s[Math.floor(s.length / 2)].toFixed(2) : 1; };
 const beyond = ratio.map(med);
 
+const list = (xs) => { const s = [...xs].sort((a, b) => a - b); const out = []; for (let i = 0; i < s.length; i += 15) out.push('  ' + s.slice(i, i + 15).join(', ') + ','); return s.length ? `[\n${out.join('\n')}\n]` : '[]'; };
 const lines = [];
 const ns = Object.keys(table).map(Number);
 for (let i = 0; i < ns.length; i += 10) lines.push('  ' + ns.slice(i, i + 10).map((n) => `${n}: ${table[n]}`).join(', ') + ',');
-const text = `// MOVES PER LEVEL, measured (version 39). Written by tools/sim/table.js from
-// the auto-player's runs (tools/sim/run.js): each level gets the moves a
-// typical player needs plus a margin, so a typical win leaves about a quarter
-// of the moves on Normal levels, a sixth on Medium and very few on Hard.
-// To change how hard levels are, edit HUMAN or LEFT in tools/sim/table.js and
-// run it again; or change one level's number here by hand.
-// Levels not listed (bonus levels, levels against the clock, and levels past
-// the last one measured) use the formula in config/curve.js, multiplied for
-// levels past the table by BEYOND (one value per tier).
+const text = `// MOVES PER LEVEL, measured. Written by tools/sim/table.js from the
+// auto-player's runs (tools/sim/run.js): each level gets the moves with which
+// a typical player, without boosters, wins ${WIN.slice(0, 3).map((w) => Math.round(w * 100) + '%').join(' / ')} of the tries on a
+// Normal / Medium / Hard level.
+// To change how hard levels are, edit WIN in tools/sim/table.js and run it
+// again; or change one level's number here by hand.
+// Levels not listed use the formula in config/curve.js, multiplied for levels
+// past the table by BEYOND (one value per tier).
+
+// Levels filled less, and levels with four gem colors, because they came out
+// too long otherwise.
+export const LIGHTER = ${list(lighter)};
+export const FOUR = ${list(four)};
 
 export const BEYOND = ${JSON.stringify(beyond)};
 export const LAST_MEASURED = ${ns[ns.length - 1] || 0};
@@ -58,4 +79,5 @@ ${lines.join('\n')}
 };
 `;
 writeFileSync(new URL('../../config/moves.js', import.meta.url), text);
-console.log('levels', ns.length, 'beyond', beyond);
+writeFileSync(new URL('again.json', dir), JSON.stringify(again));
+console.log('levels', ns.length, 'beyond', beyond, 'to measure again', again.length);

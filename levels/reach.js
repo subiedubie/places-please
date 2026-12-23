@@ -136,6 +136,8 @@ export function fillCover(L, o, curve = CURVE) {
   for (const b of L.blocks) for (const [x, y] of cellsOf(b)) taken.set(`${x},${y}`, b);
   const avoid = new Set([...(L.drops || []), ...(L.painted || [])].map((c) => `${c.x},${c.y}`));
   for (const r of L.hidden || []) for (let dy = 0; dy < (r.h || 1); dy++) for (let dx = 0; dx < (r.w || 1); dx++) avoid.add(`${r.x + dx},${r.y + dy}`);
+  for (const c of [...(L.floor || []), ...(L.specials || [])]) avoid.add(`${c.x},${c.y}`);
+  for (const r of L.revolves || []) for (let dy = 0; dy < r.size; dy++) for (let dx = 0; dx < r.size; dx++) avoid.add(`${r.x + dx},${r.y + dy}`);
   const board = () => ({ cols: L.cols, rows: L.rows, isHole, blocks: L.blocks });
   const safeNow = () => blocksAreReachable(board(), cellsOf, o.isHard, ob.bigBlockMinFedSides);
   if (!safeNow()) return [];

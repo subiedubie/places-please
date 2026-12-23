@@ -2,7 +2,9 @@
 import { makeRng } from '../engine/rng.js';
 import { TWISTS } from '../config/twists.js';
 import { CURVE } from '../config/curve.js';
-import { blocksAreReachable, blockSize } from './reach.js';
+import { OBSTACLES } from '../config/obstacles.js';
+import { LIGHTER } from '../config/moves.js';
+import { blocksAreReachable, blockSize, fillCover } from './reach.js';
 
 // Which twists level n has.
 export function twistsFor(n, tier, cfg = TWISTS) {
@@ -172,6 +174,24 @@ export function addTwists(level, cfg = TWISTS) {
   }
   if (L.targets.length === 0) L.targets = level.targets.slice();
   L.moves = Math.min(60, Math.round(level.moves + extra));
+  return L;
+}
+
+// (v86) Fill a level that has its twists up to the cover goal with plain
+// blockers (not targets), around the twists. A level that introduces a twist
+// is left alone. A paint level is filled less: every cell has to be painted.
+export function fillTwisted(level, cfg = TWISTS) {
+  const o = CURVE.obstacles;
+  if (Object.values(cfg.intro).includes(level.n)) return level;
+  const light = LIGHTER.includes(level.n) || level.paint;
+  const goal = Math.floor((level.cols * level.rows - level.holes.length) * (light ? o.coverGoalLighter : o.coverGoal)[level.tier]);
+  const kinds = o.coverFill.slice(0, level.tier + 1).filter((k) => o.intro[k] < level.n);
+  if (!kinds.length) return level;
+  const L = { ...level, blocks: level.blocks.slice() };
+  const isHard = (k) => o.powerOnlyKinds.includes(k) || k === 'tophat' || k === 'popper' || k === 'curtain';
+  const added = fillCover(L, { goal, kinds, rng: makeRng(level.n).fork('cover'), isHard });
+  const hits = added.reduce((sum, b) => sum + OBSTACLES[b.kind].hits.length, 0);
+  L.moves = Math.min(60, L.moves + Math.round(hits * o.extraMoves.perMatchHit));
   return L;
 }
 

@@ -27,9 +27,9 @@ export const CURVE = {
 
   // ---- How many piece colors ---------------------------------------------
   colors: {
-    early: 4, // number of colors on the early levels
+    early: 5, // number of colors on the early levels
     earlyThroughLevel: 0, // the last level that uses the `early` number
-    later: 4, // number of colors after that (v56: 4, like Royal Match's boards; was 5)
+    later: 5, // number of colors after that (v86: 5 again, his call; v56 to v83 had 4)
     alwaysLaterFromTier: 2, // tiers this high or higher always use `later`
   },
 
@@ -961,7 +961,10 @@ export const CURVE = {
     // level's kinds are laid, more of its match-breakable kinds are added
     // until this share is reached (or nothing more fits safely). Royal
     // Match's boards in the Dec. 2026 recordings started 58-75% covered.
-    coverGoal: [0.42, 0.52, 0.6, 0.66],
+    coverGoal: [0.55, 0.62, 0.68, 0.72], // (v86: was 0.42, 0.52, 0.6, 0.66)
+    // Levels listed as LIGHTER in config/moves.js (they came out too long)
+    // are filled only to this share.
+    coverGoalLighter: [0.3, 0.38, 0.45, 0.5],
     // The plain blockers used for that filling, easiest first. A tier uses
     // the first (tier + 1) of them (tier 0: crates only; tier 2: up to
     // trunks). They are not targets.

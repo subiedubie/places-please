@@ -5,6 +5,7 @@ import { makeRng } from '../engine/rng.js';
 import { OBSTACLES, OBSTACLES2 } from '../config/obstacles.js';
 import { CURVE } from '../config/curve.js';
 import { fillCover } from './reach.js';
+import { LIGHTER, FOUR } from '../config/moves.js';
 
 export const LAST = [1, 2, 4, 6, 9];
 // How much a Medium or Hard set piece's moves are cut (normal, medium, hard, -).
@@ -14,7 +15,7 @@ export const ORDER = ['chandelier', 'rolldrop', 'squibs', 'hatboxes', 'vine', 'l
   'gallery', 'thunder', 'greasepot', 'rush', 'poster', 'acts', 'trail', 'bubbles', 'belt', 'carpets', 'flamepot', 'fusebox', 'straw',
   'trophies', 'dressing', 'tubes', 'gel', 'fireworks', 'wardrobes', 'weights', 'followspot', 'safes', 'rope', 'flowercart', 'dryice',
   'safetycurtain', 'programs', 'rocketrack', 'truss'];
-export const COLORS = [4, 4, 4, 4]; // gem colors, by tier
+export const COLORS = [5, 5, 5, 5]; // gem colors, by tier (v86: was 4)
 // Moves each set gets on a normal level (harder levels get fewer, see FACTOR).
 export const MOVES = {
   rolldrop: 29, vine: 15, cannon: 15, barrel: 25, greasepot: 17, acts: 36, belt: 15, fusebox: 26, dressing: 22, fireworks: 20,
@@ -186,12 +187,23 @@ export function setFor(n, taken = () => false) {
 }
 const isSetNumber = (n, taken) => n >= FIRST && LAST.includes(n % 10) && !taken(n);
 
+// BENEFIT NIGHT (every 10th level, from `from` on): one of these boards in
+// turn, filled like a Hard level, with a color to collect as its first goal
+// (its coins are counted from that color, meta/shop.js bonusLine).
+export const BENEFIT = { from: 20, tier: 2, need: 30, sets: ['safes', 'cannon', 'trophies', 'chandelier', 'hatboxes', 'fireworks', 'gallery'] };
+export function benefitSet(n) {
+  if (n % 10 !== 0 || n < BENEFIT.from) return null;
+  const L = buildSet(BENEFIT.sets[(n / 10) % BENEFIT.sets.length], n, BENEFIT.tier);
+  const color = makeRng(n).fork('benefit').int(L.colors);
+  return { ...L, tier: 0, bonus: true, targets: [{ color, need: BENEFIT.need }, ...L.targets.slice(0, 2)] };
+}
+
 export function buildSet(name, n, tier) {
   const rng = makeRng(n).fork('set');
   const m = MAPS[name];
   const flip = !m.fixed && rng.int(2) === 1; // half the time it is the other way round
   const L = {
-    n, tier, set: name, ...read(m, flip), colors: COLORS[tier], moves: MOVES[name], floor: [], bonus: false,
+    n, tier, set: name, ...read(m, flip), colors: FOUR.includes(n) ? 4 : COLORS[tier], moves: MOVES[name], floor: [], bonus: false,
   };
   if (m.hidden) L.hidden = m.hidden.map((h) => ({ ...h, under: 'straw' }));
   if (m.paint) L.paint = true;
@@ -213,7 +225,7 @@ export function buildSet(name, n, tier) {
     const o = CURVE.obstacles;
     const intro = o.intro || {};
     const kinds = (o.coverFill || []).slice(0, tier + 1).filter((k) => intro[k] === undefined || intro[k] < n);
-    const goal = Math.floor((L.cols * L.rows - L.holes.length) * ((o.coverGoal || [])[tier] || 0));
+    const goal = Math.floor((L.cols * L.rows - L.holes.length) * (((LIGHTER.includes(n) && o.coverGoalLighter) || o.coverGoal || [])[tier] || 0));
     if (kinds.length && goal > 0) {
       const added = fillCover(L, { goal, kinds, rng: makeRng(n).fork('cover'), isHard: hard });
       // Moves for the extra blockers, like a plain level's allowance.

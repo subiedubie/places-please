@@ -107,7 +107,7 @@ test('dovecote and tortoise levels can be won, and petals never block a win for 
     const L = generateLevel(n, undefined, { untuned: true }); // random play: the formula's moves, not the measured ones
     for (const k of ['dove', 'tortoise']) {
       if (!L.targets.some((t) => t.block === k) || seen[k][0] >= 24) continue;
-      const g = newGame(L, n);
+      const g = newGame({ ...L, moves: L.moves * 3 }, n); // (v86: fuller boards; three times the moves)
       while (g.status === 'playing') step(g, rng);
       seen[k][0]++;
       if (g.status === 'won') seen[k][1]++;

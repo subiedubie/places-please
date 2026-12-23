@@ -1,9 +1,9 @@
 // Builds level number n. The result depends only on n and config/curve.js,
 // so level 37 is the same level every time, on every device.
 import { fedCells, blocksAreReachable, blockSize } from './reach.js';
-import { addTwists } from './twists.js';
-import { setFor, buildSet, FACTOR } from './sets.js';
-import { MOVES, BEYOND, LAST_MEASURED } from '../config/moves.js';
+import { addTwists, twistsFor, fillTwisted } from './twists.js';
+import { setFor, buildSet, benefitSet, FACTOR } from './sets.js';
+import { MOVES, BEYOND, LAST_MEASURED, LIGHTER, FOUR } from '../config/moves.js';
 import { TWISTS } from '../config/twists.js';
 import { makeRng } from '../engine/rng.js';
 import { CURVE } from '../config/curve.js';
@@ -104,7 +104,7 @@ function countUnfed(cols, rows, isHole, isBarrier) {
 }
 
 // Choose the obstacles for level n. Returns { blocks, drops, floor }.
-function buildObstacles(n, tier, cols, rows, holes, colors, kindLimit, targetLimit, curve, ready) {
+function buildObstacles(n, tier, cols, rows, holes, colors, kindLimit, targetLimit, curve, ready, fill = true) {
   const o = curve.obstacles;
   const b2 = o.batch2 || {};
   const rng = makeRng(n).fork('obstacles');
@@ -428,6 +428,7 @@ function buildObstacles(n, tier, cols, rows, holes, colors, kindLimit, targetLim
     // Fewer places than the minimum: this level goes without sandbags.
     for (let i = 0; want >= s.min && i < want; i++) drops.push(spots.splice(rng.int(spots.length), 1)[0]);
     drops.sort((a, b) => a.x - b.x);
+    budget -= drops.length;
   }
 
   // Confetti floor: a region from the pattern library, under ordinary
@@ -451,11 +452,11 @@ function buildObstacles(n, tier, cols, rows, holes, colors, kindLimit, targetLim
   // are NOT targets, the level is won without clearing them. The kinds come
   // from `coverFill`, only those already introduced by this level. An
   // introduction level is left alone, so the new kind stands out.
-  const goal = Math.floor(playable * ((o.coverGoal || [])[tier] || 0));
+  const goal = Math.floor(playable * (((LIGHTER.includes(n) && o.coverGoalLighter) || o.coverGoal || [])[tier] || 0));
   const fillKinds = (o.coverFill || []).filter((k) => OBSTACLES[k] && intro[k] !== undefined && intro[k] < n);
   // Never on a sandbag or on the confetti floor.
   const laid = new Set([...drops, ...floor].map((c) => `${c.x},${c.y}`));
-  if (!introduced && fillKinds.length) {
+  if (fill && !introduced && fillKinds.length) {
     const taken = () => new Set(blockAt.values()).size === 0 ? 0 : [...blockAt.keys()].length;
     for (let round = 0; round < 12 && taken() < goal && budget > 0; round++) {
       const kind = fillKinds[rng.int(Math.min(fillKinds.length, 1 + tier))];
@@ -566,10 +567,15 @@ function movesFor(tier, blocks, drops, floor, targets, curve) {
 export function generateLevel(n, curve = CURVE, options = {}) {
   // A set piece has the level to itself (not on one that introduces something).
   const taken = (m) => Object.values(introLevels(curve)).includes(m) || Object.values(TWISTS.intro).includes(m);
+  // (v86) Benefit Night has a full board too, from level 20 on.
+  const benefit = options.ready || options.noSets || curve !== CURVE ? null : benefitSet(n);
+  if (benefit) return options.untuned ? benefit : measuredMoves(benefit, n);
   const name = options.ready || options.noSets ? null : setFor(n, taken);
-  const level = name ? null : plainLevel(n, curve, options);
+  // (v86) A level with twists is filled after them, so there is room for them.
+  const twisted = !name && (!options.ready || options.twists) && twistsFor(n, tierFor(n, curve)).length > 0;
+  const level = name ? null : plainLevel(n, curve, { ...options, noFill: twisted });
   if (options.ready && !options.twists) return level;
-  const L = name ? buildSet(name, n, tierFor(n, curve)) : addTwists(level);
+  const L = name ? buildSet(name, n, tierFor(n, curve)) : twisted ? fillTwisted(addTwists(level)) : level;
   const k = (name ? FACTOR : curve.movesFactor || [])[L.tier];
   const out = k && k !== 1 && !L.bonus ? { ...L, moves: Math.max(12, Math.round(L.moves * k)) } : L;
   return options.untuned || curve !== CURVE ? out : measuredMoves(out, n);
@@ -578,8 +584,9 @@ export function generateLevel(n, curve = CURVE, options = {}) {
 // The measured move limits (config/moves.js, written by the simulator in
 // tools/sim). Bonus levels and levels against the clock keep their moves.
 function measuredMoves(L, n) {
-  if (L.bonus || L.seconds) return L;
+  if (L.seconds) return L;
   if (MOVES[n]) return { ...L, moves: MOVES[n] };
+  if (L.bonus) return L;
   if (LAST_MEASURED && n > LAST_MEASURED && BEYOND[L.tier]) return { ...L, moves: Math.max(10, Math.round(L.moves * BEYOND[L.tier])) };
   return L;
 }
@@ -594,7 +601,7 @@ function plainLevel(n, curve, options) {
   // Colors: few on early levels, more later; the hardest tiers always get more.
   const c = curve.colors;
   const colors =
-    n <= c.earlyThroughLevel && tier < c.alwaysLaterFromTier ? c.early : c.later;
+    FOUR.includes(n) ? 4 : n <= c.earlyThroughLevel && tier < c.alwaysLaterFromTier ? c.early : c.later;
 
   // Board shape: pick one of the shapes allowed at this level.
   const allowed = curve.boards.filter(
@@ -617,7 +624,7 @@ function plainLevel(n, curve, options) {
   if (hasObstacles(n, curve)) {
     const kindLimit = Math.min(curve.obstacles.maxKinds[tier], targetLimit);
     ({ blocks, drops, floor, rng: obstacleRng } = buildObstacles(
-      n, tier, cols, rows, holes, colors, kindLimit, targetLimit, curve, ready,
+      n, tier, cols, rows, holes, colors, kindLimit, targetLimit, curve, ready, !options.noFill,
     ));
     blocks = joinIce(blocks);
   }

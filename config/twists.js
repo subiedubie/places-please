@@ -23,7 +23,7 @@ export const TWISTS = {
   secondShare: 0.2,
 
   // How many are on a level, [fewest, most].
-  counts: { ivy: [2, 4], mouse: [2, 4], propbomb: [3, 5], chameleon: [4, 7], revolve: [1, 2], treasure: [1, 2], doves: [1, 2], tortoise: [2, 3], paint: [3, 4] },
+  counts: { ivy: [2, 4], mouse: [2, 4], propbomb: [3, 5], chameleon: [4, 7], revolve: [1, 2], treasure: [1, 2], doves: [1, 2], tortoise: [3, 5], paint: [3, 4] },
 
   fuse: 7,          // moves before a Prop Bomb fizzles
   ivyMostShare: 0.3, // ivy never covers more than this share of the board

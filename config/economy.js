@@ -64,4 +64,6 @@ export const ECONOMY = {
   // BONUS LEVEL ("Benefit Night", every 10th level): coins for each piece of
   // the level's first target color cleared, on top of the usual win pay.
   bonusCoinPerPiece: 1,
+  // ... and for each piece when every goal of the level was met too.
+  bonusCoinAllGoals: 5,
 };

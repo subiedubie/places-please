@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { FOUR } from '../config/moves.js';
 import { generateLevel as generate, introLevels, blockSize } from '../levels/generate.js';
 import { CURVE } from '../config/curve.js';
 import { OBSTACLES, DROPPER } from '../config/obstacles.js';
@@ -62,9 +63,9 @@ test('colors and target counts follow the curve', () => {
     // 18 Nov. 2026, when the owner found the game too easy).
     const C = CURVE.colors;
     const want = n <= C.earlyThroughLevel && L.tier < C.alwaysLaterFromTier ? C.early : C.later;
-    assert.equal(L.colors, want, `level ${n}`);
+    assert.equal(L.colors, FOUR.includes(n) ? 4 : want, `level ${n}`);
   }
-  for (let n = 21; n <= 100; n++) assert.equal(generateLevel(n).colors, CURVE.colors.later); // 4 since v56
+  for (let n = 21; n <= 100; n++) assert.equal(generateLevel(n).colors, FOUR.includes(n) ? 4 : CURVE.colors.later); // 5 since v86
   // Levels 1-2 use the small 7x8 board; after that boards are 8 or 9 wide and 9 to 11 tall.
   for (let n = 1; n <= 2; n++) assert.deepEqual([generateLevel(n).cols, generateLevel(n).rows], [7, 8]);
   for (let n = 3; n <= 200; n++) {

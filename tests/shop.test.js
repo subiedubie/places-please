@@ -127,11 +127,11 @@ test('pre-level boosters are spent when the level starts and put power-ups on th
   assert.deepEqual(session.preBoosters, []); // chosen for one level only
 });
 
-test('every 10th level is a bonus level with no obstacles', () => {
+test('every 10th level is a bonus level; the first has no obstacles', () => {
   for (const n of [10, 20, 50, 100]) {
     const level = generateLevel(n);
     assert.equal(level.bonus, true);
-    assert.equal(level.blocks.length + level.drops.length, 0);
+    assert.equal(level.blocks.length + level.drops.length > 0, n >= 20, `level ${n}`);
   }
   for (const n of [1, 9, 11, 25]) assert.equal(generateLevel(n).bonus, false);
 });
@@ -159,6 +159,13 @@ test('a bonus level cannot be lost: out of moves counts as won and pays per piec
   assert.ok(result.settlement.coins >= ECONOMY.winCoins[game.level.tier] + line.coins);
   assert.equal(session.save.coins, result.settlement.coins);
   assert.equal(session.save.level, 11);
+});
+
+test('Benefit Night pays more per piece when every goal was met (v86)', () => {
+  const game = { status: 'won', level: { bonus: true, targets: [{ color: 2, need: 30 }, { block: 'crate', need: 5 }] }, tally: { cleared: { 2: 40 } }, targets: [{ color: 2, need: 30, have: 30 }, { block: 'crate', need: 5, have: 4 }] };
+  assert.equal(bonusLine(game).coins, 40 * ECONOMY.bonusCoinPerPiece);
+  game.targets[1].have = 5;
+  assert.equal(bonusLine(game).coins, 40 * ECONOMY.bonusCoinAllGoals);
 });
 
 test('an ordinary level can still be lost, and pays no bonus line', () => {

@@ -75,7 +75,10 @@ export function bonusLine(game, pieceNames = [], economy = ECONOMY) {
   const first = (game.level.targets || []).find((t) => typeof t.color === 'number');
   if (!first) return null;
   const pieces = (game.tally && game.tally.cleared && game.tally.cleared[first.color]) || 0;
-  const each = economy.bonusCoinPerPiece ?? 1;
+  // More for each piece when every goal was met, not only the moves used up.
+  const goals = game.targets || [];
+  const all = goals.length > 1 && goals.every((t) => t.have >= t.need);
+  const each = (all && economy.bonusCoinAllGoals) || (economy.bonusCoinPerPiece ?? 1);
   const name = pieceNames[first.color];
   const label = name ? `${pieces} x ${name} cleared` : `${pieces} target pieces cleared`;
   return { label, coins: pieces * each };
