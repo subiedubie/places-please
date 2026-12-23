@@ -4,7 +4,9 @@
 export const THEATERS = {
   every: 20, // levels at each theater
   list: [
-    'paris', 'manaus', 'chicago-inside', 'palermo', 'san-diego-balboa', 'vienna', 'hanoi',
-    'odesa', 'dresden', 'tokyo', 'new-york-met', 'prague', 'london-globe', 'mumbai',
+    'venice-inside', 'london-globe', 'munich-inside', 'mumbai', 'bayreuth-margravial-inside', 'paris',
+    'san-diego-symphony-inside', 'manaus', 'drottningholm-inside', 'palermo', 'chicago-inside',
+    'san-diego-balboa', 'vienna', 'hanoi', 'odesa', 'dresden',
+    'tokyo', 'paris-garnier-inside', 'new-york-met', 'versailles-inside', 'prague',
   ],
 };
