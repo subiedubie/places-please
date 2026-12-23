@@ -17,12 +17,12 @@ export const HOMES = [
   },
   {
     name: 'stage',      // the stage seen from the seats (warm, lighter)
-    file: null,         // art/home-stage.webp once the clean plate arrives
+    file: 'home-stage.webp',
     fill: ['#3a1a22', '#5a2430 45%', '#6a3a2a 70%', '#3a2418'],
   },
   {
     name: 'stage-rich', // the stage seen from the seats (richer, darker)
-    file: null,         // art/home-stage-rich.webp once the clean plate arrives
+    file: 'home-stage-rich.webp',
     fill: ['#2a1218', '#4a1a24 45%', '#5a2a1e 70%', '#2a1a12'],
   },
 ];
