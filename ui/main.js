@@ -628,12 +628,14 @@ async function pickGems(name) {
   else refit();
 }
 $('level-gems').onclick = () => pickGems(GEM_CHOICES[(GEM_CHOICES.indexOf(currentGems()) + 1) % GEM_CHOICES.length]);
-// THE NEW POWER-UPS AND BOOSTERS (on trial): the bomb button on the level screen
-// opens a small picker with every look of each; Settings lists them too.
+// THE THROWING STAR (on trial): the star button on the level screen opens a
+// small picker with every look of it; Settings lists them too.
 const POWER_BUTTONS = [ // piece, name in the save, title
-  ['under', 'star', 'Star'], ['show', 'bomb', 'Bomb'], ['spot', 'missile', 'Missile'], ['prism', 'ball', 'Magic Ball'],
-  ['drill', 'drill', 'Drill'], ['stageleft', 'stageleft', 'Stage Left'], ['trapdoor', 'trapdoor', 'Trapdoor'], ['coinflip', 'coinflip', 'Coin Flip'],
+  ['under', 'star', 'Star'],
 ];
+// Settled on 22 Dec. 2026: each uses the first look in its row (bomb A,
+// Missile 17, Magic Ball 22, drill 27, arrows 24 and 25, coin 28).
+const POWERS_SETTLED = ['show', 'spot', 'prism', 'drill', 'stageleft', 'trapdoor', 'coinflip'];
 function powerPicture(kind, look) { // look: a letter, or 'now' for the old one
   const c = document.createElement('canvas');
   c.width = c.height = 132;
@@ -655,7 +657,7 @@ function showPowerButtons() {
   const c = $('level-powers').querySelector('canvas');
   const g = c.getContext('2d');
   g.clearRect(0, 0, c.width, c.height);
-  drawArt(g, 'show', c.width / 2, c.height / 2, c.width, c.height);
+  drawArt(g, 'under', c.width / 2, c.height / 2, c.width, c.height);
   const rows = () => POWER_BUTTONS.map(([kind, id, title]) => {
     const row = document.createElement('div');
     row.className = 'power-row';
@@ -748,6 +750,7 @@ $('settings-recovered-btn').onclick = () => {
 const within = (p, ms, other) => Promise.race([p, wait(ms).then(() => other)]);
 const stageReady = createStage(canvas, theme);
 await within(Promise.all([loadArt(), useGems(session.save.settings && session.save.settings.gems),
+  ...POWERS_SETTLED.map((kind) => usePower(kind)),
   ...POWER_BUTTONS.map(([kind, id]) => usePower(kind, session.save.settings && session.save.settings[id]))]), 6000, false);
 showGemButtons();
 showPowerButtons();
