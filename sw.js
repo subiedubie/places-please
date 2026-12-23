@@ -4,7 +4,10 @@
 // To publish an update:
 //   1. run `node tools/update-sw-list.js` (rewrites the list below)
 //   2. raise the version number in CACHE (v1 -> v2 -> ...)
-const CACHE = 'places-please-v71';
+const CACHE = 'places-please-v72';
+// The theaters behind the levels are kept as they are first seen, not all at
+// the start, and stay through updates. Raise the number if a picture changes.
+const THEATERS = 'pp-theaters-1';
 
 // The list between the two markers is written by tools/update-sw-list.js.
 // Do not edit it by hand.
@@ -68,6 +71,7 @@ const FILES = [
   './config/rotation.js',
   './config/shop.js',
   './config/team.js',
+  './config/theaters.js',
   './config/theme.js',
   './config/twists.js',
   './engine/board.js',
@@ -184,6 +188,7 @@ const FILES = [
   './ui/shop.js',
   './ui/stage.js',
   './ui/style.css',
+  './ui/theater.js',
   './ui/watch.js',
   './vendor/pixi-LICENSE.txt',
   './vendor/pixi.min.js',
@@ -205,7 +210,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
       .then((names) => Promise.all(
-        names.filter((name) => name !== CACHE).map((name) => caches.delete(name))
+        names.filter((name) => name !== CACHE && name !== THEATERS).map((name) => caches.delete(name))
       ))
       .then(() => self.clients.claim())
   );
@@ -215,6 +220,16 @@ self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET') return;
   if (new URL(request.url).origin !== self.location.origin) return;
+
+  if (new URL(request.url).pathname.includes('/art/theaters/')) {
+    event.respondWith(
+      caches.open(THEATERS).then((cache) => cache.match(request).then((cached) => cached || fetch(request).then((answer) => {
+        if (answer.ok) event.waitUntil(cache.put(request, answer.clone()));
+        return answer;
+      })))
+    );
+    return;
+  }
 
   event.respondWith(
     caches.match(request).then((cached) => {

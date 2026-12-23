@@ -12,12 +12,15 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const SHIPPED_FILES = ['index.html', 'manifest.webmanifest'];
 export const SHIPPED_FOLDERS = ['engine', 'levels', 'meta', 'ui', 'config', 'icons', 'art', 'vendor'];
+// Fetched (and then kept) only when a level needs them: sw.js, THEATERS.
+export const NOT_LISTED = ['art/theaters'];
 export const START_MARKER = '// FILES-START';
 export const END_MARKER = '// FILES-END';
 
 function walk(root, folder, found) {
   for (const entry of readdirSync(join(root, folder), { withFileTypes: true })) {
     const relative = `${folder}/${entry.name}`;
+    if (NOT_LISTED.includes(relative)) continue;
     if (entry.isDirectory()) walk(root, relative, found);
     else if (entry.isFile()) found.push(`./${relative}`);
   }

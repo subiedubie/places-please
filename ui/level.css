@@ -1,11 +1,9 @@
-/* THE LEVEL SCREEN AS A STAGE (v54; design "A, gilded proscenium", chosen
-   19 Dec. 2026 from three mockups).
-   Rose curtain swags across the top, thin curtains down the sides, Moves in a
-   gold medallion, the targets on a gold plaque, footlights and round gold
-   booster buttons under the board. The board's gold frame is drawn in
-   ui/render.js (drawTray); its colors are in config/theme.js (ui.board...).
-   Light on purpose: no dark backgrounds anywhere.
-   Change the colors here: */
+/* THE LEVEL SCREEN: A WORLD TOUR OF THEATERS (v71). A painted theater fills
+   the screen (ui/theater.js picks and places it); one flat bar on top holds
+   Pause, Moves, the targets and "?"; the boosters stand in a second bar under
+   the board. The bars' color shows the level's difficulty. The board's gold
+   edge is drawn in ui/render.js (drawTray).
+   Change the colors here (Home and the mini-games use some of them too): */
 :root {
   --lv-rose: #c9536d;        /* curtain, ribbon */
   --lv-rose-dark: #9e3c55;   /* numbers, ribbon shadow */
@@ -18,172 +16,164 @@
   --lv-bottom: #f3ddd3;      /* ... to bottom */
 }
 
-/* ---- The backdrop: swags, side curtains, warm wash ---- */
+/* ---- The theater ---- */
 /* (Only while the Level screen is showing.) */
 body:has(#screen-level:not([hidden])) {
   background:
-    /* the swags: one 65 px piece, repeated across the top */
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='65' height='58' viewBox='0 0 65 58'%3E%3Cdefs%3E%3ClinearGradient id='r' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23b9465f'/%3E%3Cstop offset='1' stop-color='%23dc6d86'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M0 0H65V24Q32.5 60 0 24Z' fill='url(%23r)'/%3E%3Cpath d='M12 30Q32.5 44 53 30' fill='none' stroke='%23a3405a' stroke-opacity='.35' stroke-width='2'/%3E%3Cpath d='M0 24Q32.5 60 65 24' fill='none' stroke='%23e2b04a' stroke-width='4'/%3E%3Cpath d='M0 28Q32.5 64 65 28' fill='none' stroke='%23e8b84a' stroke-width='6' stroke-dasharray='1.5 3.5'/%3E%3Ccircle cx='0' cy='25' r='5.5' fill='%23d9a73f'/%3E%3Ccircle cx='65' cy='25' r='5.5' fill='%23d9a73f'/%3E%3C/svg%3E")
-      center env(safe-area-inset-top, 0px) / 65px 58px repeat-x,
-    /* behind the status bar on a phone with a notch: plain curtain red */
-    linear-gradient(#b9465f, #b9465f) top / 100% env(safe-area-inset-top, 0px) no-repeat,
-    /* the side curtains: folds of light and dark rose */
-    repeating-linear-gradient(90deg, #cf5a74 0 4px, #e27890 4px 6px, #b9465f 6px 9px) left top / 10px 100% no-repeat,
-    repeating-linear-gradient(90deg, #b9465f 0 3px, #e27890 3px 5px, #cf5a74 5px 10px) right top / 10px 100% no-repeat,
-    /* a soft spotlight on the board, on a warm wash */
-    radial-gradient(ellipse 70% 45% at 50% 52%, rgba(255, 255, 255, .9), rgba(255, 255, 255, 0)),
-    linear-gradient(var(--lv-top), var(--lv-mid) 55%, var(--lv-bottom));
+    var(--theater, none) center var(--theater-y, 0px) / var(--theater-size, cover) no-repeat,
+    linear-gradient(#8fd0f2, #dff1fa 45%, #f3ddd3); /* until the picture is there */
 }
-/* Room for the swags above the bar at the top. */
-#screen-level { padding-top: 22px; gap: 8px; }
+/* Beside the game on a tablet or a computer: plain curtain. */
+@media (min-width: 481px) {
+  body:has(#screen-level:not([hidden])) {
+    background:
+      linear-gradient(#8e1f33, #8e1f33) left / calc(50% - 240px) 100% no-repeat,
+      linear-gradient(#8e1f33, #8e1f33) right / calc(50% - 240px) 100% no-repeat,
+      var(--theater, none) center var(--theater-y, 0px) / var(--theater-size, cover) no-repeat,
+      linear-gradient(#8fd0f2, #dff1fa 45%, #f3ddd3);
+  }
+}
 
-/* ---- The bar at the top: Pause, the level's name, "?" ---- */
-#screen-level .hud { gap: 8px; font-family: var(--game); }
-#screen-level .hud-top { align-items: center; }
+/* ---- The bars ---- */
+#screen-level {
+  --bar: #a51f38; --bar-dark: #7d1328; --edge: #f2c35c;
+  position: relative; gap: 0;
+}
+#screen-level[data-tier="1"] { --bar: #7a2f9c; --bar-dark: #561d74; }
+#screen-level[data-tier="2"] { --bar: #d9531c; --bar-dark: #a5330a; }
+#screen-level .hud, #screen-level .level-bottom {
+  /* flat color with two smooth gold lines */
+  background: linear-gradient(var(--bar), var(--bar-dark));
+  margin-left: -16px; margin-right: -16px;
+}
+#screen-level .hud {
+  position: relative; z-index: 2;
+  margin-top: calc(-12px - env(safe-area-inset-top, 0px));
+  padding: calc(env(safe-area-inset-top, 0px) + 7px) 8px 11px;
+  box-shadow: inset 0 -3px 0 var(--edge), inset 0 -5px 0 var(--bar-dark), inset 0 -7px 0 var(--edge), 0 5px 9px rgba(40, 10, 20, .3);
+  display: grid; grid-template-columns: 46px 74px minmax(0, 1fr) 46px; grid-template-rows: auto auto; column-gap: 7px; row-gap: 3px; align-items: center;
+  font-family: var(--game);
+}
+#screen-level .hud-row { display: contents; }
+#screen-level .hud-pause { grid-area: 1 / 1 / 3 / 2; }
+#screen-level .help-q { grid-area: 1 / 4 / 3 / 5; }
 #screen-level .hud-round {
   appearance: none; -webkit-appearance: none;
-  flex: none; width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0;
-  border-radius: 50%; border: 3px solid var(--lv-gold); outline: none;
-  background: radial-gradient(circle at 40% 35%, #fffdf8, var(--lv-cream));
-  box-shadow: 0 3px 0 var(--lv-gold-dark), 0 6px 10px rgba(150, 90, 40, .2);
+  width: 46px; height: 46px; min-width: 46px; min-height: 46px; padding: 0 0 2px;
+  border-radius: 50%; border: 3px solid var(--edge); outline: none;
+  background: radial-gradient(circle at 40% 30%, #fffdf6, #f6dfb4);
+  box-shadow: 0 3px 0 #8a5a14, 0 5px 8px rgba(40, 10, 20, .35);
   display: flex; align-items: center; justify-content: center; gap: 5px;
-  color: var(--lv-rose-dark); font: 22px/1 var(--game);
+  color: #7a1830; font: 27px/1 var(--game);
   touch-action: manipulation; cursor: pointer;
 }
-#screen-level .hud-round:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--lv-gold-dark); }
-#screen-level .hud-round:focus-visible { box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--lv-rose); }
-#screen-level .hud-pause i { display: block; width: 5px; height: 15px; border-radius: 2px; background: var(--lv-rose-dark); }
+#screen-level .hud-round:active { transform: translateY(2px); box-shadow: 0 1px 0 #8a5a14; }
+#screen-level .hud-round:focus-visible { box-shadow: 0 0 0 3px #fff, 0 0 0 6px #7a1830; }
+#screen-level .hud-pause i { display: block; width: 6px; height: 18px; border-radius: 2px; background: #7a1830; }
 
-/* The level number on a rose ribbon with notched tails; the tier
-   ("Medium level") as a small tag under it. */
-#screen-level .hud-title { display: flex; flex-direction: column; align-items: center; }
-#screen-level #hud-level {
-  position: relative; z-index: 0;
-  font: 20px/1 var(--game); color: #fff; letter-spacing: .2px;
-  padding: 6px 22px 8px; border-radius: 6px;
-  background: linear-gradient(#d86b83, #b64a62);
-  box-shadow: 0 3px 0 #8e3a4d;
-  text-shadow: 0 1px 0 rgba(90, 20, 40, .35);
-}
-#screen-level #hud-level::before, #screen-level #hud-level::after {
-  content: ''; position: absolute; z-index: -1; top: 7px; width: 16px; height: 24px; background: #a3405a;
-}
-#screen-level #hud-level::before { left: -11px; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 40% 50%); }
-#screen-level #hud-level::after { right: -11px; clip-path: polygon(0 0, 100% 0, 60% 50%, 100% 100%, 0 100%); }
-#screen-level #hud-tier { margin-top: 6px !important; font-size: 13px; padding: 2px 10px 3px; }
+/* "Level 655" and its tier, one line over the targets */
+#screen-level .hud-title { grid-area: 1 / 3; display: flex; justify-content: center; align-items: baseline; gap: 8px; min-width: 0; white-space: nowrap; }
+#screen-level #hud-level { font: 19px/1.1 var(--game); color: #fff3d6; text-shadow: 0 2px 0 rgba(40, 0, 10, .55); }
+#screen-level #hud-tier { margin: 0 !important; padding: 0; background: none; font: 16px/1.1 var(--game); color: #ffd873; text-transform: none; letter-spacing: 0; text-shadow: 0 2px 0 rgba(40, 0, 10, .55); }
+#screen-level #hud-tier:empty { display: none; }
 
-/* ---- Moves in a gold medallion, the targets on a gold plaque ---- */
-#screen-level .hud-goals { align-items: center; gap: 12px; }
-#screen-level .medal {
-  flex: none; position: relative; width: 84px; height: 84px; border-radius: 50%; text-align: center;
-  background: conic-gradient(#f6d575, #c8922f, #f9e08f, #c8922f, #f6d575, #c8922f, #f9e08f, #c8922f, #f6d575);
-  box-shadow: 0 4px 0 #a77426, 0 9px 16px rgba(150, 90, 40, .25);
+/* Moves and the targets: cream insets */
+#screen-level .medal, #screen-level .targets {
+  box-sizing: border-box; border: 3px solid var(--edge); border-radius: 16px;
+  background: linear-gradient(#fbe9c8, #fff8e8 40%);
+  box-shadow: inset 0 3px 4px rgba(120, 60, 20, .28), 0 2px 0 rgba(40, 0, 10, .3);
 }
-#screen-level .medal-face {
-  position: absolute; inset: 7px; border-radius: 50%;
-  background: radial-gradient(circle at 45% 35%, #fffdf7, var(--lv-cream));
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-}
-#screen-level #hud-moves { font: 32px/0.95 var(--game); color: var(--lv-rose-dark); }
+#screen-level .medal { grid-area: 1 / 2 / 3 / 3; height: 76px; position: relative; text-align: center; }
+#screen-level .medal-face { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+#screen-level #hud-moves { font: 42px/.9 var(--game); color: #7a1830; }
 #screen-level #hud-moves.hurry { color: #d6103a; }
-#screen-level .medal .label {
-  font: 12px/1 var(--game); color: #9b7a45; letter-spacing: .3px; text-transform: none; margin-top: 2px;
-}
+#screen-level .medal .label { font: 16px/1 var(--game); color: #7a1830; letter-spacing: 0; text-transform: none; margin-top: 3px; }
 #screen-level .targets {
-  flex: 1; min-width: 0; min-height: 66px; gap: 16px; padding: 6px 14px;
+  grid-area: 2 / 3; min-width: 0; height: 52px; gap: 18px; padding: 0 12px 3px 6px;
   justify-content: center; align-items: center; flex-wrap: nowrap;
-  border-radius: 18px; border: 3px solid var(--lv-gold);
-  background: linear-gradient(#fffdf8, var(--lv-ivory));
-  box-shadow: 0 3px 0 var(--lv-gold-dark), 0 7px 12px rgba(150, 90, 40, .16);
 }
-#screen-level .target {
-  position: relative; padding: 0; min-height: 0; border: 0; border-radius: 0; background: none;
-}
-#screen-level .target canvas { width: 40px; height: 40px; }
-/* the number sits on the corner of its picture, white with a rose edge */
+#screen-level .target { position: relative; padding: 0; min-height: 0; border: 0; border-radius: 0; background: none; }
+#screen-level .target canvas { width: 42px; height: 42px; }
+/* the number sits on the corner of its picture, cream with a crimson edge */
 #screen-level .target span {
-  position: absolute; right: -9px; bottom: -8px;
-  font: 18px/1 var(--game); color: #fff;
-  -webkit-text-stroke: 4px var(--lv-rose-dark); paint-order: stroke fill;
+  position: absolute; right: -11px; bottom: -4px;
+  font: 21px/1 var(--game); color: #fff;
+  -webkit-text-stroke: 4px #7a1830; paint-order: stroke fill;
 }
 #screen-level .target.done { opacity: 1; }
 #screen-level .target.done canvas { opacity: .5; }
-#screen-level .target.done span { color: #fff; -webkit-text-stroke-color: #0b8a48; font-size: 20px; }
+#screen-level .target.done span { color: #fff; -webkit-text-stroke-color: #0b8a48; font-size: 23px; }
+#screen-level .targets:has(> :nth-child(3)) { gap: 14px; padding: 0 14px 3px 4px; }
+#screen-level .targets:has(> :nth-child(3)) canvas { width: 36px; height: 36px; }
 /* four or more targets: a little smaller so they fit */
-#screen-level .targets:has(> :nth-child(4)) { gap: 12px; padding: 6px 10px; }
-#screen-level .targets:has(> :nth-child(4)) canvas { width: 34px; height: 34px; }
+#screen-level .targets:has(> :nth-child(4)) { gap: 11px; padding: 0 10px 3px 4px; }
+#screen-level .targets:has(> :nth-child(4)) canvas { width: 33px; height: 33px; }
+#screen-level .targets:has(> :nth-child(4)) span { font-size: 18px; right: -8px; }
 
-/* ---- Under the board: footlights, then the boosters ---- */
-#screen-level .booster-hint { margin: 0; color: var(--lv-rose-dark); font: 15px/1.3 var(--game); }
+/* The live side-game counter (ui/watch.js) hangs under the bar at the right. */
+#screen-level .hud-watch { position: absolute; right: 8px; top: calc(100% + 7px); margin: 0; display: flex; flex-direction: column; gap: 5px; }
+#screen-level .hud-watch[hidden] { display: none; }
+#screen-level .watch-chip {
+  border: 2px solid var(--edge); box-shadow: 0 2px 0 #8a5a14, 0 4px 7px rgba(40, 10, 20, .3);
+  background: linear-gradient(#fffdf6, #f8e6c2); color: #7a1830; font-size: 17px;
+}
+
+/* A line of help: a full-width band over the theater, under the bar */
+#screen-level .booster-hint {
+  position: absolute; z-index: 3; left: -16px; right: -16px; top: var(--hud-h, 84px); margin: 0; min-height: 0; pointer-events: none;
+  color: #fff3d6; font: 19px/1.25 var(--game);
+}
+#screen-level .booster-hint:not(:empty) {
+  padding: 11px 18px 13px; background: linear-gradient(#a51f38, #7d1328);
+  box-shadow: inset 0 3px 0 var(--edge), inset 0 -3px 0 var(--edge), 0 5px 10px rgba(40, 10, 20, .35); text-shadow: 0 2px 0 rgba(40, 0, 10, .55);
+}
+
+/* ---- Under the board: the boosters ---- */
 #screen-level .level-bottom {
-  display: block; position: relative;
-  margin: 0 -16px; padding: 22px 16px 2px;
-  /* a gold edge for the front of the stage, and a row of lit bulbs */
-  background:
-    radial-gradient(circle, #fff7d6 0 3.5px, rgba(255, 214, 110, .65) 4.5px, rgba(255, 214, 110, 0) 9px) center 4px / 30px 16px repeat-x,
-    linear-gradient(var(--lv-gold), var(--lv-gold)) top / 100% 3px no-repeat;
+  display: block; position: relative; z-index: 2;
+  margin-bottom: calc(-12px - env(safe-area-inset-bottom, 0px));
+  padding: 14px 14px calc(env(safe-area-inset-bottom, 0px) + 10px);
+  box-shadow: inset 0 3px 0 var(--edge), inset 0 5px 0 var(--bar-dark), inset 0 7px 0 var(--edge), 0 -5px 9px rgba(40, 10, 20, .3);
 }
 #screen-level .booster-bar { justify-content: space-evenly; gap: 6px; }
 #screen-level .booster {
-  width: 66px; height: 66px; border-radius: 50%;
-  border: 4px solid var(--lv-gold);
-  background: radial-gradient(circle at 45% 35%, #fffdf8, var(--lv-cream));
-  box-shadow: 0 4px 0 var(--lv-gold-dark), 0 8px 14px rgba(140, 80, 40, .2);
+  width: 66px; height: 66px; border-radius: 50%; padding: 0;
+  border: 4px solid var(--edge);
+  background: radial-gradient(circle at 45% 30%, #fffdf6, #f8e3ba);
+  box-shadow: 0 4px 0 #8a5a14, 0 7px 10px rgba(40, 10, 20, .35);
   transition: transform 90ms ease-out;
 }
 #screen-level .booster:active { transform: translateY(2px) scale(.96); }
-#screen-level .booster canvas { width: 44px !important; height: 44px !important; }
+#screen-level .booster canvas { width: 50px !important; height: 50px !important; }
 #screen-level .booster.empty canvas { opacity: .55; }
 #screen-level .booster.armed {
-  outline: none; border-color: var(--lv-rose);
-  background: radial-gradient(circle at 45% 35%, #fff, #ffe3ea);
-  box-shadow: 0 4px 0 #8e3a4d, 0 0 0 4px rgba(255, 255, 255, .9), 0 0 18px 6px rgba(255, 196, 80, .75);
+  outline: none; border-color: #fff;
+  background: radial-gradient(circle at 45% 35%, #fff, #ffeb9c);
+  box-shadow: 0 4px 0 #8a5a14, 0 0 0 4px rgba(255, 216, 115, .9), 0 0 18px 6px rgba(255, 216, 115, .8);
 }
 #screen-level .booster-count {
-  right: -7px; top: -7px; bottom: auto; min-width: 26px; height: 26px; padding: 0 6px;
-  border-radius: 13px; border: 2px solid #fff;
-  background: var(--lv-rose); color: #fff; font: 15px/22px var(--game); text-align: center;
-  box-shadow: 0 2px 3px rgba(90, 20, 40, .25);
+  right: -8px; top: auto; bottom: -5px; min-width: 27px; height: 27px; padding: 0 6px;
+  border-radius: 14px; border: 2px solid #fff;
+  background: #c22a45; color: #fff; font: 18px/22px var(--game); text-align: center;
+  box-shadow: 0 2px 3px rgba(60, 10, 20, .35);
 }
-#screen-level .booster.empty .booster-count { background: #3f9a51; color: #fff; font-size: 13px; }
-
-/* Short phones (for example 375 x 667): smaller medallion and buttons. */
-@media (max-height: 700px) {
-  #screen-level { padding-top: 18px; gap: 6px; }
-  #screen-level .medal { width: 70px; height: 70px; }
-  #screen-level .medal-face { inset: 6px; }
-  #screen-level #hud-moves { font-size: 26px; }
-  #screen-level .targets { min-height: 56px; }
-  #screen-level .booster { width: 56px; height: 56px; }
-  #screen-level .booster canvas { width: 38px !important; height: 38px !important; }
-  #screen-level .level-bottom { padding-top: 18px; }
-}
+#screen-level .booster.empty .booster-count { background: #2c9a48; color: #fff; }
 @media (prefers-reduced-motion: reduce) {
   #screen-level .booster { transition: none; }
 }
 
-/* The live side-game counter (ui/watch.js) sits at the right end of the
-   goals row, its chips stacked, in the same gold as the plaque. */
-#screen-level .hud-goals .hud-watch { flex: none; flex-direction: column; gap: 5px; margin: 0; }
-#screen-level .hud-goals .watch-chip {
-  border: 2px solid var(--lv-gold); box-shadow: 0 2px 0 var(--lv-gold-dark);
-  background: linear-gradient(#fffdf8, var(--lv-ivory)); color: var(--lv-rose-dark);
-}
-
-/* (v61, on trial) the button that changes the gems, with the set's letter. */
-#screen-level .hud-top { position: relative; }
-#screen-level .hud-gems { position: absolute; right: 52px; top: 0; } /* (out of the row, so the level name stays centered) */
-#screen-level .hud-gems canvas { width: 32px; height: 32px; }
+/* (v61, on trial) the buttons that change the gems and the power-ups: they
+   hang under the bar at the left. */
+#screen-level .hud-gems { position: absolute; left: 8px; top: calc(100% + 8px); }
+#screen-level .hud-gems.hud-powers { left: 64px; }
+#screen-level .hud-gems canvas { width: 34px; height: 34px; }
 #screen-level .hud-gems span {
   position: absolute; right: -7px; bottom: -6px; min-width: 20px; padding: 2px 5px 3px; border-radius: 11px;
-  background: var(--lv-rose); color: #fff; font: 13px/15px var(--game); border: 2px solid #fff;
+  background: #c22a45; color: #fff; font: 14px/15px var(--game); border: 2px solid #fff;
 }
-/* (on trial) the power-up and booster picker: its button beside Pause */
-#screen-level .hud-powers { right: auto; left: 52px; }
-#screen-level.tight-2 .hud-powers { right: auto; left: 46px; }
 .power-pick {
-  position: absolute; left: 0; right: 0; top: 52px; z-index: 20; padding: 10px;
-  max-height: calc(100dvh - 72px); overflow-y: auto;
+  position: absolute; left: 6px; right: 6px; top: calc(100% + 62px); z-index: 20; padding: 10px;
+  max-height: calc(100dvh - 170px); overflow-y: auto;
   background: #fffaf2; border: 3px solid var(--lv-gold); border-radius: 18px; box-shadow: 0 8px 22px rgba(60, 20, 30, .35);
 }
 .power-pick, #settings-powers { grid-template-columns: repeat(6, 1fr); gap: 8px 5px; }
@@ -195,44 +185,79 @@ body:has(#screen-level:not([hidden])) {
 #settings-gems { grid-template-columns: repeat(6, 1fr); gap: 5px; }
 #settings-gems .btn { padding-left: 0; padding-right: 0; min-width: 0; }
 
-/* ---- (v63) Tighter bars, so the gems never have to shrink ----
+/* ---- Slimmer bars, so the gems never have to shrink ----
    ui/main.js (refit) adds these one after another, only as far as the
    level's board needs: tight-1, then tight-1 tight-2, then all three. */
-/* 1: the help line shows over the targets, everything a little smaller */
-#screen-level.tight-1 { padding-top: 18px; gap: 5px; position: relative; }
-#screen-level.tight-1 .hud { gap: 5px; }
-#screen-level.tight-1 .booster-hint { position: absolute; left: 0; right: 0; top: 74px; z-index: 3; min-height: 0; pointer-events: none; }
-#screen-level.tight-1 .booster-hint:not(:empty) { min-height: 50px; display: flex; align-items: center; justify-content: center; padding: 4px 12px 5px; border-radius: 16px; font-size: 14px; line-height: 1.2; background: #fffaf2; border: 2px solid var(--lv-gold); }
-#screen-level.tight-1 .medal { width: 68px; height: 68px; }
-#screen-level.tight-1 .medal-face { inset: 6px; }
-#screen-level.tight-1 #hud-moves { font-size: 26px; }
-#screen-level.tight-1 .targets { min-height: 54px; }
-#screen-level.tight-1 .target canvas { width: 36px; height: 36px; }
 #screen-level.tight-1 .booster { width: 56px; height: 56px; }
-#screen-level.tight-1 .booster canvas { width: 38px !important; height: 38px !important; }
-#screen-level.tight-1 .level-bottom { padding-top: 20px; }
-/* 2: the level's name moves up into the curtain, Pause and "?" beside it */
-#screen-level.tight-2 { padding-top: 0; }
-#screen-level.tight-2 .hud-round { width: 38px; height: 38px; min-width: 38px; min-height: 38px; }
-#screen-level.tight-2 #hud-level { font-size: 17px; padding: 4px 18px 6px; }
-#screen-level.tight-2 #hud-level::before, #screen-level.tight-2 #hud-level::after { height: 20px; top: 6px; }
-#screen-level.tight-2 #hud-tier { margin-top: 3px !important; font-size: 11px; padding: 0 8px 1px; }
-#screen-level.tight-2 .hud-gems { right: 46px; }
-#screen-level.tight-2 .hud-gems canvas { width: 28px; height: 28px; }
-#screen-level.tight-2 .booster-hint { top: 44px; }
-#screen-level.tight-2 .booster { width: 48px; height: 48px; border-width: 3px; }
-#screen-level.tight-2 .booster canvas { width: 33px !important; height: 33px !important; }
-#screen-level.tight-2 .booster-count { right: -9px; top: -5px; min-width: 22px; height: 22px; font: 13px/18px var(--game); padding: 0 4px; }
-#screen-level.tight-2 .level-bottom { padding-top: 18px; }
-/* 3: a low screen: Moves and targets as slim as they go */
-#screen-level.tight-3 { gap: 2px; }
-#screen-level.tight-3 .hud { gap: 2px; }
-#screen-level.tight-3 .medal { width: 50px; height: 50px; }
-#screen-level.tight-3 .medal-face { inset: 4px; }
-#screen-level.tight-3 #hud-moves { font-size: 21px; }
-#screen-level.tight-3 .medal .label { font-size: 9px; margin-top: 0; }
-#screen-level.tight-3 .targets { min-height: 44px; padding: 3px 12px; }
+#screen-level.tight-1 .booster canvas { width: 42px !important; height: 42px !important; }
+#screen-level.tight-1 .level-bottom { padding-top: 12px; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 8px); }
+#screen-level.tight-2 .hud { padding-top: calc(env(safe-area-inset-top, 0px) + 4px); padding-bottom: 9px; row-gap: 1px; }
+#screen-level.tight-2 .medal { height: 66px; }
+#screen-level.tight-2 #hud-moves { font-size: 36px; }
+#screen-level.tight-2 .targets { height: 45px; }
+#screen-level.tight-2 .target canvas { width: 36px; height: 36px; }
+#screen-level.tight-3 .hud { padding-bottom: 8px; }
+#screen-level.tight-3 .medal { height: 58px; }
+#screen-level.tight-3 #hud-moves { font-size: 31px; }
+#screen-level.tight-3 .targets { height: 39px; }
 #screen-level.tight-3 .target canvas { width: 32px; height: 32px; }
-#screen-level.tight-3 .target span { font-size: 16px; bottom: -4px; }
-#screen-level.tight-3 .hud-goals .hud-watch { flex-direction: row; }
-#screen-level.tight-3 .level-bottom { padding: 14px 16px 0; background-position: center 0, top; }
+#screen-level.tight-3 .hud-round { width: 42px; height: 42px; min-width: 42px; min-height: 42px; }
+#screen-level.tight-3 .booster { width: 48px; height: 48px; border-width: 3px; }
+#screen-level.tight-3 .booster canvas { width: 37px !important; height: 37px !important; }
+#screen-level.tight-3 .booster-count { min-width: 23px; height: 23px; font: 16px/19px var(--game); padding: 0 4px; }
+
+/* A tall board on a short phone leaves no room above it: the side-game
+   counter moves up beside the level's name (the bar's color already tells
+   the difficulty), and the two trial buttons are only in Settings. */
+#screen-level.full .hud-gems, #screen-level.full #hud-tier { display: none; }
+#screen-level.full .hud-watch { right: 62px; top: calc(env(safe-area-inset-top, 0px) + 4px); flex-direction: row; }
+#screen-level.full .watch-chip { padding: 0 7px 0 2px; height: 22px; font-size: 16px; border-width: 1.5px; box-shadow: none; }
+#screen-level.full .watch-chip canvas { width: 19px !important; height: 19px !important; }
+#screen-level.full .hud-title:has(~ .help-q) { justify-content: flex-start; padding-left: 4px; }
+
+/* ---- Pop-ups during a level: rule cards, "?", quit, out of moves ----
+   Crimson with a gold rim, cream insets, green = go on, cream = the smaller
+   choice. (Only over a level: the same sheets elsewhere keep their look.) */
+body:has(#screen-level:not([hidden])) { --pop: radial-gradient(circle at 50% 0, #c42f49, #8e1426 85%); }
+body:has(#screen-level:not([hidden])) .dialog, body:has(#screen-level:not([hidden])) .help-sheet {
+  background: var(--pop); color: #fff3d6; font-family: var(--game);
+  border: 5px solid #f2c35c; border-radius: 28px;
+  box-shadow: inset 0 0 0 2px #6d0f20, 0 5px 0 #8a5a14, 0 16px 26px rgba(40, 10, 20, .45);
+}
+body:has(#screen-level:not([hidden])) .dialog { padding: 22px 18px 20px; gap: 16px; text-align: center; }
+body:has(#screen-level:not([hidden])) .dialog p { font: 23px/1.25 var(--game); color: #fff3d6; text-shadow: 0 2px 0 rgba(40, 0, 10, .55); }
+body:has(#screen-level:not([hidden])) .dialog p strong { font: 30px/1.1 var(--game); }
+body:has(#screen-level:not([hidden])) .dialog p.note { font-size: 19px; color: #ffe3a6; }
+body:has(#screen-level:not([hidden])) .dialog .btn, body:has(#screen-level:not([hidden])) .help-sheet .btn {
+  min-height: 56px; padding: 0 10px 2px; border: 4px solid #f2c35c; border-radius: 19px;
+  background: linear-gradient(#fffaf0, #f6dfb4); color: #7a1830; font: 21px/1.1 var(--game); text-shadow: none; box-shadow: 0 4px 0 #7a4c0c;
+}
+body:has(#screen-level:not([hidden])) .dialog .btn.primary, body:has(#screen-level:not([hidden])) #confirm-no {
+  min-height: 66px; padding: 0 12px 3px; border: 0; border-radius: 0; color: #fff; font-size: 25px;
+  background: url(../art/button-green.webp) center / 100% 100% no-repeat; box-shadow: none;
+  text-shadow: 0 2px 0 #0a4a1c, 0 0 4px #0a4a1c; filter: drop-shadow(0 4px 3px rgba(40, 10, 0, .4));
+}
+body:has(#screen-level:not([hidden])) .dialog .btn:active, body:has(#screen-level:not([hidden])) .help-sheet .btn:active { transform: translateY(2px); }
+body:has(#screen-level:not([hidden])) #confirm .pair { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+body:has(#screen-level:not([hidden])) #confirm .btn { width: 220px; flex: none; }
+body:has(#screen-level:not([hidden])) #confirm-yes { width: 170px !important; }
+body:has(#screen-level:not([hidden])) .dialog .stack { align-items: center; gap: 14px; }
+body:has(#screen-level:not([hidden])) .dialog .stack .btn { width: 240px; }
+body:has(#screen-level:not([hidden])) .dialog .stack .btn:not(.primary) { width: 170px; }
+/* the rule card */
+body:has(#screen-level:not([hidden])) .help-card .label { font: 18px/1 var(--game); letter-spacing: 0; text-transform: none; color: #ffd873; }
+body:has(#screen-level:not([hidden])) .help-card > .help-icon { box-sizing: content-box; padding: 12px; border: 3px solid #f2c35c; border-radius: 22px; background: linear-gradient(#fbe9c8, #fff8e8 40%); box-shadow: inset 0 3px 4px rgba(120, 60, 20, .28); }
+body:has(#screen-level:not([hidden])) .help-card-name { font: 29px/1.1 var(--game); color: #fff; text-shadow: 0 2px 0 rgba(40, 0, 10, .55); }
+body:has(#screen-level:not([hidden])) .dialog p.help-card-rule { font-size: 20px; }
+body:has(#screen-level:not([hidden])) .help-card .btn { align-self: center; width: 200px; margin-top: 4px; }
+/* the "?" sheet */
+body:has(#screen-level:not([hidden])) .help-sheet-top { border: 0; padding: 14px 14px 10px 20px; }
+body:has(#screen-level:not([hidden])) .help-sheet-top .title { font: 27px/1.1 var(--game); font-style: normal; color: #fff3d6; text-shadow: 0 2px 0 rgba(40, 0, 10, .55); }
+body:has(#screen-level:not([hidden])) .help-sheet-top .btn { min-height: 44px; font-size: 18px; padding: 0 14px 2px; border-width: 3px; border-radius: 15px; }
+body:has(#screen-level:not([hidden])) .help-sheet-body { margin: 0 10px 12px; padding: 4px 12px 12px; border: 3px solid #f2c35c; border-radius: 18px; background: #fff8e8; color: #4a1522; }
+body:has(#screen-level:not([hidden])) .help-row { border-color: #ecd3a4; }
+body:has(#screen-level:not([hidden])) .help-name { font: 20px/1.2 var(--game); color: #7a1830; }
+body:has(#screen-level:not([hidden])) .help-rule, body:has(#screen-level:not([hidden])) .help-intro, body:has(#screen-level:not([hidden])) .help-list { font: 17px/1.3 var(--game); color: #5a2a34; font-weight: 500; }
+body:has(#screen-level:not([hidden])) .help-head { font: 21px/1.2 var(--game); color: #a51f38; text-transform: none; letter-spacing: 0; }
+body:has(#screen-level:not([hidden])) .help-more { min-height: 50px !important; }
+body:has(#screen-level:not([hidden])) .dialog #oom-buy { width: 272px; font-size: 20px; }

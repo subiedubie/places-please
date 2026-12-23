@@ -33,7 +33,7 @@ export function fitCanvas(canvas) {
 // too low for the tallest board (11 rows) at that size, every level uses the
 // size at which that one fits. `screenH` is the height of the whole level
 // screen; CHROME is what its tightest bars take (ui/level.css, tight-3).
-const WIDEST = 9, TALLEST = 11, CHROME = 168;
+const WIDEST = 9, TALLEST = 11, CHROME = 160;
 export function steadyCell(canvasW, screenH) {
   return Math.max(8, Math.min(MAX_CELL,
     Math.floor((canvasW - BOARD_PAD * 2) / WIDEST),
@@ -1992,7 +1992,7 @@ export function drawTray(ctx, board, layout, theme, shade) {
   // v54: a gilded frame round the tray (and round every hole): a dark gold
   // rim, then a band of shaded gold. Half of each line lies outside the
   // tray; the tray covers the inner half.
-  const band = Math.max(5, cell * 0.17);
+  const band = Math.max(4, cell * 0.1); // (v71: a thin gold edge)
   const W = board.cols * cell;
   const H = board.rows * cell;
   const gold = ctx.createLinearGradient(originX, originY, originX + W, originY + H);

@@ -26,6 +26,7 @@ import { initHelp, showLevelIntro } from './help.js'; // rule cards, "?" and How
 import { startWatch, markersOf, updateWatch } from './watch.js';
 import { initFrameCheck, frameCheckOn, setFrameCheck } from './framecheck.js'; // Settings: Smoothness check (v49) // side games counted on the board
 import { maybeOfferRescue } from './games/rescue.js'; // Save the Violinist, offered now and then
+import { setTheater, placeTheater } from './theater.js'; // the theater behind the board
 import { setHomeBackdrop } from './homebg.js'; // this week's painting behind Home
 
 // Copy the colors from config/theme.js into the page, so that file is the
@@ -142,6 +143,13 @@ function refit() {
   const fit = stage ? stage.fit() : fitCanvas(canvas);
   ctx = fit.ctx || null;
   layout = layoutFor(fit.w, fit.h, b.cols, b.rows, cell);
+  // The board sits low, so that the theater shows between it and the bar.
+  const free = layout.originY * 2 - boardHeight(0, 0);
+  if (free > 0) layout.originY = Math.round(layout.originY + free * 0.36);
+  const boxTop = box.getBoundingClientRect().top;
+  screen.style.setProperty('--hud-h', (boxTop - screen.getBoundingClientRect().top) + 'px'); // (the band of help hangs under the bar)
+  placeTheater(boxTop, boxTop + layout.originY);
+  screen.classList.toggle('full', layout.originY < 58); // no room for buttons over the theater
   if (live.active()) live.redraw();
   else drawFrame(shown || cloneBoard(b));
 }
@@ -283,6 +291,7 @@ function goLevel() {
   const watch = (session.events.watch && session.events.watch(Date.now())) || [];
   startWatch(watch);
   if (stage && stage.setMarkers) stage.setMarkers(markersOf(watch));
+  setTheater(game.level.n);
   ui.hud(game);
   boosters.disarm();
   boosters.refreshBar(); // the booster bar under the board
