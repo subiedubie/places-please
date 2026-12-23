@@ -633,9 +633,9 @@ $('level-gems').onclick = () => pickGems(GEM_CHOICES[(GEM_CHOICES.indexOf(curren
 const POWER_BUTTONS = [ // piece, name in the save, title
   ['under', 'star', 'Star'],
 ];
-// Settled on 22 Dec. 2026: each uses the first look in its row (bomb A,
+// Settled on 22 Dec. 2026: each uses the first look in its row (star A, bomb A,
 // Missile 17, Magic Ball 22, drill 27, arrows 24 and 25, coin 28).
-const POWERS_SETTLED = ['show', 'spot', 'prism', 'drill', 'stageleft', 'trapdoor', 'coinflip'];
+const POWERS_SETTLED = ['under', 'show', 'spot', 'prism', 'drill', 'stageleft', 'trapdoor', 'coinflip'];
 function powerPicture(kind, look) { // look: a letter, or 'now' for the old one
   const c = document.createElement('canvas');
   c.width = c.height = 132;
@@ -750,8 +750,7 @@ $('settings-recovered-btn').onclick = () => {
 const within = (p, ms, other) => Promise.race([p, wait(ms).then(() => other)]);
 const stageReady = createStage(canvas, theme);
 await within(Promise.all([loadArt(), useGems(session.save.settings && session.save.settings.gems),
-  ...POWERS_SETTLED.map((kind) => usePower(kind)),
-  ...POWER_BUTTONS.map(([kind, id]) => usePower(kind, session.save.settings && session.save.settings[id]))]), 6000, false);
+  ...POWERS_SETTLED.map((kind) => usePower(kind))]), 6000, false);
 showGemButtons();
 showPowerButtons();
 stage = await stageReady;
