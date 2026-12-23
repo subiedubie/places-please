@@ -357,7 +357,8 @@ let superMode = false;
 function drawPower(ctx, kind, cx, cy, size, theme, opts) {
   const pc = theme.powerColors;
   const ink = pc.star || '#1b2030';
-  const isSuper = kind === 'prism' && (opts && opts.superPrism !== undefined ? !!opts.superPrism : superMode);
+  // (v73) pc.superRing false = the Super ball looks like the normal one.
+  const isSuper = Boolean(pc.superRing) && kind === 'prism' && (opts && opts.superPrism !== undefined ? !!opts.superPrism : superMode);
   const art = isSuper ? 'prism-super' : opts && opts.bare && hasArt(kind + '-bare') ? kind + '-bare' : kind;
   if (drawArt(ctx, art, cx, cy, size * 0.96, size * 0.96)) return;
   const r = size * 0.4;

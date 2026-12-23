@@ -15,7 +15,7 @@
 }
 .fin-screen.lost .fin-scene { background-image: url(../art/finish-lost.webp); }
 /* The floor darkens a little under the coins and the button. */
-.fin-scene::after { content: ''; position: absolute; inset: 60% 0 0; background: linear-gradient(rgba(60, 10, 20, 0), rgba(60, 10, 20, .6)); }
+.fin-scene::after { content: ''; position: absolute; inset: 60% 0 0; background: linear-gradient(rgba(120, 50, 10, 0), rgba(120, 50, 10, .3)); }
 
 .fin-top, .fin-foot { position: relative; width: 100%; max-width: 440px; display: flex; flex-direction: column; align-items: center; }
 .fin-top { padding: calc(env(safe-area-inset-top, 0px) + 9vh) 12px 0; gap: 4px; }

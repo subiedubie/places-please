@@ -59,6 +59,7 @@ export const theme = {
     band: '#e0a100',     // the brass collar on the Grenade
     fuse: '#8a5a2b',     // the Grenade fuse
     spark: '#ff8a00',    // the spark on the fuse
+    superRing: false,     // true = a gold ring around the Super Magic Ball (his call, v73: no ring)
     superGold: '#ffc400', // the ring of spikes behind a Super Magic Ball
     superEdge: '#a86a00', // the line around those spikes
     badge: '#c62f2f',     // the "x2" badge on a Super Magic Ball
