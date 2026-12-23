@@ -501,7 +501,7 @@ export const EVENTS = {
     ballsPerWin: [1, 2, 3, 5],   // balls per level won: Rehearsal, Preview, Opening Night, Command Performance
     startBalls: 5,               // balls you start with
     slots: [1, 2, 5, 10, 5, 2, 1],                  // the 7 slot multipliers, left to right
-    slotWidths: [1.2, 1.05, 1, 0.42, 1, 1.05, 1.2],  // relative widths; a narrow middle keeps 10x rare (~5%)
+    slotWidths: [1, 1, 1, 1, 1, 1, 1],               // relative widths (all the same since v81)
     points: { bumper: 10, kicker: 5 }, // points per hit: every big bumper 10, the side kickers 5
     minPoints: 5,                // every ball scores at least this many points
     maxPoints: 500,              // points one ball can bank
@@ -514,17 +514,17 @@ export const EVENTS = {
         { need: 7500, reward: { boosters: { spot: 1 } } },
         { need: 9000, reward: { coins: 300, packs: 1 } } ] },
       { name: 'Jade River', colors: ['#2ad07a', '#0a5a30', '#fff0a0'], stages: [
-        { need: 10000, reward: { coins: 250 } },
-        { need: 11500, reward: { boosters: { drill: 1, coinflip: 1 } } },
-        { need: 13000, reward: { coins: 500, packs: 1 } } ] },
+        { need: 11000, reward: { coins: 250 } },
+        { need: 12500, reward: { boosters: { drill: 1, coinflip: 1 } } },
+        { need: 14500, reward: { coins: 500, packs: 1 } } ] },
       { name: 'Midnight Pearl', colors: ['#4a7bff', '#1a1a6a', '#ff9ae0'], stages: [
-        { need: 14000, reward: { coins: 400 } },
-        { need: 15500, reward: { boosters: { show: 1, stageleft: 1 } } },
-        { need: 17000, reward: { coins: 800, packs: 2 } } ] },
+        { need: 15500, reward: { coins: 400 } },
+        { need: 17000, reward: { boosters: { show: 1, stageleft: 1 } } },
+        { need: 18500, reward: { coins: 800, packs: 2 } } ] },
       { name: 'Golden Sun', colors: ['#ffc21a', '#a04a00', '#ff4a8a'], stages: [
-        { need: 17000, reward: { coins: 600, boosters: { prism: 1 } } },
-        { need: 19000, reward: { boost: { powers: ['prism', 'show'], minutes: 30 } } },
-        { need: 21500, reward: { coins: 1500, gold: 1, packs: 2 } } ] },
+        { need: 18500, reward: { coins: 600, boosters: { prism: 1 } } },
+        { need: 21000, reward: { boost: { powers: ['prism', 'show'], minutes: 30 } } },
+        { need: 23500, reward: { coins: 1500, gold: 1, packs: 2 } } ] },
     ],
     grand: { coins: 5000, gold: 1, packs: 2, boost: { powers: ['prism', 'show', 'spot-h'], minutes: 60 } },
   },

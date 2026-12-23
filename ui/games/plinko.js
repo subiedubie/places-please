@@ -234,6 +234,9 @@ export function openPlinko(api) {
   let jiggle = 0;
   let closing = false;
   let staticLayer = null;
+  let net = 1; // how much of the spring net shows: 0..1
+  let netHit = 0; // a ball has just bounced on it: 1..0
+  let netX = TABLE.w / 2; // and where
 
   const L = {};
   // The sign on top, the dragon's head, the board, the team, then the note
@@ -559,6 +562,25 @@ export function openPlinko(api) {
         ctx.stroke();
       }
     }
+    // the spring net over the slots, while a ball that falls would bounce
+    const wantNet = falling.length ? (falling.some((f) => f.b.count < f.b.quota) ? 1 : 0) : 1;
+    net += (wantNet - net) * Math.min(1, dt * 8);
+    netHit = Math.max(0, netHit - dt * 3);
+    if (net > 0.02) {
+      const y = ty(TABLE.net.y);
+      const sag = Math.sin(netHit * Math.PI * 3) * netHit * 12 * L.s;
+      ctx.globalAlpha = net;
+      ctx.lineCap = 'round';
+      for (const [w, q] of [[7, LOOK.gold[2]], [4, LOOK.gold[0]]]) {
+        ctx.strokeStyle = q;
+        ctx.lineWidth = w * L.s;
+        ctx.beginPath();
+        ctx.moveTo(tx(5), y);
+        ctx.quadraticCurveTo(tx(netX), y + sag * 2, tx(TABLE.w - 5), y);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    }
     // bumpers
     for (const c of table.circles) {
       if (c.kind !== 'bumper') continue;
@@ -593,8 +615,9 @@ export function openPlinko(api) {
         if (m >= 10) rays(ctx, cx, ty(TABLE.h - 30), 90 * fl, t, `rgba(255,230,140,${0.35 * fl})`, 12);
       }
       const glowTen = m >= 10 ? 0.5 + 0.5 * Math.sin(t * 4) : 0;
-      const size = (m >= 10 ? 21 * Math.max(0.6, L.s) : Math.min(21, (x1 - x0) * 0.52)) * (1 + fl * 0.35 + glowTen * 0.06);
-      bigText(ctx, `×${m}`, cx, ty(TABLE.h - (m >= 10 ? 60 : 24)), size, '#fff', (SLOT_COLORS[m] || SLOT_COLORS[1])[1]);
+      // (every multiplier the same size; the x10 is sized to fit its slot)
+      const size = Math.min(24, (x1 - x0) * 0.52) * (1 + fl * 0.35 + glowTen * 0.06);
+      bigText(ctx, `×${m}`, cx, ty(TABLE.h - 26), size, '#fff', (SLOT_COLORS[m] || SLOT_COLORS[1])[1]);
     }
 
     // ---- the launcher ----
@@ -644,6 +667,11 @@ export function openPlinko(api) {
       while (f.acc >= TABLE.step && !f.b.done) {
         f.acc -= TABLE.step;
         for (const h of stepBall(f.b, table)) {
+          if (h.kind === 'net') {
+            netHit = 1; netX = h.x;
+            burst(fx, tx(h.x), ty(h.y), { n: 10, colors: ['#ffe070', '#fff'], speed: 140, size: 3, life: 0.4 });
+            continue;
+          }
           lit.set(h.id, 1);
           if (h.kind !== 'peg') {
             words.push({ text: `+${h.points}`, x: tx(h.x), y: ty(h.y) - 8, age: 0, size: h.points >= 50 ? 24 : h.points >= 25 ? 20 : 16, color: h.points >= 50 ? '#ffd23a' : '#fff', stroke: LOOK.outline, life: 0.9 });
@@ -652,6 +680,15 @@ export function openPlinko(api) {
             burst(fx, tx(h.x), ty(h.y), { n: 2, colors: ['#fff3a0'], speed: 60, size: 2, gravity: 0, life: 0.25 });
           }
         }
+      }
+      // it has had its hits: it shines while it drops into a slot
+      if (f.b.count >= f.b.quota) {
+        const r = TABLE.ball * L.s * 3;
+        const gl = ctx.createRadialGradient(tx(f.b.x), ty(f.b.y), 0, tx(f.b.x), ty(f.b.y), r);
+        gl.addColorStop(0, 'rgba(255,215,80,.9)');
+        gl.addColorStop(1, 'rgba(255,215,80,0)');
+        ctx.fillStyle = gl;
+        ctx.beginPath(); ctx.arc(tx(f.b.x), ty(f.b.y), r, 0, TAU); ctx.fill();
       }
       f.trail.push([tx(f.b.x), ty(f.b.y)]);
       if (f.trail.length > 6) f.trail.shift();

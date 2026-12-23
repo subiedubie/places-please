@@ -7,7 +7,10 @@
 // Tokens come from the plinko table. Every level you win pays balls (more
 // for harder levels). On the table you slide the launcher along the top
 // and let go: the ball falls through pegs and round bumpers (each hit adds
-// points) and lands in one of seven slots that multiply the points:
+// points). Every ball has its own number of hits, 4 to 12, drawn by chance:
+// a spring net throws it back up until it has had them, and after the last
+// one it drops past the bumpers. It lands in one of seven equal slots that
+// multiply the points:
 // 1x 2x 5x 10x 5x 2x 1x. Points x multiplier = tokens.
 //
 // Teammates: each one's gifts follow a schedule fixed by the seed when the
@@ -56,9 +59,13 @@ export const TABLE = {
   slotTop: 478, // the top of the slot dividers
   landY: 540, // a ball this low has landed
   maxSeconds: 14, // a ball still bouncing after this lands where it is
+  rows: [[110, [54, 138, 222, 306]], [190, [96, 180, 264]], [270, [54, 138, 222, 306]], [350, [96, 180, 264]]], // the bumpers: height, then places across
+  bumperBounce: 0.7, // share of its speed a ball keeps off a bumper
   bumperKick: 330, // extra speed a bumper throws the ball away with
   kickerKick: 200, // extra speed a side kicker throws it back in with
   drag: 0.12, // air: share of speed lost per second
+  hits: [4, 12], // every ball gets its own number of hits, drawn from this range
+  net: { y: 446, kick: 800, side: 170 }, // the spring net over the slots: it throws a ball back up until it has had its hits
   kickFade: 7, // seconds over which the bumpers' kick fades away
 };
 
@@ -71,13 +78,12 @@ export function tableOf(cfg) {
   const pts = cfg.points;
   const circles = []; // { x, y, r, kind: 'peg' | 'bumper' | 'cap', points, kick, e, id }
   const segs = []; // { ax, ay, bx, by, kind: 'wall' | 'kicker', kick, e, id }
-  // Ten big round bumpers, all worth the same, in three staggered rows
-  // (3, 4, 3) with open lanes between them: the ball is thrown from one to
+  // Fourteen big round bumpers, all worth the same, in four staggered rows
+  // (TABLE.rows) with open lanes between them: the ball is thrown from one to
   // the next and rattles around before it drops into a slot. No small pins.
   const bumpers = [];
-  const rowsAt = [[150, [80, 180, 280]], [245, [54, 138, 222, 306]], [340, [80, 180, 280]]];
-  for (const [y, xs] of rowsAt) for (const x of xs) bumpers.push({ x, y, r: 22, points: pts.bumper });
-  for (const b of bumpers) circles.push({ ...b, kind: 'bumper', kick: T.bumperKick, e: 0.7 });
+  for (const [y, xs] of T.rows) for (const x of xs) bumpers.push({ x, y, r: 22, points: pts.bumper });
+  for (const b of bumpers) circles.push({ ...b, kind: 'bumper', kick: T.bumperKick, e: T.bumperBounce });
   // Side walls, and kickers: slanted rails low on each side that throw the
   // ball back toward the middle.
   segs.push({ ax: 0, ay: 0, bx: T.w, by: 0, kind: 'wall', kick: 0, e: 0.3 });
@@ -124,6 +130,8 @@ export function newBall(x, ball, seed = 0) {
     vy: 0,
     age: 0,
     points: 0,
+    count: 0, // bumpers and kickers hit so far
+    quota: TABLE.hits[0] + Math.floor(rng(hash(seed, 'hits', ball))() * (TABLE.hits[1] - TABLE.hits[0] + 1)), // the hits it gets
     hits: {}, // obstacle id -> age of last hit (so one touch scores once)
     done: false,
     slot: -1,
@@ -131,7 +139,7 @@ export function newBall(x, ball, seed = 0) {
 }
 
 // Move a ball one physics step. Returns a list of what it hit this step:
-//   [{ kind, id, x, y, points }]   (kind 'peg' | 'bumper' | 'kicker')
+//   [{ kind, id, x, y, points }]   (kind 'peg' | 'bumper' | 'kicker' | 'net')
 // When it lands, b.done = true and b.slot is set.
 export function stepBall(b, table) {
   const T = TABLE;
@@ -164,12 +172,14 @@ export function stepBall(b, table) {
       const last = b.hits[o.id];
       if (o.points && (last === undefined || b.age - last > 0.12)) {
         b.points += o.points;
+        b.count++;
         out.push({ kind: o.kind, id: o.id, x: b.x, y: b.y, points: o.points });
       }
       b.hits[o.id] = b.age;
     }
   };
   for (const c of table.circles) {
+    if (c.points && b.count >= b.quota) continue; // it has had its hits: it drops past
     const dx = b.x - c.x;
     const dy = b.y - c.y;
     const rr = R + c.r;
@@ -185,6 +195,7 @@ export function stepBall(b, table) {
     hit(c, nx, ny);
   }
   for (const s of table.segs) {
+    if (s.points && b.count >= b.quota) continue;
     const ex = s.bx - s.ax;
     const ey = s.by - s.ay;
     const len2 = ex * ex + ey * ey;
@@ -206,6 +217,14 @@ export function stepBall(b, table) {
     b.x = px + nx * R;
     b.y = py + ny * R;
     hit(s, nx, ny);
+  }
+  // The spring net: a ball short of hits is thrown back up among the bumpers,
+  // to a side that depends only on where it fell (so paths still repeat).
+  if (b.vy > 0 && b.y + R >= T.net.y && b.y < T.slotTop && b.count < b.quota) {
+    b.y = T.net.y - R;
+    b.vy = -T.net.kick;
+    b.vx = Math.sin(b.x * 12.9898 + b.count * 4.1) * T.net.side;
+    out.push({ kind: 'net', id: -1, x: b.x, y: b.y, points: 0 });
   }
   // Never leave the table sideways.
   b.x = Math.max(R, Math.min(T.w - R, b.x));

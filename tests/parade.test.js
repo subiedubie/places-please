@@ -13,7 +13,7 @@ const PROPOSED = {
   ballsPerWin: [1, 2, 3, 5],
   startBalls: 5,
   slots: [1, 2, 5, 10, 5, 2, 1],
-  slotWidths: [1.2, 1.05, 1, 0.42, 1, 1.05, 1.2],
+  slotWidths: [1, 1, 1, 1, 1, 1, 1],
   points: { bumper: 10, kicker: 5 },
   minPoints: 5,
   maxPoints: 500,
@@ -83,12 +83,13 @@ test('the same ball from the same spot always takes the same path', () => {
   assert.equal(one.slot, two.slot);
 });
 
-test('fair table: every ball lands, 10x is reachable but rare, and no spot is a sure thing', () => {
+test('fair table: every ball lands, 4 to 12 hits, 10x is reachable, and no spot is a sure thing', () => {
   const t = tableOf(cfg);
   const mid = t.slots.indexOf(10);
   const count = new Array(7).fill(0);
   let n = 0;
   let slow = 0;
+  const hits = new Set();
   let maxPts = 0;
   let worstSpot = 0;
   for (let x = TABLE.dropMin; x <= TABLE.dropMax; x += 4) {
@@ -96,6 +97,9 @@ test('fair table: every ball lands, 10x is reachable but rare, and no spot is a 
     for (let ball = 1; ball <= 60; ball++) {
       const r = simulate(cfg, x, ball, 2026);
       count[r.slot]++;
+      const b = newBall(x, ball, 2026);
+      while (!b.done) stepBall(b, t);
+      hits.add(b.count);
       n++;
       if (r.slot === mid) tens++;
       if (r.seconds >= TABLE.maxSeconds) slow++;
@@ -104,9 +108,10 @@ test('fair table: every ball lands, 10x is reachable but rare, and no spot is a 
     worstSpot = Math.max(worstSpot, tens / 60);
   }
   const share = count.map((c) => c / n);
-  assert.ok(share[mid] > 0.02 && share[mid] < 0.09, `10x share ${share[mid]}`);
+  assert.ok(share[mid] > 0.08 && share[mid] < 0.18, `10x share ${share[mid]}`);
   assert.ok(share.every((s) => s > 0.02), 'every slot can be reached');
-  assert.ok(worstSpot < 0.25, `best single spot hits 10x ${worstSpot}`);
+  assert.ok(worstSpot < 0.35, `best single spot hits 10x ${worstSpot}`);
+  assert.deepEqual([...hits].sort((a, b) => a - b), [4, 5, 6, 7, 8, 9, 10, 11, 12], 'every ball gets 4 to 12 hits');
   assert.ok(slow / n < 0.002, `stuck balls ${slow}/${n}`);
   assert.ok(maxPts <= cfg.maxPoints * 1.5);
 });
