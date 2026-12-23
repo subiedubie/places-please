@@ -162,26 +162,14 @@ body:has(#screen-level:not([hidden])) {
   #screen-level .booster { transition: none; }
 }
 
-/* (v61, on trial) the buttons that change the gems and the power-ups: they
-   hang under the bar at the left. */
+/* (v61, on trial) the button that changes the gems: it hangs under the bar
+   at the left. */
 #screen-level .hud-gems { position: absolute; left: 8px; top: calc(100% + 8px); }
-#screen-level .hud-gems.hud-powers { left: 64px; }
 #screen-level .hud-gems canvas { width: 34px; height: 34px; }
 #screen-level .hud-gems span {
   position: absolute; right: -7px; bottom: -6px; min-width: 20px; padding: 2px 5px 3px; border-radius: 11px;
   background: #c22a45; color: #fff; font: 14px/15px var(--game); border: 2px solid #fff;
 }
-.power-pick {
-  position: absolute; left: 6px; right: 6px; top: calc(100% + 62px); z-index: 20; padding: 10px;
-  max-height: calc(100dvh - 170px); overflow-y: auto;
-  background: #fffaf2; border: 3px solid var(--lv-gold); border-radius: 18px; box-shadow: 0 8px 22px rgba(60, 20, 30, .35);
-}
-.power-pick, #settings-powers { grid-template-columns: repeat(6, 1fr); gap: 8px 5px; }
-.power-pick:not([hidden]), #settings-powers { display: grid; }
-.power-row { display: grid; grid-column: span var(--n); grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 5px; padding: 3px; border-radius: 14px; background: rgba(200, 150, 60, .16); }
-.power-pick[hidden] { display: none; }
-#screen-level .power-choice, #settings-powers .btn { display: flex; font-size: 13px; white-space: nowrap; flex-direction: column; align-items: center; gap: 2px; padding: 5px 0 6px; min-width: 0; }
-.power-choice canvas { width: 40px; height: 40px; max-width: 100%; }
 #settings-gems { grid-template-columns: repeat(6, 1fr); gap: 5px; }
 #settings-gems .btn { padding-left: 0; padding-right: 0; min-width: 0; }
 

@@ -17,7 +17,7 @@ import { createScreens } from './screens.js';
 import { createEvents } from './events.js';
 import { createBoosterUi } from './boosters.js';
 import { createStage } from './stage.js'; // the PixiJS drawing of the board
-import { loadArt, drawArt, useGems, currentGems, GEM_CHOICES, usePower, currentPower, POWER_CHOICES } from './art.js';
+import { loadArt, drawArt, useGems, currentGems, GEM_CHOICES, usePower } from './art.js';
 import { drawPiece } from './render.js';
 import { createShopUi } from './shop.js';
 import { fx } from './fx.js';
@@ -628,63 +628,9 @@ async function pickGems(name) {
   else refit();
 }
 $('level-gems').onclick = () => pickGems(GEM_CHOICES[(GEM_CHOICES.indexOf(currentGems()) + 1) % GEM_CHOICES.length]);
-// THE THROWING STAR (on trial): the star button on the level screen opens a
-// small picker with every look of it; Settings lists them too.
-const POWER_BUTTONS = [ // piece, name in the save, title
-  ['under', 'star', 'Star'],
-];
-// Settled on 22 Dec. 2026: each uses the first look in its row (star A, bomb A,
+// The power-ups and boosters, settled on 22 Dec. 2026: each uses the first look in its row (star A, bomb A,
 // Missile 17, Magic Ball 22, drill 27, arrows 24 and 25, coin 28).
 const POWERS_SETTLED = ['under', 'show', 'spot', 'prism', 'drill', 'stageleft', 'trapdoor', 'coinflip'];
-function powerPicture(kind, look) { // look: a letter, or 'now' for the old one
-  const c = document.createElement('canvas');
-  c.width = c.height = 132;
-  drawArt(c.getContext('2d'), kind === 'spot' ? 'spot-h' : kind, 66, 66, 132, 132, look);
-  return c;
-}
-function powerRow(kind, id, title) {
-  return POWER_CHOICES[kind].map((name) => {
-    const x = document.createElement('button');
-    const said = name === 'now' ? 'Old' : name;
-    x.className = 'btn seg power-choice' + (name === currentPower(kind) ? ' on' : '');
-    x.setAttribute('aria-label', `${title} ${said}`);
-    x.append(powerPicture(kind, name), said);
-    x.onclick = () => pickPower(kind, id, name);
-    return x;
-  });
-}
-function showPowerButtons() {
-  const c = $('level-powers').querySelector('canvas');
-  const g = c.getContext('2d');
-  g.clearRect(0, 0, c.width, c.height);
-  drawArt(g, 'under', c.width / 2, c.height / 2, c.width, c.height);
-  const rows = () => POWER_BUTTONS.map(([kind, id, title]) => {
-    const row = document.createElement('div');
-    row.className = 'power-row';
-    row.style.setProperty('--n', Math.min(6, POWER_CHOICES[kind].length));
-    row.append(...powerRow(kind, id, title));
-    return row;
-  });
-  $('power-pick').replaceChildren(...rows());
-  $('settings-powers').replaceChildren(...rows());
-}
-async function pickPower(kind, id, name) {
-  session.setSetting(id, name);
-  await usePower(kind, name);
-  showPowerButtons();
-  if (!onLevel || !session.game) return;
-  boosters.refreshBar();
-  if (stage && layout) stage.repaint();
-  else refit();
-}
-function openPowerPick(open) {
-  $('power-pick').hidden = !open;
-  $('level-powers').setAttribute('aria-expanded', String(open));
-}
-$('level-powers').onclick = () => openPowerPick($('power-pick').hidden);
-document.addEventListener('pointerdown', (e) => { // a tap anywhere else closes it
-  if (!e.target.closest('#power-pick, #level-powers')) openPowerPick(false);
-}, true);
 $('autoshow-on').onclick = () => { session.setSetting('autoShow', true); ui.settings(session, ''); };
 $('autoshow-off').onclick = () => { session.setSetting('autoShow', false); ui.settings(session, ''); };
 
@@ -752,7 +698,6 @@ const stageReady = createStage(canvas, theme);
 await within(Promise.all([loadArt(), useGems(session.save.settings && session.save.settings.gems),
   ...POWERS_SETTLED.map((kind) => usePower(kind))]), 6000, false);
 showGemButtons();
-showPowerButtons();
 stage = await stageReady;
 goHome();
 eventUi.popNew();

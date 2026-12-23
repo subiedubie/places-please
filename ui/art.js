@@ -48,15 +48,12 @@ export function drawGemArt(ctx, color, cx, cy, size) {
   return true;
 }
 
-// ---- THE NEW POWER-UPS AND BOOSTERS (on trial): several looks for each,
-// switched with
-// the picker on the level screen or in Settings. 'now' = the
-// ones in atlas.webp. The picture is always fetched, since the
-// picker shows every look.
+// ---- THE POWER-UPS AND BOOSTERS: ui/main.js picks the look of each when the
+// game opens. 'now' = the older ones in atlas.webp.
 // One choice can cover two pictures: the Missile lying and standing, the Magic
 // Ball and its Super form.
 const POWER_GROUP = { 'spot-h': 'spot', 'spot-v': 'spot', 'prism-super': 'prism' };
-export const POWER_CHOICES = Object.fromEntries(Object.entries(POWER_SETS.names).map(([kind, names]) => [kind, [...names, 'now']]));
+const POWER_CHOICES = Object.fromEntries(Object.entries(POWER_SETS.names).map(([kind, names]) => [kind, [...names, 'now']]));
 const powerSet = Object.fromEntries(Object.keys(POWER_CHOICES).map((kind) => [kind, 'now'])); // under = Ninja Star, show = Grenade
 let powerSheet = null;
 let powerLoading = null;
@@ -92,7 +89,7 @@ export const hasArt = (name) => Boolean(sheet && FRAMES[name]);
 // Draw a picture centered at (cx, cy), w x h in size. False if there is none.
 // `look` (power-ups and boosters only): draw that look instead of the chosen one.
 export function drawArt(ctx, name, cx, cy, w, h, look) {
-  if (drawPowerArt(ctx, name, cx, cy, w, h, look)) return true; // (on trial) the new power-ups and boosters
+  if (drawPowerArt(ctx, name, cx, cy, w, h, look)) return true; // the power-ups and boosters
   if (!hasArt(name)) return false;
   const [x, y, fw, fh] = FRAMES[name];
   ctx.imageSmoothingEnabled = true;
