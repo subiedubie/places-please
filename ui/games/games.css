@@ -259,6 +259,7 @@
 }
 .mg-painted .mg-foot .btn { pointer-events: auto; }
 .mg-painted .mg-note { color: #fff3d6; font-size: 18px; text-shadow: 0 0 4px #3a1206, 0 2px 0 #3a1206, 0 0 10px #3a1206; }
+.mg-pale .mg-note { color: #7a1830; text-shadow: 0 0 3px #fff6e2, 0 0 6px #fff6e2, 0 0 10px #fff6e2; } /* (over a pale scene) */
 .mg-painted .mg-foot .btn.primary {
   width: 216px; height: 70px; padding: 0 0 3px; border: 0; border-radius: 0; color: #fff; font-size: 26px;
   background: url(../../art/button-green.webp) center / 100% 100% no-repeat; box-shadow: none;
