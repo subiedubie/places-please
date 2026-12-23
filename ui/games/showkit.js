@@ -154,6 +154,24 @@ export function drawReward(ctx, reward, x, y, size = 20, align = 'center', max =
   return total;
 }
 
+// The same on a cream tag with a gold edge. `right` = it never reaches past here.
+export function prizeTag(ctx, reward, x, y, size, faded = false, max = 2, right = Infinity) {
+  ctx.save();
+  if (faded) ctx.globalAlpha *= 0.6;
+  // measured by drawing it out of sight first
+  const w = drawReward(ctx, reward, -9999, y, size, 'center', max) + size * 0.9;
+  const h = size * 1.5;
+  x = Math.min(x, right - w / 2);
+  const box = (d, fill) => { ctx.fillStyle = fill; rr(ctx, x - w / 2 + d, y - h / 2 + d, w - 2 * d, h - 2 * d, h / 2 - d); ctx.fill(); };
+  ctx.translate(0, 2); box(0, '#8a5a14'); ctx.translate(0, -2);
+  box(0, '#f0c05a');
+  const f = ctx.createLinearGradient(0, y - h / 2, 0, y + h / 2);
+  f.addColorStop(0, '#fffaf0'); f.addColorStop(1, '#f6dfb4');
+  box(2, f);
+  drawReward(ctx, reward, x, y, size, 'center', max);
+  ctx.restore();
+}
+
 export function powerIcon(ctx, kind, x, y, s) {
   const k = kind === 'spot' ? 'spot-h' : kind;
   try {

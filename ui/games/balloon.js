@@ -12,7 +12,7 @@
 // The pictures are made by tools/art/pack_balloon.py.
 import { addPicture } from '../eventicons.js';
 import { openGame, bigText, burst, sparks, floaters, rays, rr, ease, clamp01, lerp, TAU } from './kit.js';
-import { emoji, clockText, drawReward, seenNote, footer } from './showkit.js';
+import { emoji, clockText, seenNote, footer, prizeTag } from './showkit.js';
 import { PAINT, loadPics, pieces, signBox, fitText, signBar } from './painted.js';
 import { BALLOON_ART as A } from '../../art/balloon.js';
 
@@ -35,7 +35,7 @@ const STEP_W = 132;         // a step's width
 const POP_COLORS = { round: ['#ff4a4a', '#ffd23a', '#3a9aff'], heart: ['#ff7ac0', '#ff8a2a', '#2ad0c0'], stripe: ['#e84a4a', '#3ab05a', '#8a6ad0'] };
 const LOOK = {
   before: '#8fd0f8', string: '#fffaf0', stringEdge: 'rgba(120,80,40,.55)', rope: ['#8a5a2a', '#e0b070'],
-  tag: ['#fffaf0', '#f6dfb4'], gold: '#f0c05a', goldEdge: '#8a5a14',
+  goldEdge: '#8a5a14',
   num: PAINT.token, numPassed: ['#4ac06a', '#1f8a3e'], glow: '255,240,170',
 };
 const COLORS = [['#ff3a5a', '#a0102c'], ['#3a8bff', '#1a4aa0'], ['#ffb21a', '#a06000'], ['#18c060', '#087a3a'], ['#a64bff', '#5a1aa0']]; // the badge's balloons
@@ -224,23 +224,6 @@ export function openBalloon(api) {
     chip();
   }
 
-  // A cream tag with a gold edge and the prize on it.
-  function tag(ctx, reward, x, y, size, faded, max = 2) {
-    ctx.save();
-    if (faded) ctx.globalAlpha *= 0.6;
-    // measured by drawing it out of sight first
-    const w = drawReward(ctx, reward, -9999, y, size, 'center', max) + size * 0.9;
-    const h = size * 1.5;
-    x = Math.min(x, L.cx + Math.min(g.w / 2, L.w * 0.56) - 6 - w / 2);
-    ctx.fillStyle = LOOK.goldEdge; rr(ctx, x - w / 2, y - h / 2 + 2, w, h, h / 2); ctx.fill();
-    ctx.fillStyle = LOOK.gold; rr(ctx, x - w / 2, y - h / 2, w, h, h / 2); ctx.fill();
-    const f = ctx.createLinearGradient(0, y - h / 2, 0, y + h / 2);
-    f.addColorStop(0, LOOK.tag[0]); f.addColorStop(1, LOOK.tag[1]);
-    ctx.fillStyle = f; rr(ctx, x - w / 2 + 2, y - h / 2 + 2, w - 4, h - 4, h / 2 - 2); ctx.fill();
-    drawReward(ctx, reward, x, y, size, 'center', max);
-    ctx.restore();
-  }
-
   function disc(ctx, x, y, r, passed, text) {
     ctx.fillStyle = LOOK.goldEdge; ctx.beginPath(); ctx.arc(x, y + 2, r + 2.5, 0, TAU); ctx.fill();
     ctx.fillStyle = PAINT.rim; ctx.beginPath(); ctx.arc(x, y, r + 2.5, 0, TAU); ctx.fill();
@@ -338,7 +321,7 @@ export function openBalloon(api) {
         disc(ctx, x - w * 0.42, y + 8 * u + drift, 14 * u, passed, String(c));
       }
       const reward = c === G.stepCount ? G.grand : steps[c - 1] && steps[c - 1].reward;
-      if (reward) tag(ctx, reward, x, tagY, (c === G.stepCount ? 17 : 21) * Math.max(0.8, u), passed, top ? 3 : 2); // (the grand prize is a long one)
+      if (reward) prizeTag(ctx, reward, x, tagY, (c === G.stepCount ? 17 : 21) * Math.max(0.8, u), passed, top ? 3 : 2, L.cx + Math.min(g.w / 2, L.w * 0.56) - 6); // (the grand prize is a long one)
     }
 
     // ---- the riders and their balloons ----
