@@ -2,6 +2,7 @@
 // album prizes paid once into the tray, a new album each month.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { createAlbum } from '../meta/album.js';
 import { createRewards } from '../meta/rewards.js';
 import { defaultSave } from '../meta/save.js';
@@ -238,6 +239,23 @@ test('an album from before v53 starts with points for the extra copies it alread
   assert.equal(album.view(NOV).points, 2 * 1 + 5);
 });
 
+// (v83) Changing a collection's sets keeps the cards a player has in it.
+test('a save on the second collection shows its cards in the painted sets', () => {
+  const save = defaultSave();
+  const album = createAlbum(() => save, createRewards(() => save));
+  const now = new Date(2026, 11, 22).getTime();
+  album.view(now);
+  Object.assign(save.album, { edition: 1, owned: { '2-0': 2, '4-8': 1 } });
+  const v = album.view(now);
+  assert.equal(v.title, 'The Summer Tour');
+  assert.equal(v.owned, 2);
+  assert.equal(v.sets[2].cards[0].count, 2);
+  assert.ok(v.sets[4].cards[8].owned);
+  assert.ok(COLLECTIONS.every((x) => x.sets.every((y) => existsSync(new URL(`../art/cards/${y.art}.webp`, import.meta.url)))));
+  assert.equal(v.sets[2].name, 'The Beekeeper Waltz');
+  assert.equal(v.sets[2].cards[0].name, 'Pollen Picker');
+});
+
 // (v63) Collections follow one another.
 test('every collection is 9 plays of 9 differently named cards', () => {
   const names = new Set();
@@ -247,6 +265,8 @@ test('every collection is 9 plays of 9 differently named cards', () => {
     for (const s of c.sets) {
       assert.equal(s.cards.length, 9, s.name);
       assert.equal(s.stars.length, 9);
+      // (v83) a `painted` collection shows the first one's sets again
+      if (c !== COLLECTIONS[0] && ALBUM.sets.some((x) => x.name === s.name)) continue;
       for (const x of [s.name, ...s.cards]) { names.add(x); n++; }
     }
   }

@@ -4,7 +4,7 @@
 // To publish an update:
 //   1. run `node tools/update-sw-list.js` (rewrites the list below)
 //   2. raise the version number in CACHE (v1 -> v2 -> ...)
-const CACHE = 'places-please-v82';
+const CACHE = 'places-please-v83';
 // The theaters behind the levels and the painted card sets are kept as they are first seen, not all at
 // the start, and stay through updates. Raise the number if a picture changes.
 const THEATERS = 'pp-theaters-2';
@@ -32,6 +32,7 @@ const FILES = [
   './art/dig-mole.webp',
   './art/dig.js',
   './art/dig.webp',
+  './art/faces.webp',
   './art/finish-lost.webp',
   './art/finish-won.webp',
   './art/firewalk-bg.webp',
@@ -173,6 +174,7 @@ const FILES = [
   './ui/eventicons.js',
   './ui/events.css',
   './ui/events.js',
+  './ui/faces.js',
   './ui/fancy.css',
   './ui/finish.css',
   './ui/fly.js',
@@ -218,6 +220,7 @@ const FILES = [
   './ui/main.js',
   './ui/render.js',
   './ui/screens.js',
+  './ui/sheets.css',
   './ui/shop.css',
   './ui/shop.js',
   './ui/stage.js',

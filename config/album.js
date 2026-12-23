@@ -79,14 +79,14 @@ export const ALBUM = {
       cards: ['Apricot Rose', 'Blush Rose', 'Crimson Rose', 'Butter Yellow Rose', 'White Rose', 'Coral Rose', 'Lilac Rose', 'Climbing Roses', 'The Rose Bouquet'],
     },
     {
-      name: 'Moon Over the Orchard', icon: '🌕', c: ['#6a6ad8', '#1a1a6a'],
+      name: 'Dogs', art: 'dogs', icon: '🐕', c: ['#c88a4a', '#5a2e10'],
       stars: [1, 1, 2, 2, 2, 3, 3, 4, 4],
-      cards: ['Picking Ladder', 'Bushel Basket', 'Cider Press', 'Paper Moon', 'The Scarecrow\'s Waltz', 'Harvest Supper', 'Lantern in the Branches', 'The Proposal', 'First Frost'],
+      cards: ['Weimaraner', 'Goldendoodle', 'Doberman', 'German Shepherd', 'Irish Setter', 'Bernese', 'Golden Retriever', 'Husky', 'Vizsla'],
     },
     {
-      name: 'The Understudy Goes On', icon: '🎭', c: ['#e04a7a', '#7a0a34'],
+      name: 'Monuments of the World', art: 'world', icon: '🗼', c: ['#5aa0d0', '#1a3a6a'],
       stars: [1, 1, 2, 2, 3, 3, 3, 4, 5],
-      cards: ['Half-Hour Call', 'Borrowed Costume', 'The Prompt Corner', 'Greasepaint', 'Stage Fright', 'The Missed Cue', 'Flowers at the Stage Door', 'Standing Ovation', 'Name in Lights'],
+      cards: ['Eiffel Tower', 'Pyramids', 'Great Wall', 'Angkor Wat', 'Machu Picchu', 'Colosseum', 'Big Ben', 'Himeji Castle', 'Taj Mahal'],
     },
     {
       name: 'Wild Animals', art: 'wild', icon: '🐯', c: ['#e8903a', '#7a3408'],
@@ -107,7 +107,11 @@ export const ALBUM = {
 };
 
 // Every collection in turn: [{ title, sets }], stars filled in from the first.
+// A collection in config/collections.js with `painted: true` shows the nine
+// painted sets above under its own title; `swap` puts another set in a
+// place (0 is the first). A player keeps the cards they have
+// in it: a card belongs to its place (set and number), not to its name.
 export const COLLECTIONS = [
   { title: ALBUM.firstTitle, sets: ALBUM.sets },
-  ...MORE_COLLECTIONS.map((c) => ({ title: c.title, sets: c.sets.map((s, i) => ({ stars: ALBUM.sets[i].stars, ...s })) })),
+  ...MORE_COLLECTIONS.map((c) => ({ title: c.title, sets: (c.painted ? ALBUM.sets.map((s, i) => c.swap?.[i] || s) : c.sets).map((s, i) => ({ stars: ALBUM.sets[i].stars, ...s })) })),
 ];

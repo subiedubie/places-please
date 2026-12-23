@@ -27,6 +27,7 @@ import { COLLECTIONS } from '../config/album.js';
 import { GAMES, useRewardChips } from './games/index.js'; // the side games' own play screens
 import { runShows } from './games/autoshow.js'; // after a level: the side games that moved
 import { pickShows, showsFor, waitingShows } from '../meta/autoshow.js';
+import { loadFaces } from './faces.js'; // the painted animals
 import { openPacks, drawCard, drawCardBack, SET_LOOK, drawFramed } from './games/packs.js'; // opening card packs
 import { loadCards, drawCover } from './cards.js'; // the painted Playbill cards
 
@@ -39,7 +40,7 @@ const TEXT = {
   rewards: 'Rewards',
   album: 'Playbill',
   trayEmpty: 'No rewards waiting. Prizes you win appear here until you claim them.',
-  trayNote: 'Nothing is claimed for you. A timed reward starts its clock when you claim it.',
+  trayNote: 'A timed reward starts its clock when you claim it, so claim those one by one.',
   newRewards: 'New rewards in your tray',
   openTray: 'Open rewards',
   boost: 'Free starting power-ups',
@@ -1182,32 +1183,51 @@ export function createEvents(session, onChange) {
   }
 
   // ---- The rewards tray ----
+  // The top of a sheet: a painted picture on a crimson stage, a title, a line.
+  function stageTop(pic, title, line) {
+    const top = h('div', 'st-top');
+    top.append(h('span', 'st-glow'), pic, h('h2', 'st-title', title));
+    if (line) top.appendChild(h('p', 'st-line', line));
+    return top;
+  }
   function openTray() {
+    // Claim these rewards; every pack in them opens in one go.
+    const claimAll = (items) => {
+      const packs = [];
+      for (const item of items) {
+        const got = safe(() => session.rewards?.claim?.(item.id, now()), null);
+        if (got && got.packs) packs.push(...got.packs);
+      }
+      changed();
+      if (packs.length) openPacks(packs, changed);
+    };
     openSheet({
+      cls: 'album-sheet tray-sheet',
       render(body, t) {
         const items = getTray(t);
-        if (!items.length) {
-          body.appendChild(h('p', 'note ev-empty', TEXT.trayEmpty));
-          return TEXT.rewards;
+        const n = items.length;
+        body.appendChild(stageTop(h('span', 'st-pic st-chest'), n ? `${num(n)} ${n === 1 ? 'reward' : 'rewards'} for you` : 'All claimed', n ? '' : TEXT.trayEmpty));
+        // Those with a clock are left out of Claim all: it would start them.
+        const calm = items.filter((i) => !(i.reward && (i.reward.boost || i.reward.lives)));
+        if (calm.length > 1) {
+          const all = h('button', 'st-go', calm.length === n ? 'Claim all' : `Claim ${num(calm.length)} at once`);
+          all.type = 'button';
+          all.onclick = () => claimAll(calm);
+          body.appendChild(all);
         }
-        body.appendChild(artPic('chest-open', 96));
-        body.appendChild(h('p', 'note', TEXT.trayNote));
+        if (calm.length < n) body.appendChild(h('p', 'pb-note st-under', TEXT.trayNote));
         for (const item of items) {
-          const card = h('div', 'card ev-tray-item');
-          const text = h('div', 'ev-tray-main');
-          text.appendChild(h('div', 'ev-item-title', item.title || 'Reward'));
-          if (item.from) text.appendChild(h('div', 'ev-item-sub', 'From ' + item.from));
-          text.appendChild(renderReward(item.reward, 24));
+          const card = h('div', 'st-ticket');
+          const text = h('div', 'st-ticket-main');
+          text.appendChild(h('div', 'st-ticket-title', item.title || 'Reward'));
+          if (item.from) text.appendChild(h('div', 'st-ticket-from', item.from));
+          text.appendChild(renderReward(item.reward, 26));
           if (item.expiresAt !== null && item.expiresAt !== undefined) {
             text.appendChild(countdown(item.expiresAt, 'Expires in ', 'ev-time ev-expire'));
           }
-          const claim = h('button', 'btn primary ev-claim', 'Claim');
+          const claim = h('button', 'st-claim', 'Claim');
           claim.type = 'button';
-          claim.onclick = () => {
-            const got = safe(() => session.rewards?.claim?.(item.id, now()), null);
-            changed();
-            if (got && got.packs && got.packs.length) openPacks(got.packs, changed);
-          };
+          claim.onclick = () => claimAll([item]);
           card.append(text, claim);
           body.appendChild(card);
         }
@@ -1221,24 +1241,17 @@ export function createEvents(session, onChange) {
   const getTeam = (t) => safe(() => session.team?.view?.(t), null);
   const getAsks = (t) => safe(() => session.team?.requests?.(t), []) || [];
 
-  function heartsRow(lv) {
-    const row = h('div', 'ev-hearts');
-    for (let i = 0; i < Math.max(lv.max, lv.have); i++) row.appendChild(h('span', 'ev-heart' + (i < lv.have ? ' full' : ''), '♥'));
-    return row;
-  }
-
   function openLives() {
     openSheet({
-      cls: 'lives-sheet',
+      cls: 'album-sheet lives-sheet',
       render(body, t) {
         const lv = getLives(t);
         if (!lv) return 'Lives';
-        const top = h('div', 'ev-top ev-lives-top');
-        top.appendChild(heartsRow(lv));
-        if (lv.unlimited > 0) top.appendChild(countdown(t + lv.unlimited, 'Unlimited lives for ', 'ev-time strong'));
-        else if (lv.nextIn > 0) top.appendChild(countdown(t + lv.nextIn, 'Next life in ', 'ev-time strong'));
-        else top.appendChild(h('p', 'note', 'Your lives are full.'));
-        if (lv.incoming > 0) top.appendChild(h('p', 'note', `${lv.incoming} on the way from your company.`));
+        const top = stageTop(eventIcon({ id: 'lives', type: 'lives' }, 112), lv.unlimited > 0 ? 'Unlimited lives' : `${num(lv.have)} of ${num(lv.max)} lives`);
+        if (lv.unlimited > 0) top.appendChild(countdown(t + lv.unlimited, 'For ', 'st-line'));
+        else if (lv.nextIn > 0) top.appendChild(countdown(t + lv.nextIn, 'Next life in ', 'st-line'));
+        else top.appendChild(h('p', 'st-line', 'Your lives are full.'));
+        if (lv.incoming > 0) top.appendChild(h('p', 'st-line', `${lv.incoming} on the way from your company.`));
         body.appendChild(top);
 
         const ask = h('div', 'card');
@@ -1246,7 +1259,7 @@ export function createEvents(session, onChange) {
         const next = safe(() => session.team?.nextLifeAsk?.(t), 0) || 0;
         if (next > t) ask.appendChild(countdown(next, 'You can ask again in ', 'ev-time'));
         else {
-          const b = h('button', 'btn primary', 'Ask for lives');
+          const b = h('button', 'st-go', 'Ask for lives');
           b.type = 'button';
           b.onclick = () => { if (safe(() => session.lives.ask(now()), false)) floatBeside(b, 'Asked!'); changed(); };
           ask.appendChild(b);
@@ -1255,7 +1268,7 @@ export function createEvents(session, onChange) {
 
         const buy = h('div', 'card');
         buy.appendChild(h('div', 'label', 'Refill'));
-        const b2 = h('button', 'btn', `Fill up for ${num(lv.refillCost)} coins`);
+        const b2 = h('button', 'st-go gold', `Fill up for ${num(lv.refillCost)} coins`);
         b2.type = 'button';
         b2.disabled = lv.have >= lv.max || (session.save.coins || 0) < lv.refillCost;
         b2.onclick = () => { safe(() => session.lives.refill(now()), false); changed(); };
@@ -1268,92 +1281,85 @@ export function createEvents(session, onChange) {
 
   function openTeam() {
     openSheet({
-      cls: 'team-sheet',
+      cls: 'album-sheet team-sheet',
       render(body, t) {
         const team = getTeam(t);
         if (!team) return 'Your company';
-        const top = h('div', 'ev-top');
-        top.appendChild(h('h2', 'ev-hero-title', team.name));
-        top.appendChild(h('p', 'note', `${team.size} members · you helped ${team.helps} ${team.helps === 1 ? 'time' : 'times'} this week`));
-        body.appendChild(top);
+        // You, large, in your frame; then the company's name.
+        body.appendChild(stageTop(youPic(team.avatar, team.frame, 124, 'You'), team.name,
+          `${team.size} members. You helped ${team.helps} ${team.helps === 1 ? 'time' : 'times'} this week.`));
 
-        // Your avatar (shown in the Fire Walk and on the team list).
-        const av = h('div', 'card');
-        av.appendChild(h('div', 'label', 'Your avatar'));
-        const row = h('div', 'ev-avatars');
-        for (const name of Object.keys(AVATAR)) {
-          const b = h('button', 'ev-avatar-btn' + (team.avatar === name ? ' on' : ''), AVATAR[name]);
-          b.type = 'button';
-          b.setAttribute('aria-label', name);
-          b.onclick = () => { safe(() => session.team.setAvatar(name, now()), null); changed(); };
-          row.appendChild(b);
-        }
-        av.appendChild(row);
-        body.appendChild(av);
-
-        // (v52) Your frame: one for each play you have finished in the album.
-        const fr = h('div', 'card ev-frames');
-        fr.appendChild(h('div', 'label', 'Your frame'));
-        const me = h('div', 'ev-frame-you');
-        me.appendChild(youPic(team.avatar, team.frame, 96, 'You'));
-        fr.appendChild(me);
-        const earned = list(team.frames);
-        fr.appendChild(h('p', 'note', earned.length
-          ? 'Tap a frame to wear it. Finish more sets in the Playbill album to earn more.'
-          : 'Finish a set in the Playbill album (all nine cards) to earn its frame.'));
-        const frow = h('div', 'ev-avatars ev-frame-row');
-        const plays = COLLECTIONS.flatMap((c) => c.sets.map((x) => x.name));
-        const open = new Set(list(safe(() => getAlbum(t)?.sets, [])).map((x) => x.look));
-        const none = h('button', 'ev-avatar-btn ev-frame-btn' + (team.frame === null || team.frame === undefined ? ' on' : ''));
-        none.type = 'button';
-        none.setAttribute('aria-label', 'No frame');
-        none.appendChild(youPic(team.avatar, null, 52));
-        none.onclick = () => { safe(() => session.team.setFrame(null, now()), null); changed(); };
-        frow.appendChild(none);
-        for (let k = 0; k < SET_LOOK.length; k++) {
-          const got = earned.includes(k);
-          if (!got && !open.has(k)) continue; // (a collection not open now)
-          const b = h('button', 'ev-avatar-btn ev-frame-btn' + (team.frame === k ? ' on' : '') + (got ? '' : ' locked'));
-          b.type = 'button';
-          b.setAttribute('aria-label', (plays[k] || `Set ${k + 1}`) + (got ? '' : ', not earned yet'));
-          b.appendChild(youPic(team.avatar, k, 52, '', !got));
-          if (got) b.onclick = () => { safe(() => session.team.setFrame(k, now()), null); changed(); };
-          else b.onclick = () => floatBeside(b, `Finish ${plays[k] || 'this set'}`);
-          frow.appendChild(b);
-        }
-        fr.appendChild(frow);
-        body.appendChild(fr);
-
-        // Castmates asking for lives (cards are asked for in the album).
+        // Castmates asking for lives (cards are asked for in the Playbill).
         const asks = getAsks(t).filter((q) => q.kind === 'life');
-        const help = h('div', 'card');
-        help.appendChild(h('div', 'label', 'Castmates who need a life'));
-        if (!asks.length) help.appendChild(h('p', 'note', 'Nobody needs one right now.'));
+        body.appendChild(h('div', 'pb-h', 'Who needs a life'));
+        if (!asks.length) body.appendChild(h('p', 'pb-note', 'Nobody needs one right now.'));
         for (const q of asks.slice(0, 8)) {
-          const r = h('div', 'ev-askrow');
-          r.appendChild(h('span', 'ev-avatar', AVATAR[q.member.avatar] || '🎭'));
-          const w = h('div', 'ev-askwords');
-          w.appendChild(h('div', 'ev-item-title', q.member.name));
-          w.appendChild(h('div', 'ev-item-sub', `Level ${num(q.member.level)} · needs a life`));
+          const r = h('div', 'st-ticket st-ask');
+          r.appendChild(youPic(q.member.avatar, null, 54));
+          const w = h('div', 'st-ticket-main');
+          w.appendChild(h('div', 'st-ticket-title', q.member.name));
+          w.appendChild(h('div', 'st-ticket-from', `Level ${num(q.member.level)}`));
           r.appendChild(w);
-          r.appendChild(h('span', 'ev-heart full', '♥'));
-          const b = h('button', 'btn primary', 'Help');
+          const b = h('button', 'st-claim', 'Help');
           b.type = 'button';
           b.onclick = () => {
             if (safe(() => session.team.helped(q.id, now()), false)) floatBeside(b, 'Sent! +20 coins');
             changed();
           };
           r.appendChild(b);
-          help.appendChild(r);
+          body.appendChild(r);
         }
-        body.appendChild(help);
 
-        const members = h('div', 'card');
-        members.appendChild(h('div', 'label', 'Members'));
+        // Your animal (shown in the Fire Walk and on the members' list).
+        body.appendChild(h('div', 'pb-h', 'Your animal'));
+        const row = h('div', 'st-picks');
+        for (const name of Object.keys(AVATAR)) {
+          const b = h('button', 'st-pick' + (team.avatar === name ? ' on' : ''));
+          b.type = 'button';
+          b.setAttribute('aria-label', name);
+          b.appendChild(youPic(name, null, 66));
+          b.onclick = () => { safe(() => session.team.setAvatar(name, now()), null); changed(); };
+          row.appendChild(b);
+        }
+        body.appendChild(row);
+
+        // (v52) Your frame: one for each set you have finished in the Playbill.
+        body.appendChild(h('div', 'pb-h', 'Your frame'));
+        const earned = list(team.frames);
+        body.appendChild(h('p', 'pb-note', earned.length ? 'Tap a frame to wear it.' : 'Finish a Playbill set to win its frame.'));
+        const frow = h('div', 'st-picks');
+        const plays = COLLECTIONS.flatMap((c) => c.sets.map((x) => x.name));
+        const open = new Set(list(safe(() => getAlbum(t)?.sets, [])).map((x) => x.look));
+        const none = h('button', 'st-pick' + (team.frame === null || team.frame === undefined ? ' on' : ''));
+        none.type = 'button';
+        none.setAttribute('aria-label', 'No frame');
+        none.appendChild(youPic(team.avatar, null, 66));
+        none.onclick = () => { safe(() => session.team.setFrame(null, now()), null); changed(); };
+        frow.appendChild(none);
+        for (let k = 0; k < SET_LOOK.length; k++) {
+          const got = earned.includes(k);
+          if (!got && !open.has(k)) continue; // (a collection not open now)
+          const b = h('button', 'st-pick' + (team.frame === k ? ' on' : '') + (got ? '' : ' locked'));
+          b.type = 'button';
+          b.setAttribute('aria-label', (plays[k] || `Set ${k + 1}`) + (got ? '' : ', not earned yet'));
+          if (got) {
+            b.appendChild(youPic(team.avatar, k, 66));
+            b.onclick = () => { safe(() => session.team.setFrame(k, now()), null); changed(); };
+          } else { // the set it belongs to, behind a padlock
+            b.append(playPic(SET_LOOK[k]), h('span', 'st-lock'));
+            b.onclick = () => floatBeside(b, `Finish ${plays[k] || 'this set'}`);
+          }
+          frow.appendChild(b);
+        }
+        body.appendChild(frow);
+
+        body.appendChild(h('div', 'pb-h', 'Members'));
+        const members = h('div', 'st-members');
         const sorted = list(team.members).slice().sort((a, b) => b.level - a.level);
         sorted.forEach((m, i) => {
-          const r = h('div', 'ev-memrow');
-          r.append(h('span', 'ev-mem-place', String(i + 1)), h('span', 'ev-avatar small', AVATAR[m.avatar] || '🎭'), h('span', 'ev-mem-name', m.name), h('span', 'ev-mem-level', `Level ${num(m.level)}`));
+          const r = h('div', 'st-member');
+          r.append(i < 3 ? artPic('medal-' + (i + 1), 34, ordinal(i + 1)) : h('span', 'st-place', String(i + 1)),
+            youPic(m.avatar, null, 42), h('span', 'st-name', m.name), h('span', 'st-level', `Level ${num(m.level)}`));
           members.appendChild(r);
         });
         body.appendChild(members);
@@ -1408,8 +1414,18 @@ export function createEvents(session, onChange) {
   }
   const AVATAR = { piggy: '🐷', cat: '🐱', fox: '🦊', owl: '🦉', bunny: '🐰', bear: '🐻', frog: '🐸', panda: '🐼' };
   // (v52) your icon in a frame (set number, or null for none), as a canvas.
+  // It is drawn again when a picture still on its way arrives.
   function youPic(avatar, frame, px, label = '', locked = false) {
-    return icon(px, (ctx, s) => drawFramed(ctx, AVATAR[avatar] || '🎭', frame, s / 2, s / 2, s / 2 - 1, locked), label);
+    const paint = (ctx, s) => {
+      ctx.clearRect(0, 0, s, s);
+      drawFramed(ctx, AVATAR[avatar] || '🎭', frame, s / 2, s / 2, s / 2 - 1, locked);
+    };
+    const c = icon(px, paint, label);
+    const again = () => { const ctx = c.getContext('2d'); if (ctx) paint(ctx, px); };
+    if (!loadFaces()) loadFaces(again);
+    const look = frame !== null && frame !== undefined ? SET_LOOK[frame % SET_LOOK.length] : null;
+    if (look && look.art && !loadCards(look.art)) loadCards(look.art, again);
+    return c;
   }
 
   // (v53) CARD POINTS: extra copies add their stars; 500 opens a sure pack.

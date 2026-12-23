@@ -5,7 +5,8 @@
 //   openPacks([{ gold, cards: [{ set, setIndex, name, stars, gold, isNew, count, setHave }] }])
 import { openGame, bigText, burst, sparks, rays, backdrop, rr, ease, clamp01, lerp, TAU, GAME_FONT, HOUSE, plaque } from './kit.js';
 import { COLLECTIONS } from '../../config/album.js';
-import { drawPainted, drawCommon, loadCards } from '../cards.js';
+import { drawPainted, drawCommon, loadCards, drawCover } from '../cards.js';
+import { drawFace } from '../faces.js';
 
 // (v59) THE PLAYBILL SCREEN'S COLORS: the light house page with a blush of
 // theatre rose; rose and gold light behind the pack. Change them here.
@@ -36,7 +37,7 @@ export function drawCard(ctx, card, x, y, w, h, t = 0) {
   if (look.art) {
     const k = look.names.indexOf(card.name);
     if (k >= 0 && drawPainted(ctx, look.art, k, card, x, y, w, h)) {
-      if (card.gold) shine(ctx, x + w * 0.04, y + h * 0.06, w * 0.92, h * 0.88, t);
+      if (card.gold && t) shine(ctx, x + w * 0.04, y + h * 0.06, w * 0.92, h * 0.88, t);
       return;
     }
   }
@@ -434,7 +435,7 @@ export function drawFramed(ctx, face, set, cx, cy, r, locked = false) {
   ctx.textBaseline = 'middle';
   if (locked) ctx.globalAlpha = 0.35;
   ctx.font = `${Math.round(inner * 1.25)}px system-ui, "Apple Color Emoji", sans-serif`;
-  ctx.fillText(face, cx, cy + inner * 0.08);
+  if (!drawFace(ctx, face, cx, cy, inner)) ctx.fillText(face, cx, cy + inner * 0.08);
   ctx.globalAlpha = 1;
   if (has) {
     // the play's emblem on a gold medallion at the bottom
@@ -448,7 +449,15 @@ export function drawFramed(ctx, face, set, cx, cy, r, locked = false) {
     ctx.fill();
     ctx.stroke();
     ctx.font = `${Math.round(mr * 1.2)}px system-ui, "Apple Color Emoji", sans-serif`;
-    ctx.fillText(look.icon, cx, my + mr * 0.08);
+    if (look.art && loadCards(look.art)) { // a painted set: a piece of its gold card
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, my, mr * 0.86, 0, TAU);
+      ctx.clip();
+      ctx.translate(cx - mr, my - mr);
+      drawCover(ctx, look.art, 8, mr * 2, mr * 2);
+      ctx.restore();
+    } else ctx.fillText(look.icon, cx, my + mr * 0.08);
   }
   if (locked) {
     ctx.fillStyle = 'rgba(40,20,70,.55)';
