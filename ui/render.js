@@ -6,7 +6,7 @@
 
 import { get } from '../engine/board.js';
 import { OBSTACLES, OBSTACLES2, DROPPER } from '../config/obstacles.js';
-import { drawArt, hasArt, drawGemArt } from './art.js'; // the rendered pictures
+import { drawArt, hasArt, drawGemArt, currentPower } from './art.js'; // the rendered pictures
 
 const TAU = Math.PI * 2;
 const GLOW = 'rgba(255, 255, 255, 0.45)'; // lighter detail drawn on a piece
@@ -357,9 +357,9 @@ let superMode = false;
 function drawPower(ctx, kind, cx, cy, size, theme, opts) {
   const pc = theme.powerColors;
   const ink = pc.star || '#1b2030';
-  // (v73) pc.superRing false = the Super ball looks like the normal one.
-  const isSuper = Boolean(pc.superRing) && kind === 'prism' && (opts && opts.superPrism !== undefined ? !!opts.superPrism : superMode);
-  const art = isSuper ? 'prism-super' : opts && opts.bare && hasArt(kind + '-bare') ? kind + '-bare' : kind;
+  // (v74) The Super ball is the bright one, the regular ball is red and blue.
+  const isSuper = kind === 'prism' && (opts && opts.superPrism !== undefined ? !!opts.superPrism : superMode);
+  const art = isSuper && currentPower('prism') !== 'now' ? 'prism-super' : opts && opts.bare && hasArt(kind + '-bare') ? kind + '-bare' : kind;
   if (drawArt(ctx, art, cx, cy, size * 0.96, size * 0.96)) return;
   const r = size * 0.4;
   ctx.save();
@@ -464,7 +464,7 @@ function drawPower(ctx, kind, cx, cy, size, theme, opts) {
     // Super Magic Ball: the same ball, bigger, on a gold ring of spikes,
     // with a small "x2" badge.
     const R = (isSuper ? 0.98 : 0.88) * r;
-    if (isSuper) {
+    if (isSuper && pc.superRing) {
       const spikes = 12;
       ctx.fillStyle = pc.superGold || '#ffc400';
       ctx.strokeStyle = pc.superEdge || '#a86a00';
