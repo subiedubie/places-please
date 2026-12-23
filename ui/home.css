@@ -103,30 +103,26 @@ body:has(#screen-home:not([hidden])) {
 .home-tab {
   appearance: none; -webkit-appearance: none; position: relative; flex: 1; min-width: 0; min-height: 44px; padding: 0; border: 0; background: none;
   display: flex; flex-direction: column; align-items: center; gap: 1px; cursor: pointer; touch-action: manipulation;
-  font: 12px/1.15 var(--game); color: var(--hm-brown); white-space: nowrap;
+  font: 600 13.5px/1.15 var(--game); color: #6b4420; white-space: nowrap;
 }
-.home-tab canvas { width: 42px !important; height: 42px !important; display: block; }
-.home-tab-pic { position: relative; display: block; width: 42px; height: 42px; }
-.home-tab:active .home-tab-pic, .home-tab:active > canvas { transform: scale(.92); }
-/* The shop button keeps the look ui/shop.js gives it, sized as a tab. */
-#home-shop.home-tab span { font: 12px/1.15 var(--game); }
-/* How to play: a big "?" in a gold ring. */
-#home-help .home-tab-pic { border-radius: 50%; background: radial-gradient(circle at 45% 35%, #fff, #ffe7a0); border: 3px solid var(--hm-gold);
-  box-shadow: 0 2px 0 var(--hm-gold-dark); color: var(--hm-rose); font: 26px/36px var(--game); text-align: center; }
-#home-help .home-tab-pic::before { content: '?'; }
-#home-shop .shop-dot, .home-dot { position: absolute; right: calc(50% - 26px); top: -2px; width: 14px; height: 14px; border-radius: 50%; background: #e8283c; border: 2px solid #fff; }
-/* Home: raised in a cream bubble. */
-.home-tab.on { color: var(--hm-rose); cursor: default; transform: translateY(-14px); }
-.home-tab.on .home-tab-pic {
-  width: 66px; height: 66px; border-radius: 50%; border: 4px solid var(--hm-gold); box-shadow: 0 4px 0 var(--hm-gold-dark);
-  background: radial-gradient(circle at 45% 35%, #fffdf8, var(--hm-cream)); display: flex; align-items: center; justify-content: center;
-}
-.home-tab.on canvas { width: 48px !important; height: 48px !important; }
+/* The pictures (v74): art/tabs.webp, five in a row (tools/art/pack_tabs.py). */
+.home-tab-pic { position: relative; display: block; width: 60px; height: 60px; background: url(../art/tabs.webp) 0 0 / 500% 100% no-repeat; filter: drop-shadow(0 3px 2px rgba(80, 40, 20, .28)); }
+#home-tab-album .home-tab-pic { background-position-x: 25%; }
+.home-tab.on .home-tab-pic { background-position-x: 50%; }
+#home-tab-team .home-tab-pic { background-position-x: 75%; }
+#home-help .home-tab-pic { background-position-x: 100%; }
+.home-tab:active .home-tab-pic { transform: scale(.92); }
+#home-shop.home-tab span { font: inherit; }
+#home-shop .shop-dot, .home-dot { position: absolute; right: calc(50% - 32px); top: 0; width: 16px; height: 16px; border-radius: 50%; background: #e8283c; border: 2px solid #fff; }
+.home-dot { right: -2px; }
+/* Home, where you are: the same size, its name in rose. */
+.home-tab.on { color: var(--hm-rose); cursor: default; }
 
 /* Short phones: less room above the marquee, a smaller Play button. */
 @media (max-height: 700px) {
   .home-play { min-height: 60px; }
   .home-play-big { font-size: 27px; }
+  .home-tab-pic { width: 50px; height: 50px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .home-play:active, .home-tab:active .home-tab-pic { transform: none; }

@@ -4,7 +4,7 @@
 // To publish an update:
 //   1. run `node tools/update-sw-list.js` (rewrites the list below)
 //   2. raise the version number in CACHE (v1 -> v2 -> ...)
-const CACHE = 'places-please-v73';
+const CACHE = 'places-please-v74';
 // The theaters behind the levels are kept as they are first seen, not all at
 // the start, and stay through updates. Raise the number if a picture changes.
 const THEATERS = 'pp-theaters-1';
@@ -52,6 +52,7 @@ const FILES = [
   './art/rescue-stage.webp',
   './art/rescue.js',
   './art/rescue.webp',
+  './art/tabs.webp',
   './art/violinist.js',
   './art/violinist.webp',
   './config/album.js',

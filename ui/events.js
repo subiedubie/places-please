@@ -573,9 +573,6 @@ export function createEvents(session, onChange) {
     if (albumTab) {
       albumTab.hidden = !album;
       if (album) {
-        const pic = albumTab.querySelector('.home-tab-pic');
-        pic.textContent = '';
-        pic.appendChild(eventIcon({ id: 'album', type: 'album' }, 48));
         albumTab.setAttribute('aria-label', `${TEXT.album}, ${num(album.owned)} of ${num(album.total)} cards`);
         albumTab.onclick = openAlbum;
       }
@@ -590,7 +587,6 @@ export function createEvents(session, onChange) {
       if (team) {
         const pic = teamTab.querySelector('.home-tab-pic');
         pic.textContent = '';
-        pic.appendChild(eventIcon({ id: 'team', type: 'team' }, 48));
         if (asking) pic.appendChild(h('span', 'home-dot'));
         teamTab.setAttribute('aria-label', `Your company${asking ? `, ${asking} asking for help` : ''}`);
         teamTab.onclick = openTeam;
@@ -603,9 +599,6 @@ export function createEvents(session, onChange) {
       me.appendChild(framed ? youPic(team.avatar, team.frame, 56) : youPic(team ? team.avatar : '', null, 56));
       me.onclick = team ? openTeam : null;
     }
-    // The Home tab's picture (How to play draws its "?" in ui/home.css).
-    const tabs = document.querySelectorAll('.home-tabs .home-tab-pic');
-    artInto(tabs[1], 'badge-masks', 56);
   }
 
   // ---- Home: the two columns of badges, and the boost banner ----

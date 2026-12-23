@@ -189,8 +189,7 @@ off`));
     const b = document.getElementById('home-shop');
     if (!b) return;
     b.textContent = '';
-    const pic = picture('shop', 46) || picture('coin', 28);
-    if (pic) b.appendChild(pic);
+    b.appendChild(el('span', 'home-tab-pic')); // (its picture: ui/home.css)
     b.appendChild(el('span', '', 'Shop'));
     if (session.market.view().gift.ready) b.appendChild(el('span', 'shop-dot'));
     b.onclick = open;
