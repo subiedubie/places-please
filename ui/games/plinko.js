@@ -364,7 +364,7 @@ export function openPlinko(api) {
   g.buttons([{ text: 'Play a level', cls: 'primary', onClick: () => { g.close(); api.play(); } }]);
   for (const m of v.game.teammates) lastGave[m.name] = m.gave;
   refresh();
-  layout(); // (the note and the button are in place now)
+  window.dispatchEvent(new Event('resize')); // measure the full screen: the picture, the note and the button are in place
 
   // Balls dropped before (the screen was closed while they fell) run again
   // from the top: the same ball from the same spot takes the same path.

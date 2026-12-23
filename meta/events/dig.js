@@ -6,7 +6,8 @@
 // the rest of a gem must be once you have uncovered a corner of it.
 // Some blocks hide a few spare hammers instead.
 // Saved: inst.data = { tools, gate, dug: [cell numbers dug in this gate],
-//                      found: [gem numbers found in this gate], gems }
+//                      found: [gem numbers found in this gate], gems,
+//                      upright: true (digs begun before the painted screen lack it) }
 import { hash, rng, scaleReward } from './util.js';
 
 // Where the gems of gate `g` lie. The same seed always gives the same
@@ -22,7 +23,9 @@ export function layoutOf(inst, cfg, g) {
   const shapes = gate.gems.map((s, i) => ({ s, i })).sort((a, b) => b.s[0] * b.s[1] - a.s[0] * a.s[1]);
   for (const { s, i } of shapes) {
     for (let tries = 0; tries < 500; tries++) {
-      const turn = s[0] !== s[1] && r() < 0.5;
+      let turn = s[0] !== s[1] && r() < 0.5;
+      // The mask (2 x 3) has a face: it always lies the right way up, 3 wide.
+      if (inst.data && inst.data.upright && s[0] === 2 && s[1] === 3) turn = true;
       const w = turn ? s[1] : s[0];
       const h = turn ? s[0] : s[1];
       if (w > cols || h > rows) continue;
@@ -55,7 +58,7 @@ function gemAt(lay, cell) {
 
 export default {
   begin(inst, cfg) {
-    inst.data = { tools: cfg.startTools || 0, gate: 0, dug: [], found: [], gems: 0 };
+    inst.data = { tools: cfg.startTools || 0, gate: 0, dug: [], found: [], gems: 0, upright: true };
   },
 
   onLevel(inst, cfg, res) {
@@ -124,7 +127,11 @@ export default {
     for (let c = 0; c < lay.cols * lay.rows; c++) {
       const dug = !over && d.dug.includes(c);
       const k = dug ? gemAt(lay, c) : -1;
-      cells.push({ dug, gem: k, cache: dug && k < 0 ? lay.caches[c] || 0 : 0 });
+      cells.push({
+        dug, gem: k, cache: dug && k < 0 ? lay.caches[c] || 0 : 0,
+        // which part of the treasure this is (the screen shows that part)
+        ...(k >= 0 ? { px: (c % lay.cols) - lay.gems[k].x, py: Math.floor(c / lay.cols) - lay.gems[k].y } : {}),
+      });
     }
     return {
       summary: over ? 'Complete' : `gate ${d.gate + 1}/${cfg.gates.length} · ${d.tools} 🔨`,

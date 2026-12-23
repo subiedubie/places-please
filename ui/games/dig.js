@@ -1,209 +1,113 @@
 // UNDER THE STAGE: the dig's own play screen (rules in meta/events/dig.js).
-// A gate of stone blocks; tap a block to break it with a hammer, or slide a
-// finger across several to crush them one after another (one hammer each).
-// The gems to find are shown at the top in their real shapes, so once a
-// corner of one shows you can work out where the rest of it lies.
+// A wall of blocks with treasures behind it; tap a block to break it with a
+// hammer, or slide a finger across several to crush them one after another
+// (one hammer each). The treasures to find are shown at the top in their real
+// shapes, so once a corner of one shows you can work out where the rest of it
+// lies. A mole, two mice and a badger take turns, one for each gate. The
+// pictures are made by tools/art/pack_dig.py.
 // On opening, the hammers won since the last look fly into the counter, and
 // a pulsing ring points at a good block to start on.
-import { drawArt, hasArt, drawGemArt } from '../art.js';
-import {
-  openGame, panel, bigText, ribbon, chest, hammer, burst, sparks, floaters, rays, backdrop, rr, HOUSE,
-  ease, clamp01, lerp, TAU, drawPrompt,
-} from './kit.js';
+import { openGame, burst, sparks, floaters, rays, HOUSE, ease, clamp01, lerp, TAU, drawPrompt } from './kit.js';
+import { PAINT, loadPics, pieces, signBox, fitText, plaque, signBar, prizeWords } from './painted.js';
 import { seenNote } from './showkit.js';
-import { DIG_FRAMES } from '../../art/dig.js';
+import { DIG_ART as A } from '../../art/dig.js';
 
-// ---- Look (tunable): the light house page, in warm sandstone ----
-// The wooden blocks keep their own colour; everything around them is light.
+const RATIO = 1664 / 768; // the settings' shape
+const PANEL = 0.235;      // where the plain wall begins in them, from the top
+// The settings and who digs there; one for each gate, in turn.
+const SCENES = [{ art: 'mole', who: ['mole'] }, { art: 'mice', who: ['mouse', 'mouse'] }, { art: 'badger', who: ['badger'] }];
+// The kinds of block in each gate's wall, mixed.
+const WALLS = [['clay', 'crate'], ['sand', 'clay'], ['stone', 'crate'], ['sand', 'stone'], ['stone', 'clay', 'crate']];
+// Which treasure has which shape (blocks across x down, lying flat); two of
+// one shape take turns.
+const TREASURE = { '1x1': ['ruby', 'goblet'], '2x1': ['key', 'glasses'], '3x1': ['scepter'], '2x2': ['crown'], '3x2': ['mask'], '3x3': ['chest'] };
 const LOOK = {
-  pageTop: '#fcf3e4', pageBottom: '#f0dcc0',     // the page behind the gate
-  slotFill: 'rgba(241,226,200,.75)',              // the empty cells in the tray
-  slotEdge: 'rgba(173,127,42,.55)',               // and their gold outline
-  trayWord: HOUSE.roseDark, trayWordEdge: '#fffaf0', // "Find these"
-  gateLine: 'rgba(173,127,42,.55)',               // the line joining the doors
-  gateRays: 'rgba(215,169,68,.35)',               // the glow behind this door
-  doorDone: ['#3ee07a', '#0a8a3a'], doorNow: ['#ff6a9a', '#b0103c'],
-  doorLater: ['#ecd7b2', '#c49a5e'],              // doors still to come: light wood
-  blockShadow: 'rgba(130,80,30,.28)',             // soft warm shadow under a block
-  holeLift: 'rgba(255,230,192,.5)',               // lightens the dug-out holes
-  holeIn: '#c99a68', holeOut: '#9a6a40',          // the flat hole (no art sheet)
-  holeLip: 'rgba(110,60,20,.22)',
-  veil: 'rgba(255,248,236,.72)',                  // behind the chest when a gate opens
-  prizeRays: 'rgba(240,180,60,.35)',
+  before: '#f8e2c0', shadow: 'rgba(60,30,10,.3)', edge: ['#8a5a14', '#f0c05a'],
+  tray: ['#fffaf0', '#f6dfb4'], slot: 'rgba(190,140,70,.2)', slotEdge: 'rgba(160,110,40,.5)',
+  frame: ['#ffe9a0', '#d9992c', '#8a5a14'],
+  veil: 'rgba(255,246,226,.6)', rays: 'rgba(255,214,90,.5)', gold: '#ffe070', tick: ['#7ee58a', '#1f9a3e'],
 };
+const DUST = {
+  crate: ['#f0c080', '#c08040', '#8a5424'], clay: ['#f0a070', '#c8643a', '#8a3c20'],
+  sand: ['#fff0c0', '#ecc878', '#c09848'], stone: ['#e8ecf4', '#b0b8c8', '#7a8498'],
+};
+const GLINT = ['#fff', '#ffe070', '#ffc21a'];
 
 // ---- Feel (tunable) ----
 const SWING_S = 0.2;      // the hammer's swing, seconds
 const CHAIN_GAP_S = 0.06; // a slide: the next swing starts this long after a hit
 const CHUNK_LIFE_S = 0.9; // how long the broken pieces tumble
 
-// The blocks and holes are pictures rendered in Blender (tools/art/
-// digblocks.py, packed into art/dig.webp). Until the sheet has loaded, or
-// if it is missing, the older flat drawing below is used.
-let digSheet = null;
-let digLoading = null;
-function loadDigArt() {
-  if (digSheet || digLoading || typeof Image === 'undefined') return;
-  digLoading = new Promise((done) => {
-    const img = new Image();
-    img.onload = () => { digSheet = img; done(true); };
-    img.onerror = () => done(false);
-    img.src = new URL('../../art/dig.webp', import.meta.url).href;
+let art = null;
+let piece = () => {};
+function loadArt() {
+  if (art || typeof Image === 'undefined') return;
+  art = loadPics({ sheet: 'dig', ...Object.fromEntries(SCENES.map((s) => [s.art, `dig-${s.art}`])) });
+  piece = pieces(art, A);
+}
+
+// The treasures of a gate, by name, in the order of its gems.
+function namesOf(gems, gate) {
+  const used = {};
+  return gems.map((gm) => {
+    const k = `${Math.max(gm.w, gm.h)}x${Math.min(gm.w, gm.h)}`;
+    const list = TREASURE[k] || TREASURE['1x1'];
+    used[k] = (used[k] ?? gate - 1) + 1;
+    return list[used[k] % list.length];
   });
 }
-function digPic(ctx, name, x, y, s, alpha = 1) {
-  const f = DIG_FRAMES[name];
-  if (!digSheet || !f) return false;
-  if (alpha <= 0) return true;
-  const a = ctx.globalAlpha;
-  ctx.globalAlpha = a * alpha;
-  ctx.drawImage(digSheet, f[0], f[1], f[2], f[3], x, y, s, s);
-  ctx.globalAlpha = a;
-  return true;
-}
 
-const GEM_TINT = ['#ffb21a', '#ff3a5a', '#3a7bff', '#18c060', '#a64bff'];
-
-function gemPic(ctx, color, cx, cy, w, h) {
-  if (drawGemArt(ctx, color, cx, cy, Math.min(w, h) * 1.02)) return;
-  if (hasArt('gem' + color) && drawArt(ctx, 'gem' + color, cx, cy, Math.min(w, h) * 1.02 * (w === h ? 1 : 1), Math.min(w, h) * 1.02)) {
-    if (w !== h) {
-      // A long gem: draw the jewel stretched along a glowing bar.
-    }
-    return;
-  }
-  ctx.fillStyle = GEM_TINT[color % 5];
-  ctx.beginPath();
-  ctx.arc(cx, cy, Math.min(w, h) * 0.42, 0, TAU);
-  ctx.fill();
-}
-
-// A buried gem of w x h cells: a cut jewel set in a gold mount, as big as
-// its shape, so a 3 x 1 one reads as a bar and a 2 x 2 as a big stone.
-function bigGem(ctx, color, x, y, w, h, glow = 0) {
-  if (!(w > 0 && h > 0)) return; // (a screen with no size yet)
+// A treasure filling w x h; a long one that lies upright is turned.
+function treasure(ctx, name, x, y, w, h) {
+  const b = A[name];
+  if (!b || !(w > 0 && h > 0)) return;
+  const turned = b[2] > b[3] && h > w;
   ctx.save();
-  if (glow > 0) {
-    const g = ctx.createRadialGradient(x + w / 2, y + h / 2, 0, x + w / 2, y + h / 2, Math.max(w, h));
-    g.addColorStop(0, `rgba(255,250,200,${0.7 * glow})`);
-    g.addColorStop(1, 'rgba(255,250,200,0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(x - w, y - h, w * 3, h * 3);
-  }
-  const pad = Math.min(w, h) * 0.08;
-  const mount = ctx.createLinearGradient(0, y, 0, y + h);
-  mount.addColorStop(0, '#fff0a8');
-  mount.addColorStop(0.5, '#ffc21a');
-  mount.addColorStop(1, '#a05a00');
-  ctx.fillStyle = '#4a2000';
-  rr(ctx, x + pad - 2, y + pad - 2, w - 2 * pad + 4, h - 2 * pad + 4, Math.min(w, h) * 0.3);
-  ctx.fill();
-  ctx.fillStyle = mount;
-  rr(ctx, x + pad, y + pad, w - 2 * pad, h - 2 * pad, Math.min(w, h) * 0.28);
-  ctx.fill();
-  // the jewels along the mount: one per cell-ish, the middle one biggest
-  const cells = Math.round(Math.max(w, h) / Math.min(w, h));
-  const s = Math.min(w, h);
-  const horiz = w >= h;
-  for (let i = 0; i < cells; i++) {
-    const cx = horiz ? x + s * (i + 0.5) : x + w / 2;
-    const cy = horiz ? y + h / 2 : y + s * (i + 0.5);
-    gemPic(ctx, color, cx, cy, s * 0.86, s * 0.86);
-  }
+  ctx.translate(x + w / 2, y + h / 2);
+  if (turned) ctx.rotate(Math.PI / 2);
+  piece(ctx, name, 0, 0, Math.min(turned ? h : w, ((turned ? w : h) * b[2]) / b[3]));
   ctx.restore();
 }
 
-// One stone block. `seed` gives each its own cracks and colour.
-function stone(ctx, x, y, s, seed, hurt = 0) {
-  const r = (n) => { const v = Math.sin(seed * 12.9898 + n * 78.233) * 43758.5453; return v - Math.floor(v); };
-  if (digSheet) {
-    const k = Math.floor(r(2) * 4) % 4;
-    // a soft shadow under the block, then the block, then its cracks
-    ctx.save();
-    ctx.fillStyle = LOOK.blockShadow;
-    rr(ctx, x + s * 0.06, y + s * 0.1, s * 0.9, s * 0.9, s * 0.16);
-    ctx.fill();
-    ctx.restore();
-    digPic(ctx, `block-${k}`, x, y, s);
-    if (hurt > 0) digPic(ctx, `crack-${k}`, x, y, s, Math.min(1, hurt * 1.4));
-    return;
+// One block of the wall. `seed` picks its kind; hurt 0..1 = its cracks.
+const kindOf = (seed, gate) => {
+  const v = Math.sin(seed * 12.9898 + 155.7) * 43758.5453;
+  const wall = WALLS[gate % WALLS.length];
+  return wall[Math.floor((v - Math.floor(v)) * wall.length)];
+};
+function block(ctx, x, y, s, kind, hurt = 0) {
+  piece(ctx, `block-${kind}`, x + s / 2, y + s / 2, s * 0.99);
+  if (hurt > 0) {
+    const a = ctx.globalAlpha;
+    ctx.globalAlpha = a * Math.min(1, hurt * 1.4);
+    piece(ctx, 'crack', x + s / 2, y + s / 2, s * 0.99);
+    ctx.globalAlpha = a;
   }
-  ctx.save();
-  const inset = s * 0.04;
-  const g = ctx.createLinearGradient(x, y, x, y + s);
-  const warm = r(1) * 18;
-  g.addColorStop(0, `hsl(${32 + warm}, 46%, 70%)`);
-  g.addColorStop(1, `hsl(${24 + warm}, 40%, 42%)`);
-  ctx.fillStyle = '#3a2410';
-  rr(ctx, x + inset, y + inset + s * 0.04, s - 2 * inset, s - 2 * inset, s * 0.16);
-  ctx.fill();
-  ctx.fillStyle = g;
-  rr(ctx, x + inset, y + inset, s - 2 * inset, s - 2 * inset, s * 0.16);
-  ctx.fill();
-  // carved inner square and light on the top edge
-  ctx.strokeStyle = 'rgba(255,240,210,.55)';
-  ctx.lineWidth = Math.max(1, s * 0.035);
-  rr(ctx, x + s * 0.16, y + s * 0.14, s * 0.68, s * 0.68, s * 0.1);
-  ctx.stroke();
-  ctx.strokeStyle = 'rgba(60,30,0,.35)';
-  rr(ctx, x + s * 0.18, y + s * 0.18, s * 0.66, s * 0.66, s * 0.1);
-  ctx.stroke();
-  // a little rune in the middle
-  ctx.fillStyle = 'rgba(90,50,10,.35)';
-  ctx.beginPath();
-  const k = Math.floor(r(2) * 3);
-  if (k === 0) { ctx.arc(x + s / 2, y + s / 2, s * 0.09, 0, TAU); }
-  else if (k === 1) { ctx.moveTo(x + s / 2, y + s * 0.38); ctx.lineTo(x + s * 0.62, y + s * 0.6); ctx.lineTo(x + s * 0.38, y + s * 0.6); ctx.closePath(); }
-  else { ctx.rect(x + s * 0.42, y + s * 0.42, s * 0.16, s * 0.16); }
-  ctx.fill();
-  // cracks (more when hit)
-  ctx.strokeStyle = 'rgba(50,25,0,.55)';
-  ctx.lineWidth = Math.max(1, s * 0.025);
-  const n = 1 + Math.floor(r(3) * 2) + Math.round(hurt * 4);
-  for (let i = 0; i < n; i++) {
-    let px = x + s * (0.2 + r(10 + i) * 0.6);
-    let py = y + s * (0.2 + r(20 + i) * 0.6);
-    ctx.beginPath();
-    ctx.moveTo(px, py);
-    for (let j = 0; j < 3; j++) {
-      px += (r(30 + i * 3 + j) - 0.5) * s * 0.3;
-      py += (r(40 + i * 3 + j) - 0.5) * s * 0.3;
-      ctx.lineTo(px, py);
-    }
-    ctx.stroke();
-  }
-  ctx.restore();
 }
 
-function hole(ctx, x, y, s) {
-  if (digPic(ctx, 'hole', x, y, s)) {
-    // the rendered hole is dark wood; a warm wash keeps the gate light
-    ctx.save();
-    ctx.fillStyle = LOOK.holeLift;
-    ctx.fillRect(x, y, s, s);
-    ctx.restore();
-    return;
-  }
+// The hammer, turned about its handle's end at (x, y).
+function swingHammer(ctx, x, y, s, a) {
   ctx.save();
-  const g = ctx.createRadialGradient(x + s / 2, y + s * 0.45, s * 0.05, x + s / 2, y + s / 2, s * 0.7);
-  g.addColorStop(0, LOOK.holeIn);
-  g.addColorStop(1, LOOK.holeOut);
-  ctx.fillStyle = g;
-  rr(ctx, x + s * 0.03, y + s * 0.03, s * 0.94, s * 0.94, s * 0.12);
-  ctx.fill();
-  ctx.fillStyle = LOOK.holeLip;
-  ctx.fillRect(x + s * 0.06, y + s * 0.05, s * 0.88, s * 0.1);
+  ctx.translate(x, y);
+  ctx.rotate(a);
+  const w = A.hammer[2] >= A.hammer[3] ? s : (s * A.hammer[2]) / A.hammer[3];
+  piece(ctx, 'hammer', 0, 0, w);
   ctx.restore();
 }
-
-function paintHammerChip(c, cx, cy, s) { hammer(c, cx, cy + s * 0.06, s * 0.95, -0.7); }
+function paintHammerChip(c, cx, cy, s) {
+  const go = () => swingHammer(c, cx, cy, s * 1.15, 0);
+  if (!art) return;
+  if (art.sheet.complete && art.sheet.naturalWidth) go();
+  else art.sheet.addEventListener('load', go, { once: true });
+}
 
 // id: the event's id. api: { view(), act(action), play(), changed() }
 export function openDig(api) {
   let v = api.view();
   if (!v || !v.game) return null;
-  const g = openGame({ title: v.title, top: LOOK.pageTop, bottom: LOOK.pageBottom });
-  loadDigArt();
+  loadArt();
+  const g = openGame({ title: v.title, top: HOUSE.pageTop, bottom: HOUSE.pageBottom });
+  g.root.classList.add('mg-painted', 'mg-pale'); // the picture fills the screen (ui/games/games.css)
   const fx = [];
   const words = [];
   let swing = null; // { cell, age }
@@ -217,37 +121,70 @@ export function openDig(api) {
   const queue = [];   // blocks a slide has lined up to crush
   let hint = null;    // the "Tap to crush!" ring on a good block
   let flyIn = [];     // hammers won since the last look, flying to the counter
+  let hop = 0;        // the diggers hop for joy: seconds left
+  let names = [];     // this gate's treasures
   let dragOn = false; // a finger is sliding across the blocks
 
   const L = {};
+  // The sign on top, the digger with the treasures to find beside it, the
+  // wall, then the note and the button.
   function layout() {
     const G = v.game;
-    const W = g.w;
-    const H = g.h;
-    L.trayY = 8;
-    L.trayH = Math.min(118, H * 0.18);
-    L.gateY = L.trayY + L.trayH + 26;
-    const top = L.gateY + 26;
-    const bottom = H - 70;
-    L.s = Math.floor(Math.min((W - 24) / G.cols, (bottom - top) / G.rows));
+    names = namesOf(G.gems, G.gate);
+    const root = g.root.getBoundingClientRect();
+    const head = g.head.getBoundingClientRect();
+    const seq = g.root.querySelector('.mg-seq');
+    const foot = g.foot.getBoundingClientRect();
+    L.w = Math.min(g.w, g.h * 0.72);
+    L.x = (g.w - L.w) / 2;
+    L.cx = g.w / 2;
+    L.signW = Math.min(L.w - 2 * 58, 330);
+    L.signH = (L.signW * A.sign[3]) / A.sign[2];
+    L.signY = head.top - root.top + Math.max(6, (head.height - L.signH) / 2) + L.signH / 2;
+    const under = Math.max(L.signY + L.signH / 2, seq ? seq.getBoundingClientRect().bottom - root.top : 0);
+    const bottom = foot.top - root.top - 12;
+    const room = bottom - under;
+    // the strip: tall enough to read the shapes, short enough for the wall
+    L.trayH = Math.max(66, Math.min(104, room * 0.2));
+    L.s = Math.floor(Math.min((L.w - 26) / G.cols, (room - L.trayH - 26) / G.rows, 84));
     L.gw = L.s * G.cols;
     L.gh = L.s * G.rows;
-    L.gx = Math.round((W - L.gw) / 2);
-    L.gy = Math.round(top + Math.min(24, (bottom - top - L.gh) / 2));
-    L.prizeY = L.gy + L.gh + 34;
-    // tray slots: each gem drawn at a scale that fits
-    const gems = G.gems;
-    const unit = Math.min(36, (W - 40) / gems.reduce((a, gm) => a + gm.w + 0.8, 0), (L.trayH - 30) / Math.max(...gems.map((gm) => gm.h)));
-    L.unit = unit;
-    let x = (W - gems.reduce((a, gm) => a + gm.w * unit + unit * 0.8, -unit * 0.8)) / 2;
-    L.slots = gems.map((gm) => {
-      const slot = { x, y: L.trayY + 22 + (L.trayH - 26 - gm.h * unit) / 2, w: gm.w * unit, h: gm.h * unit };
-      x += gm.w * unit + unit * 0.8;
-      return slot;
-    });
+    const spare = Math.max(0, room - L.trayH - 26 - L.gh);
+    L.trayY = under + 6 + spare * 0.25;
+    L.gx = Math.round(L.cx - L.gw / 2);
+    L.gy = Math.round(L.trayY + L.trayH + 18 + spare * 0.3);
+    // the setting covers the screen, its plain wall beginning behind the tray
+    L.bgH = Math.max(g.h, L.w * RATIO);
+    L.bgY = Math.max(g.h - L.bgH, Math.min(0, L.gy - 10 - PANEL * L.bgH));
+    // the tray, the digger on its left
+    L.whoW = Math.min(L.w * 0.27, L.trayH * 1.15);
+    L.trayX = L.x + L.whoW + 8;
+    L.trayW = L.x + L.w - 10 - L.trayX;
+    // the shapes: small flat ones stacked in columns, tall ones beside them
+    const cols = [];
+    const order = G.gems.map((gm, i) => ({ gm, i, h: gm.w === gm.h || Math.max(gm.w, gm.h) === 3 && Math.min(gm.w, gm.h) === 2 ? gm.h : 1 }));
+    // (a long treasure is shown lying down here, however it lies in the wall)
+    const flat = ({ gm, h }) => (h === 1 ? [Math.max(gm.w, gm.h), 1] : [gm.w, gm.h]);
+    const rows = Math.max(2, ...order.map((o) => flat(o)[1]));
+    let col = null;
+    for (const o of order.slice().sort((a, b) => flat(a)[1] - flat(b)[1])) {
+      const [w, h] = flat(o);
+      if (h > 1 || !col || col.h + 1 > rows) cols.push(col = { w: 0, h: 0, list: [] });
+      col.list.push({ i: o.i, w, h, y: col.h });
+      col.w = Math.max(col.w, w);
+      col.h += h;
+    }
+    const wide = cols.reduce((a, c) => a + c.w, 0) + (cols.length - 1) * 0.5;
+    L.unit = Math.min((L.trayW - 20) / wide, (L.trayH - 16) / rows, 34);
+    L.slots = [];
+    let x = L.trayX + (L.trayW - wide * L.unit) / 2;
+    for (const c of cols) {
+      const top = L.trayY + (L.trayH - c.h * L.unit) / 2;
+      for (const q of c.list) L.slots[q.i] = { x: x + ((c.w - q.w) * L.unit) / 2, y: top + q.y * L.unit, w: q.w * L.unit, h: q.h * L.unit, cols: q.w, rows: q.h };
+      x += (c.w + 0.5) * L.unit;
+    }
   }
-  g.onResize = layout;
-  layout();
+  g.onResize = () => layout();
 
   function refresh() {
     v = api.view();
@@ -255,12 +192,12 @@ export function openDig(api) {
     layout();
     g.chip(String(v.game.tools), paintHammerChip);
     const per = v.game.toolsPerWin;
-    g.note(v.game.tools > 0
-      ? 'Tap a block to break it. The shapes at the top are what is buried.'
-      : `Out of hammers. Win a level for ${per[0]} (harder levels up to ${per[per.length - 1]}).`);
+    g.note(v.game.tools < 1 ? `Win a level for ${per[0]} or more hammers.`
+      : v.game.cells.some((c) => c.dug) ? `Gate prize: ${prizeWords(v.game.reward)}` : 'Tap a block to break it.');
   }
   g.buttons([{ text: 'Play a level', cls: 'primary', onClick: () => { g.close(); api.play(); } }]);
   refresh();
+  window.dispatchEvent(new Event('resize')); // measure the full screen: the picture, the note and the button are in place
 
   function cellAt(x, y) {
     const G = v.game;
@@ -276,7 +213,7 @@ export function openDig(api) {
     if ((swing && swing.cell === c) || queue.includes(c)) return false;
     // never line up more blocks than there are hammers
     if (v.game.tools - queue.length - (swing && !swing.hit ? 1 : 0) < 1) {
-      if (!queue.length && !swing) g.toast('No hammers left. Win levels to earn more.');
+      if (!queue.length && !swing) g.toast('No hammers left. Win a level for more!');
       return false;
     }
     queue.push(c);
@@ -348,38 +285,39 @@ export function openDig(api) {
     const x = L.gx + (c % G.cols) * L.s + L.s / 2;
     const y = L.gy + Math.floor(c / G.cols) * L.s + L.s / 2;
     breaking.set(c, 0);
+    const dust = DUST[kindOf(c + G.gate * 97, G.gate)];
     // the block splits in four and the quarters tumble away
     for (let q = 0; q < 4; q++) {
       const qx = q % 2;
       const qy = q >> 1;
       chunks.push({
-        c, seed: c + G.gate * 97, qx, qy,
+        kind: kindOf(c + G.gate * 97, G.gate), qx, qy,
         x: L.gx + (c % G.cols) * L.s, y: L.gy + Math.floor(c / G.cols) * L.s,
         vx: (qx ? 1 : -1) * (60 + Math.random() * 90), vy: -120 - Math.random() * 120 - (1 - qy) * 60,
         spin: (qx ? 1 : -1) * (3 + Math.random() * 5), a: 0, age: 0,
       });
     }
     rings.push({ x, y, age: 0 });
-    burst(fx, x, y, { n: 12, colors: ['#e8c090', '#b07840', '#7a4a20'], speed: 240, size: L.s * 0.08, kind: 'chip', life: 0.7 });
-    burst(fx, x, y + L.s * 0.2, { n: 8, colors: ['#d8c0a0', '#b8a080'], speed: 70, size: L.s * 0.16, gravity: -40, life: 0.6 });
+    burst(fx, x, y, { n: 12, colors: dust, speed: 240, size: L.s * 0.08, kind: 'chip', life: 0.7 });
+    burst(fx, x, y + L.s * 0.2, { n: 8, colors: dust.slice(0, 2), speed: 70, size: L.s * 0.16, gravity: -40, life: 0.6 });
     if (out.under === 'cache') {
-      words.push({ text: `+${out.cache} hammers`, x, y, age: 0, size: 22 });
+      words.push({ text: `+${out.cache} hammers`, x, y, age: 0, size: 28, color: '#fff', stroke: PAINT.dark });
       burst(fx, x, y, { n: 18, colors: ['#ffe070', '#fff'], speed: 200, size: 6, kind: 'star', life: 1 });
     }
     if (out.under === 'gem' && !out.gemDone) {
-      burst(fx, x, y, { n: 10, colors: [GEM_TINT[before.game.gems[out.gem].color], '#fff'], speed: 120, size: 4, gravity: 0, life: 0.6, kind: 'star' });
+      burst(fx, x, y, { n: 10, colors: GLINT, speed: 120, size: 4, gravity: 0, life: 0.6, kind: 'star' });
     }
     if (out.gemDone) {
-      // Where the whole gem lies, from the view after the dig.
-      const after = api.view();
-      const src = (out.gateDone ? null : after.game.gems[out.gem]);
+      // Where the whole treasure lies: from this block or one dug before it.
       const gm = before.game.gems[out.gem];
-      let rect;
-      if (src && src.x !== undefined) rect = { x: L.gx + src.x * L.s, y: L.gy + src.y * L.s, w: gm.w * L.s, h: gm.h * L.s };
-      else rect = { x: x - L.s / 2, y: y - L.s / 2, w: gm.w * L.s, h: gm.h * L.s };
-      flying.push({ gem: out.gem, color: gm.color, from: rect, age: 0, slot: L.slots[out.gem] });
-      burst(fx, rect.x + rect.w / 2, rect.y + rect.h / 2, { n: 30, colors: [GEM_TINT[gm.color], '#fff', '#ffe070'], speed: 320, size: 5, kind: 'star', life: 1.1 });
-      words.push({ text: 'Found!', x: rect.x + rect.w / 2, y: rect.y, age: 0, size: 28 });
+      const was = before.game.cells.findIndex((q) => q.dug && q.gem === out.gem);
+      const at = was < 0 ? { x: c % G.cols, y: Math.floor(c / G.cols) }
+        : { x: (was % G.cols) - before.game.cells[was].px, y: Math.floor(was / G.cols) - before.game.cells[was].py };
+      const rect = { x: L.gx + at.x * L.s, y: L.gy + at.y * L.s, w: gm.w * L.s, h: gm.h * L.s };
+      flying.push({ gem: out.gem, name: names[out.gem], from: rect, age: 0, slot: L.slots[out.gem] });
+      burst(fx, rect.x + rect.w / 2, rect.y + rect.h / 2, { n: 30, colors: GLINT, speed: 320, size: 5, kind: 'star', life: 1.1 });
+      hop = 1.2;
+      words.push({ text: 'Found it!', x: rect.x + rect.w / 2, y: rect.y, age: 0, size: 34, color: LOOK.gold, stroke: PAINT.dark });
     }
     // Hold the old picture until the found gem has flown up, then move on.
     const finish = async () => {
@@ -412,58 +350,102 @@ export function openDig(api) {
 
   g.draw = (ctx, dt, t) => {
     const G = v.game;
-    backdrop(ctx, g.w, g.h, LOOK.pageTop, LOOK.pageBottom);
+    ctx.fillStyle = LOOK.before;
+    ctx.fillRect(0, 0, g.w, g.h);
+    if (!art || !art.ok()) return;
+    if (hop > 0) hop = Math.max(0, hop - dt);
+    if (L.x > 1) { // a tablet or a computer: plain curtain at both sides
+      ctx.fillStyle = PAINT.side[0]; ctx.fillRect(0, 0, g.w, g.h);
+      ctx.fillStyle = PAINT.side[1];
+      for (let x = 8; x < g.w; x += 34) ctx.fillRect(x, 0, 12, g.h);
+    }
     ctx.save();
+    ctx.beginPath(); ctx.rect(L.x, 0, L.w, g.h); ctx.clip();
+    const sc = SCENES[G.gate % SCENES.length];
+    ctx.drawImage(art[sc.art], L.cx - L.bgH / RATIO / 2, L.bgY, L.bgH / RATIO, L.bgH);
 
-    // ---- the tray of gems to find ----
-    panel(ctx, 12, L.trayY, g.w - 24, L.trayH, 16); // ivory face, gold rim
-    bigText(ctx, 'Find these', g.w / 2, L.trayY + 12, 15, LOOK.trayWord, LOOK.trayWordEdge);
+    // ---- the digger ----
+    {
+      const n = sc.who.length;
+      const each = n > 1 ? L.whoW * 0.66 : L.whoW;
+      sc.who.forEach((who, i) => {
+        const b = A[who];
+        const w = Math.min(each, (L.trayH * 1.12 * b[2]) / b[3]);
+        const h = (w * b[3]) / b[2];
+        const x = L.x + 6 + L.whoW / 2 + (n > 1 ? (i - 0.5) * L.whoW * 0.42 : 0);
+        const up = hop > 0 ? Math.abs(Math.sin(hop * 8 + i)) * 12 : Math.sin(t * 2.2 + i * 1.7) * 1.2;
+        const feet = L.trayY + L.trayH + 3;
+        ctx.fillStyle = LOOK.shadow;
+        ctx.beginPath(); ctx.ellipse(x, feet - 1, w * 0.36, 4, 0, 0, TAU); ctx.fill();
+        ctx.save();
+        ctx.translate(x, feet - Math.max(0, up));
+        ctx.scale(i % 2 ? -1 : 1, 1 + Math.sin(t * 2.2 + i * 1.7) * 0.012);
+        piece(ctx, who, 0, -h / 2, w);
+        ctx.restore();
+      });
+    }
+
+    // ---- the treasures to find ----
+    const card = (o, q) => { ctx.fillStyle = q; ctx.beginPath(); ctx.roundRect(L.trayX + o, L.trayY + o, L.trayW - 2 * o, L.trayH - 2 * o, 16 - o); ctx.fill(); };
+    ctx.fillStyle = LOOK.edge[0];
+    ctx.beginPath(); ctx.roundRect(L.trayX, L.trayY + 3, L.trayW, L.trayH, 16); ctx.fill();
+    card(0, LOOK.edge[1]);
+    const face = ctx.createLinearGradient(0, L.trayY, 0, L.trayY + L.trayH);
+    face.addColorStop(0, LOOK.tray[0]); face.addColorStop(1, LOOK.tray[1]);
+    card(3, face);
     G.gems.forEach((gm, i) => {
       const sl = L.slots[i];
-      const isFlying = flying.some((f) => f.gem === i);
-      // the outline cells
-      ctx.save();
-      for (let yy = 0; yy < gm.h; yy++) for (let xx = 0; xx < gm.w; xx++) {
-        ctx.fillStyle = LOOK.slotFill;
-        ctx.strokeStyle = LOOK.slotEdge;
-        ctx.lineWidth = 1.2;
-        rr(ctx, sl.x + xx * L.unit + 1, sl.y + yy * L.unit + 1, L.unit - 2, L.unit - 2, 4);
-        ctx.fill();
-        ctx.stroke();
+      if (!sl) return;
+      const there = gm.found && !flying.some((f) => f.gem === i);
+      const u = L.unit;
+      ctx.fillStyle = LOOK.slot;
+      ctx.strokeStyle = LOOK.slotEdge;
+      ctx.lineWidth = 1;
+      for (let yy = 0; yy < sl.rows; yy++) for (let xx = 0; xx < sl.cols; xx++) {
+        ctx.beginPath(); ctx.roundRect(sl.x + xx * u + 0.8, sl.y + yy * u + 0.8, u - 1.6, u - 1.6, 3); ctx.fill(); ctx.stroke();
       }
-      ctx.restore();
-      if (gm.found && !isFlying) {
-        bigGem(ctx, gm.color, sl.x, sl.y, sl.w, sl.h, 0.3 + 0.2 * Math.sin(t * 3 + i));
-      } else if (!gm.found) {
-        ctx.globalAlpha = 0.3;
-        bigGem(ctx, gm.color, sl.x, sl.y, sl.w, sl.h);
-        ctx.globalAlpha = 1;
+      ctx.globalAlpha = gm.found ? (there ? 1 : 0) : 0.5;
+      treasure(ctx, names[i], sl.x, sl.y, sl.w, sl.h);
+      ctx.globalAlpha = 1;
+      if (there) { // a green tick
+        const x = sl.x + sl.w - 4;
+        const y = sl.y + sl.h - 4;
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, 9, 0, TAU); ctx.fill();
+        ctx.fillStyle = LOOK.tick[1]; ctx.beginPath(); ctx.arc(x, y, 7.5, 0, TAU); ctx.fill();
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.beginPath(); ctx.moveTo(x - 3.4, y); ctx.lineTo(x - 0.8, y + 2.8); ctx.lineTo(x + 3.8, y - 2.8); ctx.stroke();
       }
     });
 
-    // ---- the gate's progress: five doors ----
-    const n = G.gates;
-    const dw = Math.min(34, (g.w - 60) / n - 8);
-    const total = n * dw + (n - 1) * 10;
-    let dx = (g.w - total) / 2;
-    ctx.save();
-    ctx.strokeStyle = LOOK.gateLine;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(dx + dw / 2, L.gateY);
-    ctx.lineTo(dx + total - dw / 2, L.gateY);
-    ctx.stroke();
-    ctx.restore();
-    for (let i = 0; i < n; i++) {
-      const cur = i === G.gate;
-      const done = i < G.gate;
-      const s = cur ? dw * 1.15 : dw;
-      const cx = dx + dw / 2;
-      if (cur) rays(ctx, cx, L.gateY, s * 1.1, t, LOOK.gateRays, 10);
-      panel(ctx, cx - s / 2, L.gateY - s / 2, s, s, s * 0.3, done ? LOOK.doorDone : cur ? LOOK.doorNow : LOOK.doorLater, true);
-      bigText(ctx, done ? '✓' : String(i + 1), cx, L.gateY + 1, s * 0.55);
-      dx += dw + 10;
+    // ---- the wall's gold frame ----
+    {
+      const o = 7;
+      const box = (k, q) => { ctx.fillStyle = q; ctx.beginPath(); ctx.roundRect(L.gx - k, L.gy - k, L.gw + 2 * k, L.gh + 2 * k, 8 + k); ctx.fill(); };
+      ctx.fillStyle = LOOK.shadow;
+      ctx.beginPath(); ctx.roundRect(L.gx - o, L.gy - o + 5, L.gw + 2 * o, L.gh + 2 * o, 15); ctx.fill();
+      box(o, LOOK.frame[2]);
+      const f = ctx.createLinearGradient(0, L.gy - o, 0, L.gy + L.gh + o);
+      f.addColorStop(0, LOOK.frame[0]); f.addColorStop(1, LOOK.frame[1]);
+      box(o - 1.5, f);
+      box(1.5, LOOK.frame[2]);
+      for (let c = 0; c < G.cols * G.rows; c++) piece(ctx, 'hole', L.gx + ((c % G.cols) + 0.5) * L.s, L.gy + (Math.floor(c / G.cols) + 0.5) * L.s, L.s + 0.6);
     }
+    // ---- the treasures, as far as they have been dug out ----
+    G.gems.forEach((gm, i) => {
+      if (gm.found || flying.some((f) => f.gem === i)) return;
+      const mine = [];
+      G.cells.forEach((cell, c) => { if (cell.dug && cell.gem === i) mine.push(c); });
+      if (!mine.length) return;
+      const c0 = mine[0];
+      const x = L.gx + ((c0 % G.cols) - G.cells[c0].px) * L.s;
+      const y = L.gy + (Math.floor(c0 / G.cols) - G.cells[c0].py) * L.s;
+      ctx.save();
+      ctx.beginPath();
+      for (const c of mine) ctx.rect(L.gx + (c % G.cols) * L.s, L.gy + Math.floor(c / G.cols) * L.s, L.s, L.s);
+      ctx.clip();
+      treasure(ctx, names[i], x, y, gm.w * L.s, gm.h * L.s);
+      ctx.restore();
+    });
 
     // ---- the blocks ----
     if (dropIn > 0) dropIn = Math.min(1, dropIn + dt * 1.6);
@@ -479,14 +461,9 @@ export function openDig(api) {
         y = lerp(-L.s * 2, y, ease.outBack(lag));
       }
       if (cell.dug || br !== undefined) {
-        hole(ctx, x, y, L.s);
-        if (cell.gem >= 0) {
-          const gm = G.gems[cell.gem];
-          if (!gm.found) gemPic(ctx, gm.color, x + L.s / 2, y + L.s / 2, L.s * 0.66, L.s * 0.66);
-        }
         if (cell.cache) {
-          ctx.globalAlpha = 0.5;
-          hammer(ctx, x + L.s / 2, y + L.s / 2, L.s * 0.6, -0.7);
+          ctx.globalAlpha = 0.45;
+          swingHammer(ctx, x + L.s / 2, y + L.s / 2, L.s * 0.7, 0);
           ctx.globalAlpha = 1;
         }
         if (br !== undefined && br < 0.35) {
@@ -496,22 +473,15 @@ export function openDig(api) {
           ctx.globalAlpha = 1 - k;
           ctx.translate(x + L.s / 2, y + L.s / 2 + k * L.s * 0.3);
           ctx.scale(1 - k * 0.4, 1 - k * 0.6);
-          stone(ctx, -L.s / 2, -L.s / 2, L.s, c + G.gate * 97, 1);
+          block(ctx, -L.s / 2, -L.s / 2, L.s, kindOf(c + G.gate * 97, G.gate), 1);
           ctx.restore();
           breaking.set(c, br + dt);
         }
       } else {
         const hurt = swing && swing.cell === c ? clamp01(swing.age / 0.22) : 0;
-        stone(ctx, x, y, L.s, c + G.gate * 97, hurt);
+        block(ctx, x, y, L.s, kindOf(c + G.gate * 97, G.gate), hurt);
       }
     }
-    // found gems lying in place on the board (still in their holes)
-    G.gems.forEach((gm, i) => {
-      if (gm.found && gm.x !== undefined && !flying.some((f) => f.gem === i)) {
-        // (it has already gone up to the tray)
-      }
-    });
-
     // ---- the hammer swinging at a block ----
     if (swing) {
       swing.age += dt;
@@ -520,7 +490,7 @@ export function openDig(api) {
       const y = L.gy + Math.floor(c / G.cols) * L.s + L.s * 0.2;
       const k = clamp01(swing.age / SWING_S);
       const a = lerp(-1.6, 0.2, ease.in(k));
-      hammer(ctx, x, y, L.s * 1.1, a);
+      swingHammer(ctx, x, y, L.s * 1.35, a);
       if (swing.age >= SWING_S && !swing.hit) { swing.hit = true; strike(c); }
       if (swing.age >= SWING_S + 0.14 || (swing.hit && queue.length && !busy)) {
         swing = null;
@@ -550,7 +520,7 @@ export function openDig(api) {
       ctx.beginPath();
       ctx.rect(-half / 2, -half / 2, half, half);
       ctx.clip();
-      stone(ctx, -half / 2 - half * p.qx, -half / 2 - half * p.qy, L.s, p.seed, 1);
+      block(ctx, -half / 2 - half * p.qx, -half / 2 - half * p.qy, L.s, p.kind, 1);
       ctx.restore();
     }
     for (let i = rings.length - 1; i >= 0; i--) {
@@ -574,7 +544,7 @@ export function openDig(api) {
       const e = ease.inOut(k);
       const x = lerp(f.x0, f.x1, e);
       const y = lerp(f.y0, f.y1, e) - Math.sin(k * Math.PI) * 80;
-      hammer(ctx, x, y, 34 * (1 - k * 0.4), -0.7 + k * 6);
+      swingHammer(ctx, x, y, 48 * (1 - k * 0.4), k * TAU);
       if (k >= 1) {
         flyIn.splice(i, 1);
         f.onArrive();
@@ -591,15 +561,20 @@ export function openDig(api) {
       const hold = 0.35;
       if (f.age < hold) {
         const p = f.age / hold;
-        bigGem(ctx, f.color, f.from.x, f.from.y - p * 6, f.from.w, f.from.h, 1);
+        rays(ctx, f.from.x + f.from.w / 2, f.from.y + f.from.h / 2, Math.max(f.from.w, f.from.h) * 0.9, t, LOOK.rays, 12);
+        treasure(ctx, f.name, f.from.x, f.from.y - p * 6, f.from.w, f.from.h);
       } else {
         const k = ease.inOut(clamp01((f.age - hold) / 0.55));
         const sl = f.slot;
-        const x = lerp(f.from.x, sl.x, k);
-        const y = lerp(f.from.y, sl.y, k) - Math.sin(k * Math.PI) * 60;
-        const w = lerp(f.from.w, sl.w, k);
-        const h = lerp(f.from.h, sl.h, k);
-        bigGem(ctx, f.color, x, y, w, h, 1 - k * 0.6);
+        // (one that lay upright turns to lie flat in its slot)
+        const turned = f.from.h > f.from.w && sl.w > sl.h;
+        const w = lerp(turned ? f.from.h : f.from.w, sl.w, k);
+        const h = lerp(turned ? f.from.w : f.from.h, sl.h, k);
+        ctx.save();
+        ctx.translate(lerp(f.from.x + f.from.w / 2, sl.x + sl.w / 2, k), lerp(f.from.y + f.from.h / 2, sl.y + sl.h / 2, k) - Math.sin(k * Math.PI) * 60);
+        if (turned) ctx.rotate((1 - k) * (Math.PI / 2));
+        treasure(ctx, f.name, -w / 2, -h / 2, w, h);
+        ctx.restore();
         if (f.age - hold > 0.55) {
           burst(fx, sl.x + sl.w / 2, sl.y + sl.h / 2, { n: 16, colors: ['#fff', '#ffe070'], speed: 160, size: 4, kind: 'star', gravity: 0, life: 0.6 });
           flying.splice(i, 1);
@@ -607,11 +582,26 @@ export function openDig(api) {
       }
     }
 
-    // ---- the gate's prize under the board ----
-    if (v.game.reward) {
-      const cy = Math.min(g.h - 30, L.prizeY);
-      ribbon(ctx, `Gate ${G.gate + 1} prize`, g.w / 2 - 30, cy, 170, 30);
-      chest(ctx, g.w / 2 + 92, cy - 4, 42, 0);
+    ctx.restore(); // (the clip)
+
+    // ---- the sign: how much of this gate is found ----
+    {
+      piece(ctx, 'sign', L.cx, L.signY, L.signW);
+      const box = signBox(A, L.cx, L.signY, L.signW);
+      const bh = box.h * 0.4;
+      const have = G.gems.filter((q) => q.found).length;
+      fitText(ctx, v.title, L.cx, box.y + box.h * 0.29, box.h * 0.42, box.w - 10, PAINT.words);
+      signBar(ctx, box.x + 2, box.y + box.h * 0.55, box.w - 4 - bh * 1.1, bh, have / G.gems.length, `Gate ${G.gate + 1} of ${G.gates}: ${have} of ${G.gems.length}`);
+      piece(ctx, 'prize', box.x + box.w - bh * 0.5, box.y + box.h * 0.55 + bh * 0.35, bh * 1.7);
+    }
+
+    // ---- nothing left to dig with ----
+    if (G.tools < 1 && !swing && !queue.length && !flying.length && gateOpen < 0) {
+      const w = Math.min(L.w - 60, 300);
+      const py = L.gy + L.gh / 2 - 42 + Math.sin(t * 3) * 3;
+      plaque(ctx, L.cx - w / 2, py, w, 84, 20);
+      fitText(ctx, 'No hammers left!', L.cx, py + 28, 30, w - 24, PAINT.cream, PAINT.dark);
+      fitText(ctx, `Win a level for ${G.toolsPerWin[0]} or more`, L.cx, py + 60, 20, w - 24, LOOK.gold, PAINT.dark);
     }
 
     // ---- a gate opening: the chest in the middle ----
@@ -622,8 +612,8 @@ export function openDig(api) {
       ctx.fillRect(-10, -10, g.w + 20, g.h + 20);
       ctx.globalAlpha = 1;
       const k = ease.outBack(clamp01(gateOpen / 0.45));
-      rays(ctx, g.w / 2, g.h * 0.48, 220 * k, t, LOOK.prizeRays, 16);
-      chest(ctx, g.w / 2, g.h * 0.48, 140 * k, clamp01((gateOpen - 0.5) / 0.4));
+      rays(ctx, g.w / 2, g.h * 0.48, 220 * k, t, LOOK.rays, 16);
+      piece(ctx, 'prize', g.w / 2, g.h * 0.48, 190 * k * (gateOpen > 0.45 ? 1 + 0.07 * Math.abs(Math.sin(gateOpen * 9)) : 1));
       if (gateOpen > 0.6 && !g._burstDone) {
         g._burstDone = true;
         burst(fx, g.w / 2, g.h * 0.45, { n: 50, colors: ['#ffe070', '#fff', '#ff7ab0', '#7ad8ff'], speed: 420, size: 6, kind: 'star', life: 1.4 });
@@ -632,7 +622,6 @@ export function openDig(api) {
 
     sparks(ctx, fx, dt);
     floaters(ctx, words, dt);
-    ctx.restore();
   };
   // ---- Opening: the hammers won since the last look fly in ----
   {

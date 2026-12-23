@@ -401,8 +401,10 @@ export function drawPrompt(ctx, p, dt) {
     ctx.font = `18px ${GAME_FONT}`;
     const w = ctx.measureText(p.text).width + 28;
     const ty = p.y + 56;
-    plaque(ctx, p.x - w / 2, ty - 17, w, 34, 17);
-    bigText(ctx, p.text, p.x, ty + 1, 18, '#fff', HOUSE.roseDark);
+    const wide = ctx.canvas.width / ctx.getTransform().a; // (the words stay on the screen)
+    const px = Math.max(w / 2 + 8, Math.min(wide - w / 2 - 8, p.x));
+    plaque(ctx, px - w / 2, ty - 17, w, 34, 17);
+    bigText(ctx, p.text, px, ty + 1, 18, '#fff', HOUSE.roseDark);
   }
   ctx.restore();
 }

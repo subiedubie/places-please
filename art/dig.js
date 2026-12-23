@@ -1,13 +1,23 @@
-// Made by tools/art/pack_dig.py from tools/art/digblocks.py renders.
-// Name: [x, y, w, h] in dig.webp; each picture is one whole cell.
-export const DIG_FRAMES = {
-  'block-0': [0, 0, 192, 192],
-  'block-1': [194, 0, 192, 192],
-  'block-2': [388, 0, 192, 192],
-  'block-3': [0, 194, 192, 192],
-  'crack-0': [194, 194, 192, 192],
-  'crack-1': [388, 194, 192, 192],
-  'crack-2': [0, 388, 192, 192],
-  'crack-3': [194, 388, 192, 192],
-  'hole': [388, 388, 192, 192],
+// Made by tools/art/pack_dig.py: [x, y, w, h] of each picture in dig.webp.
+export const DIG_ART = {
+  sign: [0, 904, 900, 338],
+  prize: [275, 482, 420, 340],
+  mole: [482, 0, 299, 420],
+  mouse: [783, 0, 419, 420],
+  badger: [0, 482, 273, 420],
+  'block-crate': [728, 1244, 200, 200],
+  'block-clay': [930, 1244, 200, 200],
+  'block-sand': [1132, 1244, 200, 200],
+  'block-stone': [0, 1566, 200, 200],
+  hole: [202, 1566, 200, 200],
+  crack: [404, 1566, 200, 200],
+  ruby: [606, 1566, 160, 160],
+  goblet: [768, 1566, 160, 160],
+  key: [930, 1566, 320, 160],
+  glasses: [0, 1768, 320, 160],
+  scepter: [322, 1768, 480, 160],
+  crown: [902, 904, 320, 320],
+  mask: [0, 1244, 480, 320],
+  chest: [0, 0, 480, 480],
+  hammer: [482, 1244, 244, 260],
 };
