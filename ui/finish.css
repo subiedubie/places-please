@@ -1,0 +1,53 @@
+/* THE END OF A LEVEL (v71): a curtain call that fills the screen.
+   Built in index.html (#finish) and ui/screens.js (finish). One painting
+   (art/finish-won.webp, or finish-lost.webp), one word, the coins, one button.
+   Change the colours here. */
+.fin-screen {
+  --fin-cream: #fff3cf;   /* the big word */
+  --fin-edge: #6d0a24;    /* its dark edge */
+  --fin-gold: #f0b93a;    /* rims */
+  padding: 0; background: #3a0c18; overflow: hidden;
+  flex-direction: column; justify-content: space-between; align-items: center;
+}
+.fin-scene {
+  position: absolute; inset: 0; background: url(../art/finish-won.webp) center bottom / cover no-repeat;
+  animation: fin-scene 1.4s cubic-bezier(.2, .7, .2, 1);
+}
+.fin-screen.lost .fin-scene { background-image: url(../art/finish-lost.webp); }
+/* The floor darkens a little under the coins and the button. */
+.fin-scene::after { content: ''; position: absolute; inset: 60% 0 0; background: linear-gradient(rgba(60, 10, 20, 0), rgba(60, 10, 20, .6)); }
+
+.fin-top, .fin-foot { position: relative; width: 100%; max-width: 440px; display: flex; flex-direction: column; align-items: center; }
+.fin-top { padding: calc(env(safe-area-inset-top, 0px) + 9vh) 12px 0; gap: 4px; }
+.fin-level {
+  padding: 5px 20px 6px; border-radius: 999px; color: var(--fin-edge); font: 700 21px/1.1 var(--game);
+  background: linear-gradient(#fffaf0, #f7e3b8); border: 3px solid var(--fin-gold); box-shadow: 0 3px 0 #a86f12, 0 6px 12px rgba(50, 5, 15, .35);
+}
+.fin-word {
+  margin: 0; color: var(--fin-cream); font: 700 clamp(72px, 25vw, 104px)/1.05 var(--show); text-align: center;
+  -webkit-text-stroke: 10px var(--fin-edge); paint-order: stroke fill; stroke-linejoin: round;
+  filter: drop-shadow(0 5px 0 #4a0418) drop-shadow(0 10px 14px rgba(50, 0, 15, .45));
+  animation: fin-word .55s cubic-bezier(.2, 1.5, .4, 1) .1s backwards;
+}
+.fin-screen.lost .fin-word { font-size: clamp(42px, 13.5vw, 56px); -webkit-text-stroke: 8px #14204a; filter: drop-shadow(0 4px 0 #0b1433); margin-top: 8px; }
+
+.fin-foot { padding: 0 24px calc(env(safe-area-inset-bottom, 0px) + 28px); gap: 20px; }
+.fin-coins {
+  display: flex; align-items: center; min-width: 170px; height: 54px; padding: 0 26px 0 50px; margin-left: 26px; position: relative;
+  border-radius: 999px; background: linear-gradient(#fffaf0, #f7e3b8); border: 4px solid var(--fin-gold);
+  box-shadow: 0 4px 0 #a86f12, 0 10px 18px rgba(50, 5, 15, .4); animation: fin-up .4s ease-out .35s backwards;
+}
+.fin-coins[hidden] { display: none; }
+.fin-coins canvas { position: absolute; left: -30px; width: 76px !important; height: 76px !important; filter: drop-shadow(0 4px 4px rgba(60, 20, 0, .4)); }
+.fin-coins b { flex: 1; text-align: center; color: #5a2a10; font: 700 34px/1 var(--game); font-variant-numeric: tabular-nums; }
+.fin-foot .go-btn { max-width: 320px; min-height: 72px; font-weight: 700; animation: fin-up .4s ease-out .5s backwards; }
+
+@keyframes fin-scene { from { transform: scale(1.08); } }
+@keyframes fin-word { from { transform: scale(.4); opacity: 0; } }
+@keyframes fin-up { from { transform: translateY(24px); opacity: 0; } }
+@media (max-height: 700px) {
+  .fin-top { padding-top: calc(env(safe-area-inset-top, 0px) + 5vh); }
+  .fin-foot { gap: 14px; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 16px); }
+  .fin-foot .go-btn { min-height: 62px; }
+}
+@media (prefers-reduced-motion: reduce) { .fin-scene, .fin-word, .fin-coins, .fin-foot .go-btn { animation: none; } }

@@ -93,7 +93,6 @@ const GAIN_STEP_MS = 150;            // ...and the wait between one badge's "+3"
 const GAIN_FLOAT_MS = 1500;          // how long a "+3" floats (keep the same as ev-plus in ui/events.css)
 const HERO_PX = 116;                  // how wide it is at the top of a detail sheet
 const REFRESH_MS = 20 * 1000;        // how often standings are asked for again
-const SHOW_MS = 6000;                // how long one competition stays on the marquee
 const GOLD = '#e0a100';
 const GOLD_DARK = '#a87400';
 const STEEL = '#6f7a8c';
@@ -668,89 +667,8 @@ export function createEvents(session, onChange) {
       }));
     });
     if (!events.length) mount.appendChild(h('p', 'note ev-empty', TEXT.noEvents));
-    drawShow(events, false);
     fitBadges();
     if (round) showGains(round, events, tray.length);
-  }
-
-  // ---- The marquee: one competition at a time, in the middle of Home ----
-  let showId = null;   // the one that is up
-  let showTimer = 0;
-  // What to say about an event in one exciting line.
-  function pitch(ev) {
-    const rows = list(ev.rows);
-    const i = rows.findIndex((r) => r && r.you);
-    if (ev.state === 'offer') return 'Ready when you are';
-    if (i === 0 && rows.length > 1) return rows[0].score > 0 ? 'You are in the lead!' : 'Be the first to score';
-    if (i > 0 && !ev.total && !ev.lanes) {
-      const gap = rows[i - 1].score - rows[i].score + 1;
-      return `${num(gap)} more to pass ${rows[i - 1].name}`;
-    }
-    if (ev.total) return `${num(Math.max(0, ev.total.need - ev.total.have))} more fills the pot`;
-    if (ev.progress && ev.progress.need > 0) {
-      const left = Math.max(0, ev.progress.need - ev.progress.have);
-      return left ? `${num(left)} more to the next prize` : 'Ready to collect';
-    }
-    return ev.summary || '';
-  }
-  function drawShow(events, next) {
-    const mount = $('home-show');
-    if (!mount) return;
-    const open = events.filter((e) => !stateWord(e.state));
-    mount.hidden = !open.length;
-    if (!open.length) { mount.textContent = ''; return; }
-    let i = Math.max(0, open.findIndex((e) => e.id === showId));
-    if (next) i = (i + 1) % open.length;
-    const ev = getDetail(open[i].id, now()) || open[i];
-    const fresh = showId !== ev.id;
-    showId = ev.id;
-    mount.textContent = '';
-    const card = h('button', 'show' + (fresh ? ' turn' : ''));
-    card.type = 'button';
-    paintColors(card, ev);
-    card.setAttribute('aria-label', [ev.title, ev.summary].filter(Boolean).join(', '));
-    card.onclick = () => (ev.game && GAMES[ev.game.kind] ? playGame(ev.id) : openDetail(ev.id));
-    const pic = h('span', 'show-pic');
-    pic.appendChild(icon(92, (ctx, s) => drawEventIcon(ctx, ev, s, theme), ''));
-    card.append(h('span', 'show-rays'), h('span', 'show-name', ev.title || 'Event'), pic);
-    const say = bubbleText(ev);
-    if (ev.state === 'offer') card.appendChild(h('span', 'show-go', TEXT.start));
-    else if (say) card.appendChild(h('span', 'show-big', say));
-    if (ev.state !== 'offer' && (ev.progress || ev.total)) {
-      const track = h('span', 'show-track');
-      const fill = h('span', 'show-fill');
-      fill.style.width = (partOf(ev) * 100).toFixed(1) + '%';
-      track.appendChild(fill);
-      card.appendChild(track);
-    }
-    card.appendChild(h('span', 'show-line', pitch(ev)));
-    const prize = list(ev.prizes)[0] && list(ev.prizes)[0].reward;
-    const step = list(ev.steps).find((x) => x.current);
-    const win = prize || (step && step.reward);
-    if (win) {
-      const row = h('span', 'show-prize');
-      row.appendChild(renderReward(win, 22));
-      card.appendChild(row);
-    }
-    if (ev.endsAt !== null && ev.endsAt !== undefined) card.appendChild(countdown(ev.endsAt, '', 'show-time'));
-    mount.appendChild(card);
-    const dots = h('div', 'show-dots');
-    open.forEach((e, n) => {
-      const d = h('button', 'show-dot' + (n === i ? ' on' : ''));
-      d.type = 'button';
-      d.setAttribute('aria-label', e.title || 'Event');
-      d.onclick = () => { showId = e.id; drawShow(getEvents(now()), false); };
-      dots.appendChild(d);
-    });
-    mount.appendChild(dots);
-    clearTimeout(showTimer);
-    if (open.length > 1) {
-      showTimer = setTimeout(() => {
-        const home = $('screen-home');
-        if (home && !home.hidden && (!back || back.hidden)) drawShow(getEvents(now()), true);
-        else showId = ev.id;
-      }, SHOW_MS);
-    }
   }
 
   // Choose the badge size and the gap between badges so that the longer

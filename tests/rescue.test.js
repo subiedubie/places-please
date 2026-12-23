@@ -40,11 +40,11 @@ test('scenes come round in order and each try gets its own board', () => {
   assert.ok(RESCUE.order.length >= 3);
 });
 
-test('the board is small, four colors, and the engine never ends it by itself', () => {
+test('the board is as wide as a level board, four colors, and the engine never ends it by itself', () => {
   for (let i = 0; i < RESCUE.order.length; i++) {
     const ep = episodeAt(i);
     const level = rescueLevel(ep);
-    assert.ok(level.cols >= 7 && level.cols <= 8 && level.rows >= 7 && level.rows <= 8);
+    assert.ok(level.cols === 9 && level.rows >= 7 && level.rows <= 8);
     assert.equal(level.colors, 4);
     const game = newGame(level, ep.seed);
     assert.equal(game.status, 'playing');

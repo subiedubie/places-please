@@ -235,7 +235,7 @@ async function endLevel(settle) {
   if (!result) { goHome(); return; }
   onLevel = false; // (nothing can be moved from here on)
   if (result.status === 'won') await finale(game);
-  await ui.finish(result, levelN, (box) => eventUi.resultsInto(box, result));
+  await ui.finish(result, levelN);
   // THE AUTO-SHOW: the side games this level moved open one after another
   // (the hop over the coals, hammers to crush blocks with ...), then Home.
   if (stage) stage.show(false);

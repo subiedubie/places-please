@@ -37,7 +37,7 @@ import {
 
 // ---- Settings for the look (the rules' numbers are in config/rescue.js) ----
 const MAX_CELL = 52;        // board cells never bigger than this
-const BOARD_SHARE = 0.52;   // most of the screen height the board may take
+const MIN_SCENE = 145;      // the stage above the board keeps at least this much height
 const MAX_BITS = 140;       // most sparks / drops / confetti at once (phones)
 const MAX_FLYERS = 18;      // most gems flying to the bucket at once
 const SWAP_MS = 80;
@@ -156,7 +156,7 @@ export function openRescue(api, cfg = RESCUE) {
   function lay() {
     const W = g.w, H = g.h;
     const { cols, rows } = game.board;
-    const cell = Math.max(22, Math.min(MAX_CELL, Math.floor((W - 20) / cols), Math.floor((H * BOARD_SHARE - 10) / rows)));
+    const cell = Math.max(22, Math.min(MAX_CELL, Math.floor((W - 16) / cols), Math.floor((H - MIN_SCENE - 70) / rows)));
     const bw = cell * cols, bh = cell * rows;
     const ox = Math.round((W - bw) / 2);
     const oy = Math.round(H - bh - 10);

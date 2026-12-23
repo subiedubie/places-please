@@ -24,9 +24,11 @@ export const RESCUE = {
   // (thousandths of a second), so the level's own coins can count up first.
   offerDelayMs: 1400,
 
-  // The little board: columns, rows and gem colors (4 = Topaz, Ruby,
-  // Sapphire, Emerald). Every scene uses it unless the scene says otherwise.
-  board: { cols: 7, rows: 8, colors: 4 },
+  // The board: columns, rows and gem colors (4 = Topaz, Ruby, Sapphire,
+  // Emerald). Every scene uses it unless the scene says otherwise. 9 columns
+  // since v71, as wide as a level's board (it was 7 and looked shrunk); the
+  // goals below went up with it so each rescue is as hard as before.
+  board: { cols: 9, rows: 8, colors: 4 },
 
   // The scenes come round in this order, one per episode.
   order: ['flood', 'fire', 'sandbags', 'trapdoor'],
@@ -49,7 +51,7 @@ export const RESCUE = {
   scenes: {
     flood: {
       title: 'The pit is flooding!',
-      goal: { color: 2, need: 65 },
+      goal: { color: 2, need: 90 },
       clock: 'moves',
       limit: 13,
       pushBack: 0.004,
@@ -59,7 +61,7 @@ export const RESCUE = {
     },
     fire: {
       title: 'The curtain is on fire!',
-      goal: { need: 240 },
+      goal: { need: 270 },
       clock: 'seconds',
       limit: 45,
       pushBack: 0.0008,
@@ -69,7 +71,7 @@ export const RESCUE = {
     },
     sandbags: {
       title: 'The rig is fraying!',
-      goal: { color: 0, need: 66 },
+      goal: { color: 0, need: 72 },
       clock: 'moves',
       limit: 12,
       pushBack: 0.004,
@@ -80,7 +82,7 @@ export const RESCUE = {
     },
     trapdoor: {
       title: 'The trapdoor is opening!',
-      goal: { color: 1, need: 65 },
+      goal: { color: 1, need: 85 },
       clock: 'moves',
       limit: 13,
       pushBack: 0.004,

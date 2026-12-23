@@ -207,13 +207,28 @@ export function openPacks(packs, onDone) {
   let age = 0;
   let dealt = 0;      // cards turned over
   let flipAge = 0;
+  let doneAge = 0;    // seconds since the last card turned
 
+  // (v70) NO TAPS: the pack floats for OPEN_AFTER seconds, bursts, deals its
+  // cards and turns them over; CLOSE_AFTER seconds after the last card has
+  // turned, the next pack comes, or the screen closes. A tap only hurries it.
+  const OPEN_AFTER = 0.7;
+  const CLOSE_AFTER = 0.5;
   function show() {
     g.chip(`${i + 1}/${list.length}`);
     g.buttons([]);
-    g.note(list[i].gold ? 'A gold pack! Tap it to open.' : 'Tap the pack to open it.');
+    g.note(list[i].gold ? 'A gold pack!' : 'Opening your pack…');
+    phase = 'wait';
+    age = 0;
   }
   show();
+
+  function next() {
+    if (i === list.length - 1) { g.close(); return; }
+    i++;
+    dealt = 0;
+    show();
+  }
 
   function grid(n) {
     const cols = n <= 3 ? n : n <= 6 ? 3 : 4;
@@ -230,21 +245,16 @@ export function openPacks(packs, onDone) {
       age = 0;
     } else if (phase === 'deal') {
       dealt = list[i].cards.length; // hurry
+    } else if (phase === 'done') {
+      next();
     }
   };
 
   function finishPack() {
     phase = 'done';
-    const last = i === list.length - 1;
+    doneAge = 0; // not `age`: that one also places the cards
     const fresh = list[i].cards.filter((c) => c.isNew).length;
     g.note(fresh ? `${fresh} new ${fresh === 1 ? 'card' : 'cards'} for your album!` : 'Extra copies: give them to castmates who ask.');
-    g.buttons([{ text: last ? 'Done' : 'Next pack', cls: 'primary', onClick: () => {
-      if (last) { g.close(); return; }
-      i++;
-      phase = 'wait';
-      dealt = 0;
-      show();
-    } }]);
   }
 
   g.draw = (ctx, dt, t) => {
@@ -256,8 +266,17 @@ export function openPacks(packs, onDone) {
     glow.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, g.w, g.h);
+    if (phase === 'done') {
+      doneAge += dt;
+      if (doneAge >= CLOSE_AFTER) {
+        const last = i === list.length - 1;
+        next();
+        if (last) return;
+      }
+    }
     const pack = list[i];
     age += dt;
+    if (phase === 'wait' && age > OPEN_AFTER) { phase = 'burst'; age = 0; }
     if (phase === 'wait' || phase === 'burst') {
       const s = Math.min(g.w * 0.62, g.h * 0.5);
       rays(ctx, g.w / 2, g.h * 0.45, s * 1.2, t, pack.gold ? LOOK.raysGold : LOOK.rays, 16);

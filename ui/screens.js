@@ -10,9 +10,6 @@ import { ECONOMY } from '../config/economy.js';
 import { nameFor } from '../config/help.js';
 import { OBSTACLES, DROPPER } from '../config/obstacles.js';
 
-// The end-of-level card: false = just the coins (v43); true = the full list
-// of coin lines and of every side game the level moved (before v43).
-const FINISH_LIST = false;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 export const EXPORT_REMINDER_DAYS = 14; // remind to export after this many days
@@ -305,52 +302,47 @@ export function createScreens(theme) {
     $('pre-play').focus({ preventScroll: true });
   }
 
-  // ---- After a level: stays up until it is closed ----
-  // fill(box) adds what the side games gained.
-  function finish(result, levelN, fill) {
+  // ---- After a level: the curtain call (v71) ----
+  // A full-screen painting, one word, the coins counting up, one button.
+  // Stays up until the button is pressed. What the side games gained shows
+  // on their own screens right after this.
+  const COUNT_MS = 900; // how long the coins take to count up
+  function finish(result, levelN) {
     return new Promise((done) => {
       const won = result.status === 'won';
       const box = $('finish');
+      const coins = (result.settlement && result.settlement.coins) || 0;
       box.classList.toggle('lost', !won);
       $('fin-title').textContent = 'Level ' + num(levelN);
       $('fin-word').textContent = won ? 'Bravo!' : 'Not this time';
-      const art = $('fin-art');
-      art.textContent = '';
-      const name = won ? 'badge-trophy' : 'badge-masks';
-      art.appendChild(iconCanvas(120, (ctx) => drawArt(ctx, name, 60, 60, 120, 120)));
-      // (v43) Only the coins in all: the side games each show what the
-      // level gave them on their own screens right after this, so the long
-      // list of events and rewards is no longer repeated here.
-      // FINISH_LIST = true brings the full list back.
-      const lines = $('fin-lines');
-      const more = $('fin-events');
-      more.textContent = '';
-      if (FINISH_LIST) {
-        coinLines(result, lines);
-        fill(more);
-        more.scrollTop = 0;
-      } else {
-        lines.textContent = '';
-        const coins = (result.settlement && result.settlement.coins) || 0;
-        const row = document.createElement('div');
-        row.className = 'line total';
-        const a = document.createElement('span');
-        a.textContent = coins > 0 ? 'Coins' : (won ? 'Coins' : 'No coins this time');
-        const b = document.createElement('span');
-        b.textContent = coins > 0 ? '+' + num(coins) : '';
-        row.append(a, b);
-        lines.appendChild(row);
+      const strip = $('fin-lines');
+      strip.textContent = '';
+      strip.hidden = coins <= 0;
+      let frame = 0;
+      if (coins > 0) {
+        const pic = iconCanvas(64, (ctx) => drawArt(ctx, 'coin', 32, 32, 64, 64));
+        const n = document.createElement('b');
+        strip.setAttribute('aria-label', `${num(coins)} coins`);
+        strip.append(pic, n);
+        const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        n.textContent = '+' + num(still ? coins : 0);
+        const from = performance.now() + 450; // after the word has landed
+        const step = (ms) => {
+          const p = Math.max(0, Math.min(1, (ms - from) / COUNT_MS));
+          n.textContent = '+' + num(Math.round(coins * (1 - (1 - p) ** 3)));
+          if (p < 1) frame = requestAnimationFrame(step);
+        };
+        if (!still) frame = requestAnimationFrame(step);
       }
-      more.hidden = !FINISH_LIST;
       box.hidden = false;
-      const close = () => {
+      const ok = $('fin-ok');
+      ok.onclick = () => {
+        cancelAnimationFrame(frame);
         box.hidden = true;
-        $('fin-ok').onclick = null;
-        $('fin-x').onclick = null;
+        ok.onclick = null;
         done();
       };
-      $('fin-ok').onclick = close;
-      $('fin-x').onclick = close;
+      ok.focus({ preventScroll: true });
     });
   }
 
