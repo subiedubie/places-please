@@ -27,7 +27,8 @@ import { COLLECTIONS } from '../config/album.js';
 import { GAMES, useRewardChips } from './games/index.js'; // the side games' own play screens
 import { runShows } from './games/autoshow.js'; // after a level: the side games that moved
 import { pickShows, showsFor, waitingShows } from '../meta/autoshow.js';
-import { openPacks, drawCard, SET_LOOK, drawFramed } from './games/packs.js'; // opening card packs
+import { openPacks, drawCard, drawCardBack, SET_LOOK, drawFramed } from './games/packs.js'; // opening card packs
+import { loadCards, drawCover } from './cards.js'; // the painted Playbill cards
 
 // ---- Words and numbers you may want to change ----
 
@@ -1298,8 +1299,8 @@ export function createEvents(session, onChange) {
         fr.appendChild(me);
         const earned = list(team.frames);
         fr.appendChild(h('p', 'note', earned.length
-          ? 'Tap a frame to wear it. Finish more plays in the Playbill album to earn more.'
-          : 'Finish a play in the Playbill album (all nine cards) to earn its frame.'));
+          ? 'Tap a frame to wear it. Finish more sets in the Playbill album to earn more.'
+          : 'Finish a set in the Playbill album (all nine cards) to earn its frame.'));
         const frow = h('div', 'ev-avatars ev-frame-row');
         const plays = COLLECTIONS.flatMap((c) => c.sets.map((x) => x.name));
         const open = new Set(list(safe(() => getAlbum(t)?.sets, [])).map((x) => x.look));
@@ -1314,10 +1315,10 @@ export function createEvents(session, onChange) {
           if (!got && !open.has(k)) continue; // (a collection not open now)
           const b = h('button', 'ev-avatar-btn ev-frame-btn' + (team.frame === k ? ' on' : '') + (got ? '' : ' locked'));
           b.type = 'button';
-          b.setAttribute('aria-label', (plays[k] || `Play ${k + 1}`) + (got ? '' : ', not earned yet'));
+          b.setAttribute('aria-label', (plays[k] || `Set ${k + 1}`) + (got ? '' : ', not earned yet'));
           b.appendChild(youPic(team.avatar, k, 52, '', !got));
           if (got) b.onclick = () => { safe(() => session.team.setFrame(k, now()), null); changed(); };
-          else b.onclick = () => floatBeside(b, `Finish ${plays[k] || 'this play'}`);
+          else b.onclick = () => floatBeside(b, `Finish ${plays[k] || 'this set'}`);
           frow.appendChild(b);
         }
         fr.appendChild(frow);
@@ -1377,19 +1378,33 @@ export function createEvents(session, onChange) {
     const ctx = c.getContext('2d');
     ctx.setTransform(d, 0, 0, d, 0, 0);
     const face = { ...card, setIndex };
-    if (card.owned === false) {
-      ctx.globalAlpha = 0.35;
-      drawCard(ctx, face, 1, 1, w - 2, hgt - 2, 0);
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = 'rgba(30,10,60,.55)';
-      ctx.fillRect(1, 1, w - 2, hgt - 2);
-      ctx.fillStyle = '#fff';
-      ctx.font = `${Math.round(w * 0.4)}px Signika, sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('?', w / 2, hgt * 0.42);
-    } else drawCard(ctx, face, 1, 1, w - 2, hgt - 2, 0.6);
+    const art = SET_LOOK[setIndex % SET_LOOK.length].art;
+    const draw = () => {
+      ctx.clearRect(0, 0, w, hgt);
+      if (card.owned === false) {
+        // (v69) a card not found yet shows its back, a little faded
+        ctx.globalAlpha = 0.6;
+        drawCardBack(ctx, 1, 1, w - 2, hgt - 2, !!card.gold);
+        ctx.globalAlpha = 1;
+      } else drawCard(ctx, face, 1, 1, w - 2, hgt - 2, 0); // 0: no shine on a still picture
+    };
+    // drawn now, and again when a picture still on its way arrives
+    const sheet = card.owned === false ? 'common' : art;
+    if (!sheet || !loadCards(sheet, draw)) draw();
     return c;
+  }
+
+  // A play's little poster: one of its paintings, or its emblem.
+  function playPic(look) {
+    const box = h('span', 'pb-play-pic', look.art ? '' : look.icon);
+    if (look.art) {
+      const c = document.createElement('canvas');
+      c.width = 330;
+      c.height = 264;
+      loadCards(look.art, () => drawCover(c.getContext('2d'), look.art, 8, c.width, c.height));
+      box.appendChild(c);
+    }
+    return box;
   }
   const AVATAR = { piggy: '🐷', cat: '🐱', fox: '🦊', owl: '🦉', bunny: '🐰', bear: '🐻', frog: '🐸', panda: '🐼' };
   // (v52) your icon in a frame (set number, or null for none), as a canvas.
@@ -1465,6 +1480,7 @@ export function createEvents(session, onChange) {
   function openAskPicker() {
     openSheet({
       onBack: openAlbum,
+      cls: 'album-sheet',
       render(body, t) {
         const album = getAlbum(t);
         body.appendChild(h('p', 'note', 'Tap the card you want. A castmate will send it.'));
@@ -1490,6 +1506,10 @@ export function createEvents(session, onChange) {
     });
   }
 
+  // (v69) THE PLAYBILL looks like a printed theatre programme: a crimson
+  // cover with the collection's name, the plays first (they are what you
+  // came for), then the prize and the two ways to get cards. Styles in
+  // ui/album.css (pb-*).
   function openAlbum() {
     openSheet({
       cls: 'album-sheet',
@@ -1499,17 +1519,49 @@ export function createEvents(session, onChange) {
           body.appendChild(h('p', 'note ev-empty', 'No album yet.'));
           return TEXT.album;
         }
-        const top = h('div', 'ev-top');
-        if (album.title) top.appendChild(heading(`Collection: ${album.title}`));
-        const meta = h('div', 'ev-meta');
-        meta.appendChild(h('span', 'ev-summary', `${num(album.owned)}/${num(album.total)} cards`));
-        if (album.endsAt !== null && album.endsAt !== undefined) meta.appendChild(countdown(album.endsAt, 'Ends in ', 'ev-time strong'));
-        top.appendChild(meta);
-        top.appendChild(progressBar(album.owned || 0, album.total || 0));
-        body.appendChild(top);
+        const cover = h('div', 'pb-cover');
+        cover.appendChild(h('div', 'pb-title', album.title || TEXT.album));
+        const meta = h('div', 'pb-meta');
+        meta.appendChild(h('span', 'pb-count', `${num(album.owned)} of ${num(album.total)} cards`));
+        if (album.endsAt !== null && album.endsAt !== undefined) meta.appendChild(countdown(album.endsAt, 'Ends in ', 'pb-time'));
+        cover.appendChild(meta);
+        const bar = h('div', 'pb-bar');
+        const fill = h('div', 'pb-bar-fill');
+        fill.style.width = ((album.owned || 0) / Math.max(1, album.total || 0) * 100).toFixed(1) + '%';
+        bar.appendChild(fill);
+        cover.appendChild(bar);
+        body.appendChild(cover);
+
+        // The nine plays, three across.
+        body.appendChild(h('div', 'pb-h', 'The sets'));
+        body.appendChild(h('p', 'pb-note', 'Finish a set to win its frame for your icon.'));
+        const grid = h('div', 'pb-plays');
+        list(album.sets).forEach((set, i) => {
+          const have = ownedIn(set);
+          const total = list(set.cards).length;
+          const look = SET_LOOK[(set.look ?? i) % SET_LOOK.length];
+          const cell = h('button', 'pb-play' + (set.done ? ' done' : ''));
+          cell.type = 'button';
+          cell.style.setProperty('--a', look.c[0]);
+          cell.style.setProperty('--b', look.c[1]);
+          cell.appendChild(playPic(look));
+          cell.appendChild(h('span', 'pb-play-name', set.name || `Set ${i + 1}`));
+          const pbar = h('span', 'pb-play-bar');
+          const pfill = h('span', 'pb-play-fill');
+          pfill.style.width = (have / Math.max(1, total) * 100).toFixed(0) + '%';
+          pbar.appendChild(pfill);
+          cell.appendChild(pbar);
+          const gold = list(set.cards).find((c) => c.gold);
+          cell.appendChild(h('span', 'pb-play-count', set.done ? 'Complete' : `${have}/${total}` + (gold && gold.owned ? ' ★' : '')));
+          cell.setAttribute('aria-label', `${set.name || 'Set ' + (i + 1)}, ${have} of ${total} cards`);
+          cell.onclick = () => openSet(i);
+          grid.appendChild(cell);
+        });
+        body.appendChild(grid);
+
         if (album.grandPrize) {
-          const grand = h('div', 'card ev-prizes');
-          grand.appendChild(h('div', 'label', TEXT.grand + ' for the whole album'));
+          const grand = h('div', 'card ev-prizes pb-box pb-grand');
+          grand.appendChild(h('div', 'pb-box-h', 'Grand prize for the whole album'));
           grand.appendChild(renderReward(album.grandPrize, 24));
           body.appendChild(grand);
         }
@@ -1517,32 +1569,6 @@ export function createEvents(session, onChange) {
         body.appendChild(askBox(album, t));
         const asks = asksBox(album);
         if (asks) body.appendChild(asks);
-
-        // The nine plays, three across: emblem, a bar, the count, and a star
-        // once the gold card is in.
-        body.appendChild(heading('The nine plays'));
-        body.appendChild(h('p', 'note', 'Finish a play to win its frame for your icon (see Company).'));
-        const grid = h('div', 'ev-grid ev-setgrid');
-        list(album.sets).forEach((set, i) => {
-          const have = ownedIn(set);
-          const look = SET_LOOK[(set.look ?? i) % SET_LOOK.length];
-          const cell = h('button', 'ev-settile' + (set.done ? ' done' : ''));
-          cell.type = 'button';
-          cell.style.setProperty('--a', look.c[0]);
-          cell.style.setProperty('--b', look.c[1]);
-          cell.appendChild(h('span', 'ev-settile-icon', look.icon));
-          cell.appendChild(h('span', 'ev-settile-name', set.name || `Set ${i + 1}`));
-          const bar = h('span', 'ev-settile-bar');
-          const fill = h('span', 'ev-settile-fill');
-          fill.style.width = (have / Math.max(1, list(set.cards).length) * 100).toFixed(0) + '%';
-          bar.appendChild(fill);
-          cell.appendChild(bar);
-          const gold = list(set.cards).find((c) => c.gold);
-          cell.appendChild(h('span', 'ev-settile-count', (set.done ? '✓ ' : '') + `${have}/${list(set.cards).length}` + (gold && gold.owned ? ' ★' : '')));
-          cell.onclick = () => openSet(i);
-          grid.appendChild(cell);
-        });
-        body.appendChild(grid);
         return TEXT.album;
       },
     });
@@ -1560,7 +1586,7 @@ export function createEvents(session, onChange) {
         body.appendChild(heading(`You found all ${num(album.total)} cards!`));
         body.appendChild(h('p', 'note', `"${last.title}" is complete. Your grand prize:`));
         body.appendChild(renderReward(last.reward, 30));
-        body.appendChild(h('p', 'note', `The next collection, "${album.title}", is open now: nine new plays, nine new frames.`));
+        body.appendChild(h('p', 'note', `The next collection, "${album.title}", is open now: nine new sets, nine new frames.`));
         const b = h('button', 'btn primary', 'Collect and start the next');
         b.type = 'button';
         b.onclick = () => {
@@ -1602,9 +1628,13 @@ export function createEvents(session, onChange) {
   }
 
   // The nine cards of one set.
+  // Three cards across, as wide as the sheet allows.
+  const cardWidth = () => Math.max(84, Math.min(128, Math.floor((Math.min(window.innerWidth, 460) - 46) / 3)));
+
   function openSet(index) {
     openSheet({
       onBack: openAlbum,
+      cls: 'album-sheet',
       render(body, t) {
         const album = getAlbum(t);
         const set = album && list(album.sets)[index];
@@ -1612,17 +1642,21 @@ export function createEvents(session, onChange) {
           body.appendChild(h('p', 'note ev-empty', 'This set is not available.'));
           return TEXT.album;
         }
-        const top = h('div', 'ev-top');
-        const meta = h('div', 'ev-meta');
-        meta.appendChild(h('span', 'ev-summary', `${ownedIn(set)}/${list(set.cards).length} cards`));
-        if (set.done) meta.appendChild(h('span', 'ev-tag won', 'Complete'));
-        top.appendChild(meta);
+        const look = SET_LOOK[(set.look ?? index) % SET_LOOK.length];
+        const top = h('div', 'pb-cover pb-setcover');
+        top.style.setProperty('--a', look.c[0]);
+        top.style.setProperty('--b', look.c[1]);
+        top.appendChild(playPic(look));
+        const words = h('div', 'pb-setwords');
+        words.appendChild(h('div', 'pb-title', set.name || TEXT.album));
+        words.appendChild(h('div', 'pb-count', set.done ? 'Complete' : `${ownedIn(set)} of ${list(set.cards).length} cards`));
+        top.appendChild(words);
         body.appendChild(top);
         const canAsk = !(album.canAskAt > t) && !(album.ask && album.ask.state === 'waiting');
         const grid = h('div', 'ev-cardgrid');
         list(set.cards).forEach((card, k) => {
           const cell = h('div', 'ev-cardcell');
-          cell.appendChild(cardPic(card, set.look ?? index, 96));
+          cell.appendChild(cardPic(card, set.look ?? index, cardWidth()));
           if (card.count > 1) cell.appendChild(h('span', 'ev-copies', `×${card.count}`));
           if (!card.owned && !card.gold && canAsk) {
             const b = h('button', 'btn quiet ev-askbtn', 'Request');
@@ -1630,17 +1664,18 @@ export function createEvents(session, onChange) {
             b.onclick = () => { safe(() => session.albumAsk?.(index, k, now()), false); changed(); };
             cell.appendChild(b);
           }
+          if (!card.owned) cell.appendChild(h('span', 'pb-cardname', card.name));
           if (card.gold && !card.owned) cell.appendChild(h('span', 'ev-goldnote', 'Gold packs only'));
           grid.appendChild(cell);
         });
         body.appendChild(grid);
         if (set.reward) {
-          const prize = h('div', 'card ev-prizes');
-          prize.appendChild(h('div', 'label', 'For finishing this set'));
+          const prize = h('div', 'card ev-prizes pb-box');
+          prize.appendChild(h('div', 'pb-box-h', 'For finishing this set'));
           prize.appendChild(renderReward(set.reward, 24));
           body.appendChild(prize);
         }
-        return set.name || TEXT.album;
+        return TEXT.album;
       },
     });
   }

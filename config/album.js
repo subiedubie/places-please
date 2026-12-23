@@ -52,53 +52,56 @@ export const ALBUM = {
   // Paid once when all 81 cards are owned.
   grandPrize: { coins: 20000, boosters: { prism: 3, drill: 3 }, boost: { powers: ['prism', 'show', 'spot-h'], minutes: 120 } },
 
+  // `art` is the set's painted picture, art/cards/<art>.webp (made by
+  // tools/art/pack_cards.py), its cards in the same order as `cards`; a set
+  // without one is drawn with its `icon`. `c` is its two colours.
   // The stars of the nine cards in each set, in order. Early sets are easy
   // to finish; the last ones hold the rare cards.
   sets: [
     {
-      name: 'The Lighthouse Keeper\'s Daughter',
+      name: 'Birds', art: 'birds', icon: '🦚', c: ['#3aa0a8', '#0a4a5a'],
       stars: [1, 1, 1, 1, 1, 2, 2, 2, 3],
-      cards: ['The Lamp Room', 'Storm Bell', 'Oilskin Coat', 'Spiral Stair', 'Gull on the Rail', 'The Logbook', 'Rowboat at Dawn', 'The Letter in the Bottle', 'First Light'],
+      cards: ['Cardinal', 'Blue Jay', 'Hummingbird', 'Snowy Owl', 'Flamingo', 'Toucan', 'Puffin', 'Kingfisher', 'Peacock'],
     },
     {
-      name: 'A Fiddle for the Mayor',
+      name: 'Flowers', art: 'flowers', icon: '🌻', c: ['#f0b030', '#8a4a08'],
       stars: [1, 1, 1, 1, 2, 2, 2, 3, 3],
-      cards: ['Town Square', 'The Borrowed Fiddle', 'Ribbon Cutting', 'Brass Band', 'The Mayor\'s Sash', 'Dancing Shoes', 'Lost Sheet Music', 'The Midnight Reel', 'Key to the City'],
+      cards: ['Sunflower', 'Tulip', 'Lotus', 'Hibiscus', 'Orchid', 'Daffodil', 'Lavender', 'Dahlia', 'Peony'],
     },
     {
-      name: 'Tea at the End of the Line',
+      name: 'Botanical Flowers', art: 'botanical', icon: '🌿', c: ['#7ab070', '#1e5a38'],
       stars: [1, 1, 1, 2, 2, 2, 3, 3, 4],
-      cards: ['Station Clock', 'Chipped Teapot', 'The Last Timetable', 'Porter\'s Cap', 'Window Seat', 'The Missed Train', 'Steam on the Platform', 'Two Tickets', 'The Stationmaster\'s Toast'],
+      cards: ['California Poppy', 'Foxglove', 'Bearded Iris', 'Southern Magnolia', 'Bleeding Heart', 'Cornflower', 'Passionflower', 'Chrysanthemum', 'Bird of Paradise'],
     },
     {
-      name: 'The Clockmaker\'s Apprentice',
+      name: 'English Garden Roses', art: 'roses', icon: '🌹', c: ['#e8708a', '#8a1038'],
       stars: [1, 1, 1, 2, 2, 3, 3, 4, 4],
-      cards: ['Workbench', 'Loupe and Tweezers', 'Mainspring', 'The Cuckoo Door', 'Brass Gears', 'Pendulum', 'The Stopped Hour', 'Moonphase Dial', 'The Masterpiece'],
+      cards: ['Apricot Rose', 'Blush Rose', 'Crimson Rose', 'Butter Yellow Rose', 'White Rose', 'Coral Rose', 'Lilac Rose', 'Climbing Roses', 'The Rose Bouquet'],
     },
     {
-      name: 'Moon Over the Orchard',
+      name: 'Moon Over the Orchard', icon: '🌕', c: ['#6a6ad8', '#1a1a6a'],
       stars: [1, 1, 2, 2, 2, 3, 3, 4, 4],
       cards: ['Picking Ladder', 'Bushel Basket', 'Cider Press', 'Paper Moon', 'The Scarecrow\'s Waltz', 'Harvest Supper', 'Lantern in the Branches', 'The Proposal', 'First Frost'],
     },
     {
-      name: 'The Understudy Goes On',
+      name: 'The Understudy Goes On', icon: '🎭', c: ['#e04a7a', '#7a0a34'],
       stars: [1, 1, 2, 2, 3, 3, 3, 4, 5],
       cards: ['Half-Hour Call', 'Borrowed Costume', 'The Prompt Corner', 'Greasepaint', 'Stage Fright', 'The Missed Cue', 'Flowers at the Stage Door', 'Standing Ovation', 'Name in Lights'],
     },
     {
-      name: 'Seven Hats for Señora Luz',
+      name: 'Wild Animals', art: 'wild', icon: '🐯', c: ['#e8903a', '#7a3408'],
       stars: [1, 2, 2, 2, 3, 3, 4, 4, 5],
-      cards: ['The Hat Shop', 'Straw Boater', 'Feathered Cloche', 'Hatpin', 'The Wedding Veil', 'Top Hat Trick', 'The Sunday Parade', 'Wind on the Bridge', 'The Seventh Hat'],
+      cards: ['Red Panda', 'Elephant', 'Lion', 'Giraffe', 'Polar Bear', 'Koala', 'Sea Otter', 'Orca', 'Tiger'],
     },
     {
-      name: 'The Paper Lantern Opera',
+      name: 'Philosophers', art: 'philosophers', icon: '📜', c: ['#b89a70', '#4a3420'],
       stars: [1, 2, 2, 3, 3, 3, 4, 4, 5],
-      cards: ['Overture', 'Rice-Paper Screen', 'The River Boat', 'Shadow Puppets', 'Aria at Dusk', 'The Fan Dance', 'A Thousand Lanterns', 'The Painted Bridge', 'Finale by Firelight'],
+      cards: ['Confucius', 'Laozi', 'Hypatia', 'Ibn Sina', 'Immanuel Kant', 'Mary Wollstonecraft', 'Friedrich Nietzsche', 'W. E. B. Du Bois', 'Socrates'],
     },
     {
-      name: 'Curtain at Midnight',
+      name: 'Greek & Roman Gods', art: 'greek', icon: '⚡', c: ['#e0b040', '#6a4408'],
       stars: [2, 2, 3, 3, 3, 4, 4, 5, 5],
-      cards: ['Empty House', 'The Ghost Light', 'Velvet Rope', 'Trap Door', 'The Phantom Usher', 'Masquerade', 'The Chandelier', 'The Last Bow', 'Final Curtain'],
+      cards: ['Athena (Minerva)', 'Poseidon (Neptune)', 'Aphrodite (Venus)', 'Apollo', 'Artemis (Diana)', 'Hermes (Mercury)', 'Hades (Pluto)', 'Demeter (Ceres)', 'Zeus (Jupiter)'],
     },
   ],
 };

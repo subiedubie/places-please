@@ -4,8 +4,8 @@
 // To publish an update:
 //   1. run `node tools/update-sw-list.js` (rewrites the list below)
 //   2. raise the version number in CACHE (v1 -> v2 -> ...)
-const CACHE = 'places-please-v77';
-// The theaters behind the levels are kept as they are first seen, not all at
+const CACHE = 'places-please-v78';
+// The theaters behind the levels and the painted card sets are kept as they are first seen, not all at
 // the start, and stay through updates. Raise the number if a picture changes.
 const THEATERS = 'pp-theaters-1';
 
@@ -20,6 +20,7 @@ const FILES = [
   './art/atlas.js',
   './art/atlas.webp',
   './art/button-green.webp',
+  './art/cards-common.webp',
   './art/chest-red.webp',
   './art/dig.js',
   './art/dig.webp',
@@ -140,9 +141,11 @@ const FILES = [
   './meta/session.js',
   './meta/shop.js',
   './meta/team.js',
+  './ui/album.css',
   './ui/anim.js',
   './ui/art.js',
   './ui/boosters.js',
+  './ui/cards.js',
   './ui/eventicons.js',
   './ui/events.css',
   './ui/events.js',
@@ -227,7 +230,7 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   if (new URL(request.url).origin !== self.location.origin) return;
 
-  if (new URL(request.url).pathname.includes('/art/theaters/')) {
+  if (/\/art\/(theaters|cards)\//.test(new URL(request.url).pathname)) {
     event.respondWith(
       caches.open(THEATERS).then((cache) => cache.match(request).then((cached) => cached || fetch(request).then((answer) => {
         if (answer.ok) event.waitUntil(cache.put(request, answer.clone()));

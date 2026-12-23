@@ -12,8 +12,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const SHIPPED_FILES = ['index.html', 'manifest.webmanifest'];
 export const SHIPPED_FOLDERS = ['engine', 'levels', 'meta', 'ui', 'config', 'icons', 'art', 'vendor'];
-// Fetched (and then kept) only when a level needs them: sw.js, THEATERS.
-export const NOT_LISTED = ['art/theaters'];
+// Fetched (and then kept) only when they are first needed: sw.js, THEATERS.
+export const NOT_LISTED = ['art/theaters', 'art/cards'];
 export const START_MARKER = '// FILES-START';
 export const END_MARKER = '// FILES-END';
 

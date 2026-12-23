@@ -4,7 +4,8 @@
 // New cards get a NEW ribbon; gold cards shine. Then the next pack.
 //   openPacks([{ gold, cards: [{ set, setIndex, name, stars, gold, isNew, count, setHave }] }])
 import { openGame, bigText, burst, sparks, rays, backdrop, rr, ease, clamp01, lerp, TAU, GAME_FONT, HOUSE, plaque } from './kit.js';
-import { MORE_COLLECTIONS } from '../../config/collections.js';
+import { COLLECTIONS } from '../../config/album.js';
+import { drawPainted, drawCommon, loadCards } from '../cards.js';
 
 // (v59) THE PLAYBILL SCREEN'S COLORS: the light house page with a blush of
 // theatre rose; rose and gold light behind the pack. Change them here.
@@ -25,24 +26,20 @@ const LOOK = {
   setWords: HOUSE.roseDark,                  // the set counts under the cards
 };
 
-// One emblem and colour per play (set), in album order.
-export const SET_LOOK = [
-  { icon: '⚓', c: ['#3a9ad8', '#0a3a7a'] },
-  { icon: '🎻', c: ['#e0802a', '#7a2a00'] },
-  { icon: '🚂', c: ['#4ab07a', '#0a5a30'] },
-  { icon: '🕰️', c: ['#c8a040', '#6a4a00'] },
-  { icon: '🌕', c: ['#6a6ad8', '#1a1a6a'] },
-  { icon: '🎭', c: ['#e04a7a', '#7a0a34'] },
-  { icon: '🎩', c: ['#a04ad8', '#3a0a6a'] },
-  { icon: '🏮', c: ['#e04a3a', '#7a1000'] },
-  { icon: '🕯️', c: ['#3a3a5a', '#0a0a1a'] },
-  // the later collections (config/collections.js), nine plays each
-  ...MORE_COLLECTIONS.flatMap((c) => c.sets.map((s) => ({ icon: s.icon, c: s.c }))),
-];
+// One emblem and colour per play (set), in album order. A play with painted
+// cards also has art (its picture's name) and names (its nine cards in order).
+export const SET_LOOK = COLLECTIONS.flatMap((c) => c.sets.map((s) => ({ icon: s.icon, c: s.c, art: s.art, names: s.cards })));
 
 // One card face, w x h, top-left at (x, y).
 export function drawCard(ctx, card, x, y, w, h, t = 0) {
   const look = SET_LOOK[card.setIndex % SET_LOOK.length];
+  if (look.art) {
+    const k = look.names.indexOf(card.name);
+    if (k >= 0 && drawPainted(ctx, look.art, k, card, x, y, w, h)) {
+      if (card.gold) shine(ctx, x + w * 0.04, y + h * 0.06, w * 0.92, h * 0.88, t);
+      return;
+    }
+  }
   ctx.save();
   // frame
   if (card.gold) {
@@ -117,23 +114,28 @@ export function drawCard(ctx, card, x, y, w, h, t = 0) {
   lines.push(line);
   lines.slice(0, 2).forEach((ln, i) => ctx.fillText(ln, x + w / 2, py + ph + h * 0.17 + i * fs * 1.1));
   if (card.gold) {
-    // a moving shine across a gold card
-    ctx.save();
-    rr(ctx, x, y, w, h, w * 0.1);
-    ctx.clip();
-    const sx = x - w + ((t * 0.6) % 1.6) * w * 2;
-    const gl = ctx.createLinearGradient(sx, y, sx + w * 0.5, y + h);
-    gl.addColorStop(0, 'rgba(255,255,255,0)');
-    gl.addColorStop(0.5, 'rgba(255,255,255,.55)');
-    gl.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = gl;
-    ctx.fillRect(x, y, w, h);
-    ctx.restore();
+    shine(ctx, x, y, w, h, t);
   }
   ctx.restore();
 }
 
+// A moving shine across a gold card.
+function shine(ctx, x, y, w, h, t) {
+  ctx.save();
+  rr(ctx, x, y, w, h, w * 0.1);
+  ctx.clip();
+  const sx = x - w + ((t * 0.6) % 1.6) * w * 2;
+  const gl = ctx.createLinearGradient(sx, y, sx + w * 0.5, y + h);
+  gl.addColorStop(0, 'rgba(255,255,255,0)');
+  gl.addColorStop(0.5, 'rgba(255,255,255,.55)');
+  gl.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = gl;
+  ctx.fillRect(x, y, w, h);
+  ctx.restore();
+}
+
 export function drawCardBack(ctx, x, y, w, h, gold) {
+  if (drawCommon(ctx, gold ? 'goldBack' : 'back', x, y, w, h)) return;
   ctx.save();
   const g = ctx.createLinearGradient(x, y, x, y + h);
   g.addColorStop(0, gold ? '#ffd84a' : '#d0183c');
@@ -159,6 +161,7 @@ function drawPack(ctx, cx, cy, s, gold, t, shake) {
   ctx.rotate(Math.sin(t * 1.3) * 0.04 + (shake ? (Math.random() - 0.5) * 0.1 * shake : 0));
   const w = s * 0.72;
   const h = s;
+  if (drawCommon(ctx, gold ? 'goldPack' : 'pack', -w / 2, -h / 2, w, h)) { ctx.restore(); return; }
   const g = ctx.createLinearGradient(-w / 2, -h / 2, w / 2, h / 2);
   if (gold) { g.addColorStop(0, '#fff6b0'); g.addColorStop(0.5, '#ffc21a'); g.addColorStop(1, '#a05a00'); }
   else { g.addColorStop(0, '#ff4f7a'); g.addColorStop(0.5, '#c0103c'); g.addColorStop(1, '#5a0420'); }
@@ -201,6 +204,8 @@ export function openPacks(packs, onDone) {
   const list = (packs || []).filter((p) => p && p.cards && p.cards.length);
   if (!list.length) { if (onDone) onDone(); return null; }
   const g = openGame({ title: 'Playbill', top: LOOK.pageTop, bottom: LOOK.pageBottom, onClose: onDone });
+  loadCards('common');
+  for (const p of list) for (const c of p.cards) { const a = SET_LOOK[c.setIndex % SET_LOOK.length].art; if (a) loadCards(a); }
   const fx = [];
   let i = 0;          // which pack
   let phase = 'wait'; // 'wait' | 'burst' | 'deal' | 'done'
@@ -327,9 +332,9 @@ export function openPacks(packs, onDone) {
         } else if (turn >= 1 && card.count > 1) {
           ctx.save();
           ctx.fillStyle = LOOK.count;
-          rr(ctx, x + L.w - 30, y + L.h - 22, 28, 18, 8);
+          rr(ctx, x + L.w - 22, y - 4, 28, 18, 8);
           ctx.fill();
-          bigText(ctx, `×${card.count}`, x + L.w - 16, y + L.h - 13, 12, '#fff', HOUSE.redShadow);
+          bigText(ctx, `×${card.count}`, x + L.w - 8, y + 5, 12, '#fff', HOUSE.redShadow);
           ctx.restore();
         }
       });

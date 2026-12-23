@@ -1,0 +1,108 @@
+/* THE PLAYBILL ALBUM (v69): a printed theatre programme. Cream paper,
+   crimson cover, gold rules. Built by ui/events.js (openAlbum, openSet,
+   openAskPicker); every rule here is scoped to .album-sheet.
+   Change the colours here. */
+.album-sheet {
+  --pb-paper: #fbf3e2;   /* the programme's paper */
+  --pb-paper2: #f2e2c2;  /* a darker fold of it, for boxes */
+  --pb-crimson: #8a1030; /* the cover and the titles */
+  --pb-deep: #560a1e;    /* the cover's dark edge */
+  --pb-gold: #d4a43a;    /* rules and frames */
+  --pb-gold-hi: #f6dc8e; /* the lit side of gold */
+  --pb-ink: #3a2414;     /* body words */
+  --pb-ink2: #7a5a44;    /* small notes */
+}
+
+.ev-sheet.album-sheet { background: var(--pb-paper); color: var(--pb-ink); }
+.album-sheet .ev-sheet-head {
+  background: linear-gradient(var(--pb-crimson), var(--pb-deep));
+  border-bottom: 3px solid var(--pb-gold);
+  border-radius: 18px 18px 0 0;
+  box-shadow: inset 0 -6px 0 -3px var(--pb-gold-hi);
+}
+.album-sheet .ev-sheet-title { color: #fff4d8; text-align: center; text-shadow: 0 2px 0 var(--pb-deep); }
+.album-sheet .ev-sheet-body { gap: 12px; padding: 14px 14px 22px; }
+
+/* ---- The cover: collection name, count, the gold bar ---- */
+.pb-cover {
+  position: relative; padding: 14px 16px 16px; border-radius: 14px; text-align: center;
+  background: radial-gradient(120% 90% at 50% 0%, #fff9ec, var(--pb-paper2));
+  border: 2px solid var(--pb-gold);
+  box-shadow: inset 0 0 0 4px var(--pb-paper), inset 0 0 0 5px var(--pb-gold), 0 3px 0 #c9a46a;
+}
+.pb-title { font: 28px/1.1 var(--show); color: var(--pb-crimson); overflow-wrap: anywhere; }
+.pb-meta { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 10px; margin-top: 6px; }
+.pb-count { font: 18px/1.2 var(--game); color: var(--pb-ink); }
+.pb-time {
+  font: 14px/1 var(--game); color: #fff4d8; background: var(--pb-crimson);
+  padding: 5px 10px; border-radius: 999px;
+}
+.pb-bar {
+  height: 14px; margin: 12px 4px 0; border-radius: 8px; overflow: hidden;
+  background: #e7d3ad; box-shadow: inset 0 2px 3px rgba(90, 50, 10, .3);
+}
+.pb-bar-fill { height: 100%; border-radius: 8px; background: linear-gradient(var(--pb-gold-hi), var(--pb-gold) 60%, #a87010); }
+
+/* ---- Section headings: a title between two gold rules ---- */
+.pb-h {
+  display: flex; align-items: center; gap: 10px; margin-top: 4px;
+  font: 22px/1.1 var(--show); color: var(--pb-crimson);
+}
+.pb-h::before, .pb-h::after { content: ''; flex: 1; height: 0; border-top: 3px double var(--pb-gold); }
+.pb-note { margin: -6px 0 0; text-align: center; font-size: 15px; color: var(--pb-ink2); }
+
+/* ---- The plays: a little poster each ---- */
+.pb-plays { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.pb-play {
+  appearance: none; -webkit-appearance: none; touch-action: manipulation; cursor: pointer; font: inherit;
+  display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 6px 6px 9px;
+  border-radius: 12px; color: var(--pb-ink);
+  background: #fffaf0; border: 2px solid var(--pb-gold); box-shadow: 0 4px 0 #b88a3a, 0 6px 10px rgba(90, 40, 10, .18);
+}
+.pb-play:active { transform: translateY(2px); box-shadow: 0 2px 0 #b88a3a; }
+.pb-play-pic {
+  display: grid; place-items: center; width: 100%; aspect-ratio: 1 / .8; border-radius: 8px;
+  background: radial-gradient(circle at 50% 35%, var(--a), var(--b));
+  box-shadow: inset 0 0 0 2px rgba(255, 240, 200, .55);
+  font-size: 34px; line-height: 1; filter: none;
+}
+.pb-play-pic > img, .pb-play-pic > canvas { width: 100%; height: 100%; object-fit: cover; border-radius: 8px; }
+.pb-play-name { font: 13px/1.15 var(--game); color: var(--pb-crimson); text-align: center; min-height: 2.3em; display: grid; place-items: center; }
+.pb-play-bar { width: 92%; height: 8px; border-radius: 5px; overflow: hidden; background: #e7d3ad; }
+.pb-play-fill { display: block; height: 100%; background: linear-gradient(var(--pb-gold-hi), var(--pb-gold)); }
+.pb-play-count { font: 15px/1 var(--game); color: var(--pb-ink); }
+.pb-play.done { border-color: #2c9a5a; box-shadow: 0 4px 0 #1a6a3a, 0 6px 10px rgba(10, 60, 30, .2); }
+.pb-play.done .pb-play-count { color: #1a7a42; }
+
+/* ---- Boxes: the prize, card points, asking your company ---- */
+.album-sheet .card.pb-box, .album-sheet .card.ev-points, .album-sheet .card.ev-ask, .album-sheet .card.ev-asks {
+  margin: 0; padding: 12px 14px; border-radius: 12px;
+  background: #fffaf0; border: 2px solid #e2c88e; box-shadow: none; color: var(--pb-ink);
+}
+.album-sheet .pb-grand { border-color: var(--pb-gold); background: linear-gradient(#fff6dc, #fdebc0); }
+.pb-box-h, .album-sheet .card .label {
+  font: 17px/1.2 var(--game); color: var(--pb-crimson); letter-spacing: 0; text-transform: none; margin-bottom: 6px;
+}
+.album-sheet .note { color: var(--pb-ink2); font-size: 15px; }
+.album-sheet .ev-track { background: #e7d3ad; }
+.album-sheet .ev-fill { background: linear-gradient(var(--pb-gold-hi), var(--pb-gold)); }
+
+/* ---- One play's page ---- */
+.pb-setcover { display: flex; align-items: center; gap: 12px; text-align: left; padding: 10px 12px; }
+.pb-setcover .pb-play-pic { width: 84px; flex: none; aspect-ratio: 1; font-size: 44px; }
+.pb-setwords { min-width: 0; }
+.pb-setcover .pb-title { font-size: 22px; }
+.pb-setcover .pb-count { margin-top: 4px; display: block; }
+.album-sheet .ev-cardgrid { gap: 12px 8px; }
+.album-sheet .ev-cardpic { filter: drop-shadow(0 3px 3px rgba(90, 40, 10, .28)); }
+.pb-cardname { max-width: 112px; font: 12px/1.15 var(--game); color: var(--pb-ink2); text-align: center; }
+.album-sheet .ev-askbtn {
+  background: #fffaf0; color: var(--pb-crimson); border: 2px solid var(--pb-gold); border-radius: 999px;
+  font: 13px/1 var(--game); padding: 6px 12px;
+}
+.album-sheet .ev-copies { background: var(--pb-crimson); border-color: var(--pb-gold-hi); }
+.album-sheet .ev-goldnote { color: #9a6000; }
+/* The Back button on the crimson bar: cream with a gold edge. */
+.album-sheet .ev-sheet-head .ev-head-btn:not(.ev-x) {
+  background: #fff4d8; color: var(--pb-crimson); border: 2px solid var(--pb-gold); font-family: var(--game);
+}
