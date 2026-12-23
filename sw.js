@@ -7,7 +7,7 @@
 const CACHE = 'places-please-v79';
 // The theaters behind the levels and the painted card sets are kept as they are first seen, not all at
 // the start, and stay through updates. Raise the number if a picture changes.
-const THEATERS = 'pp-theaters-1';
+const THEATERS = 'pp-theaters-2';
 
 // The list between the two markers is written by tools/update-sw-list.js.
 // Do not edit it by hand.
