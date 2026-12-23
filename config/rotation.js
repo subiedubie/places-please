@@ -31,7 +31,7 @@ export const ROTATION = {
   //   shots  (cannon game only) that many cannonball shots, for this run only
   //   show   its screen opens by itself after the next level, won or lost
   // (If it is already running it keeps its place and rounds, and gets these.)
-  next: { tag: 'v68', key: 'matinee', shots: 400, show: true },
+  next: { tag: 'v79', key: 'animaltower', show: true },
 
   // How long an active competition runs if it is not finished first, in
   // hours. `hours` below can give one its own length.

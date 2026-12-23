@@ -4,19 +4,21 @@
 // it sways, and the harder the next one is to land. Each show is a new tower
 // in the next setting. The pictures are made by tools/art/pack_tower.py.
 import { addPicture } from '../eventicons.js';
-import { openGame, burst, sparks, floaters, rays, rr, ease, clamp01, lerp, TAU, HOUSE } from './kit.js';
+import { openGame, burst, sparks, floaters, rays, ease, clamp01, lerp, TAU, HOUSE } from './kit.js';
 import { PAINT, loadPics, pieces, signBox, fitText, plaque, signBar, prizeWords } from './painted.js';
 import { TOWER_ART as A, TOWER_SCENES } from '../../art/tower.js';
 
 const RATIO = 1664 / 768;  // the settings' shape
 const FLOOR = 0.75;        // where the pedestal stands in them, from the top
 const UNIT = 262;          // one animal width, in the sheet's own pixels
-const SIT = 0.87;          // how much of an animal's height shows under the next
+// how much of an animal's height shows under the next one
+const SIT = { hippo: 0.94, lion: 0.84 };
+const sit = (a) => SIT[a] || 0.88;
+const BAR = 0.915;         // where the bar is in the trapeze's picture, from the top
 const FALL = 0.4;          // seconds from the trapeze to the tower
 const LOOK = {
   before: '#f8e2c0', shadow: 'rgba(70,30,20,.28)', veil: 'rgba(255,246,226,.55)', rays: 'rgba(255,214,90,.5)',
   gold: '#ffe070', star: '#ffd84a', starOff: 'rgba(60,8,20,.45)', green: ['#9affb0', '#0a4a1c'],
-  rope: ['#8a5a2a', '#f3d9a0'], bar: ['#7a4212', '#f0b860'],
 };
 const CONFETTI = ['#fff', '#ffe070', '#ff7ab0', '#7ad8ff', '#9af0a0'];
 const SAYS = { good: 'Nice!', sloppy: 'Wobbly!', miss: 'Whoops!' };
@@ -28,7 +30,6 @@ function loadArt() {
   art = loadPics({ sheet: 'tower', ...Object.fromEntries(TOWER_SCENES.map((s) => [s, `tower-${s}`])) });
   piece = pieces(art, A);
 }
-const pic = (name) => (A[name] ? name : 'bear');
 
 function star(ctx, x, y, r, color) {
   ctx.fillStyle = color;
@@ -86,7 +87,7 @@ export function openTower(api) {
     L.k = L.u / UNIT; // sheet pixels to screen pixels
     L.trapY = under + 20; // the bar; the animal hangs under it
     L.floor = L.prizeY - 14; // the pedestal's feet
-    L.pedH = L.u * 0.34;
+    L.pedH = (L.u * 1.5 * A.pedestal[3]) / A.pedestal[2] - 2;
     L.base = L.floor - L.pedH; // the pedestal's top
     L.high = L.trapY + L.u * 1.2 + Math.max(L.u * 0.55, room * 0.14); // the tower's top never goes above this
     L.spare = Math.min(90, g.h * 0.11); // how far the picture slides as the tower grows
@@ -94,11 +95,11 @@ export function openTower(api) {
   }
   g.onResize = () => layout();
 
-  const tall = (a) => A[pic(a)][3] * L.k;
+  const tall = (a) => A[a][3] * L.k;
   const swayAt = (c) => Math.sin((c * TAU) / 2.1) * lean * 0.34 * Math.min(1, stack.length / 5);
   // How much of the sway the animal at place i feels (the top one all of it).
   const feels = (i) => Math.pow((i + 1) / Math.max(1, stack.length), 1.4);
-  const heightOf = (n) => { let y = 0; for (let i = 0; i < n; i++) y += tall(stack[i].a) * SIT; return y; };
+  const heightOf = (n) => { let y = 0; for (let i = 0; i < n; i++) y += tall(stack[i].a) * sit(stack[i].a); return y; };
   const camFor = () => Math.max(0, L.high - (L.base - heightOf(stack.length)));
   const swingX = () => swing.side * Math.cos((swing.t * TAU) / G.swing.seconds) * G.swing.reach;
 
@@ -110,7 +111,7 @@ export function openTower(api) {
     else g.note('Land it in the middle.');
   }
   const paintNext = (c, x, y, s) => {
-    const go = () => { const b = A[pic(G.next)]; piece(c, pic(G.next), x, y, s * 1.12 * Math.min(1, b[2] / b[3])); };
+    const go = () => { const b = A[G.next]; piece(c, G.next, x, y, s * 1.12 * Math.min(1, b[2] / b[3])); };
     if (!art) return;
     if (art.sheet.complete && art.sheet.naturalWidth) go();
     else art.sheet.addEventListener('load', go, { once: true });
@@ -233,15 +234,14 @@ export function openTower(api) {
   }
 
   function drawAnimal(ctx, a, x, feet, sq = 0, turn = 0) {
-    const n = pic(a);
-    const w = A[n][2] * L.k;
-    const h = A[n][3] * L.k;
+    const w = A[a][2] * L.k;
+    const h = A[a][3] * L.k;
     const s = Math.sin(sq * Math.PI) * 0.16 * sq;
     ctx.save();
     ctx.translate(x, feet);
     if (turn) ctx.rotate(turn);
     ctx.scale(1 + s, 1 - s);
-    piece(ctx, n, 0, -h / 2, w);
+    piece(ctx, a, 0, -h / 2, w);
     ctx.restore();
   }
 
@@ -249,24 +249,25 @@ export function openTower(api) {
     const w = L.u * 1.5;
     ctx.fillStyle = LOOK.shadow;
     ctx.beginPath(); ctx.ellipse(L.cx, y + L.pedH, w * 0.58, L.u * 0.09, 0, 0, TAU); ctx.fill();
-    if (A.pedestal) { // its top edge a little behind the first animal's feet
-      const h = (w * A.pedestal[3]) / A.pedestal[2];
-      piece(ctx, 'pedestal', L.cx, y - L.pedH * 0.12 + h / 2, w);
-      return;
-    }
-    plaque(ctx, L.cx - w / 2, y, w, L.pedH, 10);
+    piece(ctx, 'pedestal', L.cx, y - 2 + (w * A.pedestal[3]) / A.pedestal[2] / 2, w);
   }
 
+  // The bar's middle is at (x, y); the ropes go on up out of the picture.
   function trapeze(ctx, x, y) {
-    const w = L.u * 0.62;
-    for (const d of [-1, 1]) {
-      for (const [lw, c] of [[5, LOOK.rope[0]], [2.5, LOOK.rope[1]]]) {
-        ctx.lineWidth = lw; ctx.strokeStyle = c;
-        ctx.beginPath(); ctx.moveTo(L.cx + d * w * 0.5 + (x - L.cx) * 0.3, -10); ctx.lineTo(x + d * w * 0.42, y); ctx.stroke();
-      }
+    const [sx, sy, sw, sh] = A.trapeze;
+    const w = L.u * 0.92;
+    const k = w / sw;
+    const strip = sh * 0.3; // the plain ropes at the top of the picture
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(((L.cx - x) / L.u) * -0.07);
+    let top = -sh * k * BAR;
+    ctx.drawImage(art.sheet, sx, sy, sw, sh, -w / 2, top, w, sh * k);
+    while (y + top > -30) {
+      top -= strip * k;
+      ctx.drawImage(art.sheet, sx, sy, sw, strip, -w / 2, top, w, strip * k + 0.6);
     }
-    if (A.trapeze) { piece(ctx, 'trapeze', x, y, w * 1.15); return; }
-    for (const [h, c] of [[11, LOOK.bar[0]], [6, LOOK.bar[1]]]) { ctx.fillStyle = c; rr(ctx, x - w * 0.55, y - h / 2, w * 1.1, h, h / 2); ctx.fill(); }
+    ctx.restore();
   }
 
   g.draw = (ctx, dt, t) => {
@@ -304,7 +305,7 @@ export function openTower(api) {
       const f = sway * feels(i);
       const hop = finale ? Math.abs(Math.sin(finale.age * 6 - i * 0.5)) * 10 * Math.min(1, finale.age * 3) : 0;
       if (y - tall(k.a) < L.footY) drawAnimal(ctx, k.a, L.cx + (k.x + f) * L.u, y - hop, k.sq, f * 0.28);
-      y -= tall(k.a) * SIT;
+      y -= tall(k.a) * sit(k.a);
     }
 
     // ---- the trapeze and who is on it ----
