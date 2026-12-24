@@ -33,6 +33,11 @@ export const RESCUE = {
   // The scenes come round in this order, one per episode.
   order: ['flood', 'fire', 'sandbags', 'trapdoor'],
 
+  // Who needs saving: they take turns, one per episode.
+  //   'ruby' the woman in the ruby dress   'cricket'   'cat'
+  // (pictures: tools/art/pack_violinists.py)
+  cast: ['cat', 'ruby', 'cricket'],
+
   // THE SCENES
   //   title     the words on the ribbon above the scene
   //   goal      what to clear: { color: 0..3, need } for one gem color
@@ -50,12 +55,12 @@ export const RESCUE = {
   //   won       the line shown when she is saved
   scenes: {
     flood: {
-      title: 'The pit is flooding!',
+      title: 'The water is rising!',
       goal: { color: 2, need: 90 },
       clock: 'moves',
       limit: 13,
       pushBack: 0.004,
-      ask: 'Clear the blue gems to bail out the orchestra pit.',
+      ask: 'Clear the blue gems to bail out the water.',
       lost: 'Soaked to the strings!',
       won: 'Dry feet and a standing ovation!',
     },
@@ -77,7 +82,7 @@ export const RESCUE = {
       pushBack: 0.004,
       ropes: 5, // ropes holding the sandbag; they snap one by one
       ask: 'Clear the amber gems to tie the ropes back up.',
-      lost: 'BONK! She is seeing stars.',
+      lost: 'BONK! Now there are stars.',
       won: 'Tied off tight. Bravo!',
     },
     trapdoor: {
@@ -87,7 +92,7 @@ export const RESCUE = {
       limit: 13,
       pushBack: 0.004,
       ask: 'Clear the red gems to crank the trapdoor shut.',
-      lost: 'Down she goes! (She is fine. Mostly dusty.)',
+      lost: 'Down the hatch! (All fine. Mostly dusty.)',
       won: 'Shut tight. Encore!',
     },
   },
@@ -96,13 +101,15 @@ export const RESCUE = {
   text: {
     title: 'Save the Violinist', // the heading at the top of the screen (keep it short)
     help: 'Help me!',
-    start: 'Save her!',
+    start: 'Rescue!',
     skip: 'Skip',
     again: 'Try again',
     collect: 'Collect',
     later: 'Not now',
     saved: 'Saved!',
     oops: 'Oh no!',
+    danger: 'Danger', // on the sign's bar, which fills as the danger comes closer
+    safe: 'Safe!',
     moves: 'Moves',
     time: 'Time',
     costsNothing: 'Free to play: no lives, no coins.',

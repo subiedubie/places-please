@@ -56,6 +56,10 @@ export function episodeAt(index, cfg = RESCUE, try_ = 0) {
   return { id: 'rescue-' + (index + 1), index, sceneId, seed: seedFor(index, try_), try: try_ };
 }
 
+// Who is on stage: the cast take turns, one per episode (3 of them and 4
+// scenes, so in 12 episodes everyone meets every danger).
+export const castOf = (episode, cfg = RESCUE) => cfg.cast[episode.index % cfg.cast.length];
+
 export function sceneOf(episode, cfg = RESCUE) {
   const scene = cfg.scenes[episode.sceneId];
   if (!scene) throw new Error('unknown rescue scene: ' + episode.sceneId);

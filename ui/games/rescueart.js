@@ -1,82 +1,87 @@
-// SAVE THE VIOLINIST: her rendered pictures (art/rescue.webp, made by
-// tools/art/violinist.py and tools/art/pack_rescue.py). Her body, head and
-// chair are separate pictures, so the screen can bob her head, play the bow
-// stroke, shake her, lift her onto the chair or make her bow.
-// Until the sheet has loaded (or if it is missing) these return false and
-// ui/games/rescue.js draws its older flat version instead.
-import { PPU, RESCUE_FRAMES as F } from '../../art/rescue.js';
-import { VIOLINIST as V, STAGE } from '../../art/violinist.js';
+// SAVE THE VIOLINIST: its painted pictures (made by tools/art/pack_violinists.py).
+// Three violinists take turns (config/rescue.js cast): a woman in a ruby dress
+// at the theater, a cricket on the seaside plaza, a cat on a wooden deck. Each
+// has seven moods (one picture each) and a stage of its own; any danger can
+// come to any of them. The curtain fire brings its own arch and curtain.
+// Only the pictures of the one on stage are loaded.
+import { VIOLINISTS, PROPS } from '../../art/violinist.js';
 import { FIRE_STAGES } from '../../art/rescue-fire.js';
 
-// One Blender unit is this many of the screen's units (`u`): she sits about
-// 120 units tall in the scenes' own measure, and 3 Blender units tall.
-const UNITS_PER_BU = 40;
-const BOW_STROKES_PER_S = 0.9; // bow strokes a second while she plays
+// ---- Look (all tunable here) ----
+const TALL = 112;         // how tall they stand, in the scenes' units (u)
+const SWAY = 0.022;       // how far they sway while they play (radians)
+const FLOOR_SHARE = 0.87; // their feet are this far down the scene
+// Where on each stage picture (1200 x 960) their feet go (share of its height).
+const FEET_AT = { ruby: 0.78, cricket: 0.9, cat: 0.8 };
+const STAGE = { w: 1200, h: 960 };
+const ARCH = { w: 1248, h: 832, floor: 0.64 }; // the arch that burns
 
-let sheet = null;
-let loading = null;
-export function loadRescueArt() {
-  loadPainted();
-  if (sheet || loading || typeof Image === 'undefined') return loading;
-  loading = new Promise((done) => {
-    const img = new Image();
-    img.onload = () => { sheet = img; done(true); };
-    img.onerror = () => done(false);
-    img.src = new URL('../../art/rescue.webp', import.meta.url).href;
-  });
-  return loading;
-}
-export const rescueArtReady = () => Boolean(sheet);
-
-// ---- v58: the painted violinist and her painted stage (art/violinist.webp,
-// art/rescue-stage.webp; frames in art/violinist.js). While these load (or
-// if they are missing) the older rendered pictures above are used. ----
-const HER_UNITS = 112;   // how tall she stands, in the scenes' units (u); the sandbag hangs at 138
-const SWAY = 0.022;      // how far she sways while she plays (radians)
-const FLOOR_SHARE = 0.78; // her floor sits this far down the scene; the pit shows below
-let painted = null;
-let stagePic = null;
-let firePic = null;
-function loadPainted() {
-  if (painted || typeof Image === 'undefined') return;
-  painted = new Image();
-  painted.src = new URL('../../art/violinist.webp', import.meta.url).href;
-  stagePic = new Image();
-  stagePic.src = new URL('../../art/rescue-stage.webp', import.meta.url).href;
-  firePic = new Image();
-  firePic.src = new URL('../../art/rescue-fire.webp', import.meta.url).href;
+let who = 'ruby';
+let herPic = null, stagePic = null, propPic = null, firePic = null, archPic = null;
+const pics = {};
+function pic(name) {
+  if (typeof Image === 'undefined') return null;
+  if (!pics[name]) {
+    pics[name] = new Image();
+    pics[name].src = new URL(`../../art/${name}.webp`, import.meta.url).href;
+  }
+  return pics[name];
 }
 const ok = (img) => Boolean(img && img.complete && img.naturalWidth);
-export const paintedReady = () => ok(painted) && ok(stagePic);
 
-// Where the floor and the unit go on the painted stage, for a scene R.
-export function paintedLayout(R) {
+// Load what `cast` ('ruby' | 'cricket' | 'cat') needs for a scene.
+export function loadRescueArt(cast, sceneId) {
+  who = VIOLINISTS[cast] ? cast : 'ruby';
+  herPic = pic(`violinist-${who}`);
+  stagePic = pic(`violinist-stage-${who}`);
+  if (Object.keys(PROPS).length) propPic = pic('violinist-props');
+  if (sceneId === 'fire') { firePic = pic('rescue-fire'); archPic = pic('violinist-arch'); }
+}
+export const rescueArtReady = () => ok(herPic) && ok(stagePic);
+
+// Where the floor and the unit go for a scene R: the space they have starts at
+// R.y + R.clear (the sign covers what is above). `up` = extra height wanted (u).
+export function paintedLayout(R, up = 0) {
   const floorY = R.y + R.h * FLOOR_SHARE;
-  const u = Math.max(0.6, Math.min((floorY - R.y - 40) / 150, R.w / 150));
+  const u = Math.max(0.6, Math.min((floorY - R.y - (R.clear || 0)) / (TALL + 14 + up), R.w / 165));
   return { floorY, u };
 }
 
-// How big the painted stage is drawn (k) and where its corner is, to cover R
-// with its floor on floorY.
-function stageFit(R, floorY) {
-  const W = STAGE.w, H = STAGE.h, fy = STAGE.floor * H;
-  const k = Math.max(R.w / W, (floorY - R.y) / fy, (R.y + R.h - floorY) / (H - fy));
-  return { k, x: R.x + (R.w - W * k) / 2, y: floorY - fy * k };
+// The stage, covering R, with the feet's place on floorY.
+export function drawStage(ctx, R, floorY) {
+  if (!ok(stagePic)) return false;
+  const { w, h } = STAGE, fy = FEET_AT[who] * h;
+  const k = Math.max(R.w / w, (floorY - R.y) / fy, (R.y + R.h - floorY) / (h - fy));
+  ctx.drawImage(stagePic, R.x + (R.w - w * k) / 2, floorY - fy * k, w * k, h * k);
+  return true;
+}
+
+// The arch with its curtain, its foot a little behind the violinist.
+function archFit(R, floorY) {
+  const { w, h, floor } = ARCH;
+  const foot = floorY - R.h * 0.04;
+  const k = Math.max(R.w / (w * 0.86), (foot - R.y) / (floor * h));
+  return { k, x: R.x + (R.w - w * k) / 2, y: foot - floor * h * k };
+}
+export function drawArch(ctx, R, floorY) {
+  if (!ok(archPic)) return;
+  const { k, x, y } = archFit(R, floorY);
+  ctx.drawImage(archPic, x, y, ARCH.w * k, ARCH.h * k);
 }
 
 // ---- v61: the curtain really burning (art/rescue-fire.webp): the painted
-// stage repainted in three stages of fire, two paintings of each. Which
+// arch repainted in three stages of fire, two paintings of each. Which
 // stage shows follows the danger; the two paintings swap softly, and the
 // flames alone are drawn again on top, rippling upward, so it flickers. ----
 const FIRE_IN = [[0, 0.06], [0.22, 0.42], [0.62, 0.86]]; // the danger at which each stage starts to show, and is fully there
 const SWAP_S = 0.34;      // seconds from one painting to the other
 const RIPPLE = 5;         // how far the flames ripple sideways (stage pixels)
 const STRIP = 14;         // height of the slices that ripple (sheet pixels)
-export const fireReady = () => paintedReady() && ok(firePic);
+const fireReady = () => ok(firePic) && ok(archPic);
 // d: the danger 0..1; amount: 1 burning, fading to 0 as it is put out.
 export function drawCurtainFire(ctx, R, floorY, d, t, amount = 1, still = false) {
   if (!fireReady() || amount <= 0) return false;
-  const { k, x, y } = stageFit(R, floorY);
+  const { k, x, y } = archFit(R, floorY);
   const shows = FIRE_IN.map(([a, b]) => Math.max(0, Math.min(1, (d - a) / (b - a || 1))));
   // The biggest stage showing, and the one under it while it grows in.
   let top = 0;
@@ -120,7 +125,7 @@ export function drawCurtainFire(ctx, R, floorY, d, t, amount = 1, still = false)
 }
 // Where embers start for danger d: a random spot in the fire, on the screen.
 export function emberSpot(R, floorY, d) {
-  const { k, x, y } = stageFit(R, floorY);
+  const { k, x, y } = archFit(R, floorY);
   const i = d > FIRE_IN[2][0] ? 2 : d > FIRE_IN[1][0] ? 1 : 0;
   const [bx, by, bw, bh] = FIRE_STAGES[i][0].on;
   // (the fire is an upside-down L: up the left curtain, then along the top)
@@ -129,142 +134,61 @@ export function emberSpot(R, floorY, d) {
     : { x: x + (bx + Math.random() * Math.min(bw, 190)) * k, y: y + (by + Math.random() * bh) * k };
 }
 
-// The painted stage, covering R, its floor on floorY.
-function drawPaintedStage(ctx, R, floorY) {
-  const W = STAGE.w, H = STAGE.h, fy = STAGE.floor * H;
-  const { k, x } = stageFit(R, floorY);
-  ctx.drawImage(stagePic, x, floorY - fy * k, W * k, H * k);
-}
-
 // Which painted mood a pose shows.
 function moodFrame(pose) {
   const f = pose.face;
   if (f === 'soggy' || f === 'soot' || f === 'dizzy') return f;
-  if (f === 'happy' || pose.bow || pose.arms === 'out') return 'happy';
-  if (f === 'scared' || pose.arms === 'up') return 'scared';
-  if (f === 'worried') return 'worried';
+  if (f === 'happy' && pose.cheer) return 'happy';
+  if (f === 'scared' || f === 'worried') return f;
   return 'calm';
 }
 
-function drawPaintedHer(ctx, cx, floorY, u, t, pose) {
-  const fr = V[moodFrame(pose)];
+// The violinist, standing on (cx, floorY). pose:
+//   face 'calm' | 'worried' | 'scared' | 'happy' | 'soggy' | 'soot' | 'dizzy'
+//   cheer (arms up)  shake  wobble  squash  hop  still (not playing)  noShadow
+export function drawViolinist(ctx, cx, floorY, u, t, pose) {
+  if (!ok(herPic)) return false;
+  const her = VIOLINISTS[who];
+  const fr = her.moods[moodFrame(pose)];
   const [sx, sy, w, h] = fr.at;
-  const k = (HER_UNITS * u) / V.calm.at[3];
+  const k = (TALL * u) / her.tall;
   const shake = pose.shake ? Math.sin(t * 40) * pose.shake * u : 0;
-  const playing = (pose.arms || 'play') === 'play' && !pose.still;
+  const playing = !pose.still && !pose.cheer && pose.face !== 'scared';
   ctx.save();
   ctx.translate(cx + shake, floorY - (pose.hop || 0) * u);
-  // a soft shadow on the boards
-  const sh = ctx.createRadialGradient(0, 0, 0, 0, 0, 40 * u);
-  sh.addColorStop(0, 'rgba(70,30,10,.38)');
-  sh.addColorStop(1, 'rgba(70,30,10,0)');
-  ctx.fillStyle = sh;
-  ctx.beginPath();
-  ctx.ellipse(0, 0, 40 * u, 7 * u, 0, 0, Math.PI * 2);
-  ctx.fill();
+  if (!pose.noShadow) {
+    ctx.save();
+    ctx.scale(1, 0.17);
+    const sh = ctx.createRadialGradient(0, 0, 0, 0, 0, 40 * u);
+    sh.addColorStop(0, 'rgba(70,30,10,.42)');
+    sh.addColorStop(1, 'rgba(70,30,10,0)');
+    ctx.fillStyle = sh;
+    ctx.beginPath();
+    ctx.arc(0, 0, 40 * u, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
   if (pose.wobble) ctx.rotate(Math.sin(t * 9) * pose.wobble);
   if (playing) ctx.rotate(Math.sin(t * 2.6) * SWAY);
   if (pose.squash) ctx.scale(1 + pose.squash * 0.6, 1 - pose.squash);
-  const bow = pose.bow || 0;
-  if (bow) ctx.scale(1, 1 - bow * 0.06);
   if (playing) ctx.scale(1, 1 + Math.sin(t * 5.5) * 0.008);
-  ctx.drawImage(painted, sx, sy, w, h, -fr.floor[0] * k, -fr.floor[1] * k, w * k, h * k);
+  ctx.drawImage(herPic, sx, sy, w, h, -fr.floor[0] * k, -fr.floor[1] * k, w * k, h * k);
   ctx.restore();
-}
-
-// Draw picture `name` so that its anchor point `pin` ('floor' or 'head')
-// lands on (x, y); k = screen pixels per picture pixel.
-function put(ctx, name, pin, x, y, k) {
-  const f = F[name];
-  if (!sheet || !f) return false;
-  const [sx, sy, w, h] = f.at;
-  const [ax, ay] = f[pin] || [w / 2, h];
-  ctx.drawImage(sheet, sx, sy, w, h, x - ax * k, y - ay * k, w * k, h * k);
   return true;
 }
 
-// A prop standing on the floor at (x, floorY), `size` = its scale (1 = as
-// tall as it is next to her).
-export function drawProp(ctx, name, x, floorY, u, size = 1) {
-  return put(ctx, name, 'floor', x, floorY, (UNITS_PER_BU * u * size) / PPU);
-}
-
-// A prop centred on (x, y) instead (a sandbag on its ropes, a duck afloat,
-// a thrown rose), turned by `angle`.
-export function drawPropAt(ctx, name, x, y, u, size = 1, angle = 0) {
-  const f = F[name];
-  if (!sheet || !f) return false;
-  const k = (UNITS_PER_BU * u * size) / PPU;
-  const [sx, sy, w, h] = f.at;
+// A prop `tall` units high: its middle on (x, y), or its foot with `stand`,
+// or its top with `hang`; turned by `angle` about that point.
+export function drawProp(ctx, name, x, y, u, tall, { angle = 0, stand = false, hang = false, flip = false } = {}) {
+  const f = PROPS[name];
+  if (!f || !ok(propPic)) return false;
+  const [sx, sy, w, h] = f;
+  const k = (tall * u) / h;
   ctx.save();
   ctx.translate(x, y);
   if (angle) ctx.rotate(angle);
-  ctx.drawImage(sheet, sx, sy, w, h, -w * k / 2, -h * k / 2, w * k, h * k);
+  if (flip) ctx.scale(-1, 1);
+  ctx.drawImage(propPic, sx, sy, w, h, (-w * k) / 2, stand ? -h * k : hang ? 0 : (-h * k) / 2, w * k, h * k);
   ctx.restore();
-  return true;
-}
-
-// Her, in a pose (the same pose object ui/games/rescue.js builds):
-//   sit 1 on the chair, 0 standing     onChair: standing ON the chair
-//   arms 'play' | 'up' | 'out'         face 'calm' | 'worried' | 'scared' |
-//   'happy' | 'soggy' | 'soot' | 'dizzy'
-//   bow 0..1  shake  wobble  squash  hop  still (no bow stroke)
-export function drawViolinist(ctx, cx, floorY, u, t, pose) {
-  if (paintedReady()) { drawPaintedHer(ctx, cx, floorY, u, t, pose); return true; }
-  if (!sheet) return false;
-  const k = (UNITS_PER_BU * u) / PPU;
-  const sit = pose.sit ?? 1;
-  const arms = pose.arms || 'play';
-  let body;
-  if (arms === 'play') {
-    // the bow stroke: frames 0 1 2 3 2 1 ...
-    const i = pose.still ? 1 : Math.floor(t * BOW_STROKES_PER_S * 6) % 6;
-    body = 'body-play' + [0, 1, 2, 3, 2, 1][i];
-  } else if (arms === 'out') body = 'body-standout';
-  else body = sit && !pose.onChair ? 'body-situp' : 'body-standup';
-  const head = F['head-' + pose.face] ? 'head-' + pose.face : 'head-calm';
-  const shake = pose.shake ? Math.sin(t * 40) * pose.shake * u : 0;
-
-  ctx.save();
-  ctx.translate(cx + shake, floorY - (pose.hop || 0) * u);
-  // the shadow on the floor
-  ctx.fillStyle = 'rgba(0,0,0,.32)';
-  ctx.beginPath();
-  ctx.ellipse(0, 0, 34 * u, 5 * u, 0, 0, Math.PI * 2);
-  ctx.fill();
-  if (pose.wobble) ctx.rotate(Math.sin(t * 9) * pose.wobble);
-  // the chair behind her (she steps in front of it to stand and bow)
-  put(ctx, 'chair', 'floor', 0, 0, k);
-  if (pose.onChair) ctx.translate(0, -30 * u);
-  if (pose.squash) ctx.scale(1 + pose.squash * 0.6, 1 - pose.squash);
-  const bow = pose.bow || 0;
-  if (bow) ctx.scale(1, 1 - bow * 0.12);
-  put(ctx, body, 'floor', 0, 0, k);
-  // the head, on the neck of this body; it sways a little with the music
-  const f = F[body];
-  const hx = (f.head[0] - f.floor[0]) * k;
-  const hy = (f.head[1] - f.floor[1]) * k;
-  const sway = arms === 'play' && !pose.still ? Math.sin(t * 2.6) * 0.07 : 0;
-  ctx.save();
-  ctx.translate(hx, hy + bow * 16 * u);
-  ctx.rotate(sway + bow * 0.35);
-  put(ctx, head, 'head', 0, 0, k);
-  ctx.restore();
-  ctx.restore();
-  return true;
-}
-
-// A scene's rendered backdrop (stage-flood, stage-fire, stage-sandbags,
-// stage-trapdoor), as wide as the scene, its floor line on floorY.
-export function drawStage(ctx, name, R, floorY) {
-  if (paintedReady()) { drawPaintedStage(ctx, R, floorY); return true; }
-  const f = F[name];
-  if (!sheet || !f) return false;
-  const [sx, sy, w, h] = f.at;
-  const k = R.w / w;
-  const top = floorY - f.floor[1] * k;
-  // (if the picture is shorter than the scene, its top row is stretched up)
-  if (top > R.y) ctx.drawImage(sheet, sx, sy, w, 2, R.x, R.y, R.w, top - R.y + 1);
-  ctx.drawImage(sheet, sx, sy, w, h, R.x, top, R.w, h * k);
   return true;
 }
