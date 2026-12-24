@@ -4,7 +4,7 @@
 // To publish an update:
 //   1. run `node tools/update-sw-list.js` (rewrites the list below)
 //   2. raise the version number in CACHE (v1 -> v2 -> ...)
-const CACHE = 'places-please-v89';
+const CACHE = 'places-please-v90';
 // The theaters behind the levels and the painted card sets are kept as they are first seen, not all at
 // the start, and stay through updates. Raise the number if a picture changes.
 const THEATERS = 'pp-theaters-2';
@@ -87,6 +87,7 @@ const FILES = [
   './art/rescue-fire.js',
   './art/rescue-fire.webp',
   './art/rescue-stage.webp',
+  './art/shop-front.webp',
   './art/shop.js',
   './art/shop.webp',
   './art/tabs.webp',

@@ -166,10 +166,12 @@ export function createShopUi({ session, eventUi, confirm, onChange }) {
         if (!SHOP_ART.front) {
           front.appendChild(el('span', 'sh-awning'));
           front.append(painted('popcorn', 104), painted('popcorn', 104));
+        } else { // popcorn and a heap of coins on the painted counter
+          for (const n of ['popcorn', 'coins']) { const p = painted(n, 118); if (p) front.appendChild(p); }
         }
         body.appendChild(front);
         const purse = el('div', 'sh-purse'); // in the title bar (ui/shop.css)
-        const pile = painted('coins', 28) || picture('coin', 26);
+        const pile = picture('coin', 26);
         if (pile) purse.appendChild(pile);
         purse.appendChild(el('span', '', num(v.coins)));
         purse.setAttribute('aria-label', `You have ${num(v.coins)} coins`);

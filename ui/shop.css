@@ -11,7 +11,11 @@
   position: relative; margin: 0 -12px; height: 134px; display: flex; align-items: flex-end; justify-content: space-between; padding: 0 14px 4px;
   background: radial-gradient(60% 90% at 50% 70%, #ffe7a6, #e8a24a 60%, #b5603a); overflow: hidden; border-bottom: 9px solid var(--wood);
 }
-.sh-front.painting { height: 190px; background: url(../art/shop-front.webp) center / cover no-repeat; }
+.sh-front.painting { /* the painted lobby, seen down to its counter */
+  height: auto; aspect-ratio: 390 / 226; justify-content: center; padding: 0 0 5%;
+  background: radial-gradient(34% 60% at 48% 62%, rgba(255, 226, 150, .55), #0000), url(../art/shop-front.webp) center bottom / cover no-repeat;
+}
+.sh-front.painting .sh-art + .sh-art { margin-left: -34px; }
 .sh-front .sh-art { filter: drop-shadow(0 4px 4px rgba(80, 20, 0, .4)); }
 .sh-awning { /* cream and crimson stripes with a scalloped hem */
   position: absolute; left: 0; right: 0; top: 0; height: 46px;
