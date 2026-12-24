@@ -28,7 +28,7 @@ export function createMarket(getSave, rewards, shop = SHOP, drops = DROPS) {
     tierReward: (tier) => (drops.byTier || [])[tier] || null,
 
     // { coins, shelves: [{ name, items: [{ id, title, price, reward, owned }] }],
-    //   gift: { reward, ready }, deal: { id, title, price, was, reward, ready } }
+    //   gift: { reward, ready }, deal: { id, of (the item's own id), title, price, was, reward, ready } }
     view(now) {
       const save = getSave();
       const day = dayNumber(now);
@@ -46,7 +46,7 @@ export function createMarket(getSave, rewards, shop = SHOP, drops = DROPS) {
         })),
         gift: { reward: shop.dailyGifts[day % shop.dailyGifts.length], ready: m.giftDay !== day },
         deal: {
-          id: 'deal', title: deal.title, reward: deal.reward, was: deal.price,
+          id: 'deal', of: deal.id, title: deal.title, reward: deal.reward, was: deal.price,
           price: Math.round((deal.price * shop.dealShare) / 5) * 5, ready: m.dealDay !== day,
         },
       };

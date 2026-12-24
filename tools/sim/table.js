@@ -17,8 +17,8 @@ import { LIGHTER as L0, FOUR as F0 } from '../../config/moves.js';
 // ---- HOW HARD THE GAME IS ----
 // Share of tries a player on a winning streak should win:
 // [normal, medium, hard, extreme], and Benefit Night (all its goals met).
-const WIN = [0.45, 0.3, 0.2, 0.15];
-const WIN_BENEFIT = 0.4;
+const WIN = [0.55, 0.4, 0.3, 0.25];
+const WIN_BENEFIT = 0.5;
 // A person needs this many times the bot's moves (measured on 66 levels of
 // a real save, 28 Nov. 2026: 1.15; checked again on 86 levels, 23 Dec.: the
 // bot wins 90% of them within the limit, the owner won 92%).

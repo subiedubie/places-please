@@ -1,10 +1,18 @@
-// THE BOX OFFICE on screen: a striped-awning stall with the free gift, today's
-// deal and the shelves. Prices and rules: meta/market.js and config/shop.js.
+// THE BOX OFFICE on screen (v89): the theatre's concession stand. Under the
+// awning, your coins; then the free gift and today's deal; then the shelves,
+// where everything stands on a lit wooden shelf with its price below.
+// Prices and rules: meta/market.js and config/shop.js. Look: ui/shop.css.
 import { drawArt, hasArt } from './art.js';
+import { SHOP_ART } from '../art/shop.js'; // painted pictures (tools/art/pack_shop.py)
 import { openPacks } from './games/packs.js'; // (v52) bought packs open on the pack screen
 
-// The color of each shelf's cards, in the order of the shelves.
-const SHELF_COLORS = [['#ffb52e', '#e06a00'], ['#5aa8ff', '#1450d0'], ['#c07bff', '#6a1ed0'], ['#3fd68a', '#067a42'], ['#ff7ab8', '#c01468']];
+// The cloth behind each shelf (lit middle, dark edge), in the order of the shelves.
+const SHELF_COLORS = [['#6fd0cf', '#167f8a'], ['#8db9f5', '#2c5fb8'], ['#c9a0ec', '#7440a8'], ['#97d79a', '#2f8250'], ['#f6c56a', '#c8791c']];
+// Which painted picture stands for which item (config/shop.js, id).
+const PAINTED = {
+  gift: 'gift', toolbox: 'toolbox', opener: 'case', grand: 'grand',
+  boost15: 'clock15', boost30: 'clock30', boost60: 'clock60', pack1: 'pack', pack3: 'pack3',
+};
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -36,6 +44,16 @@ function collage(size, parts) {
 // A rendered picture from the atlas, or null if there is none by that name.
 export function picture(name, size) {
   return hasArt(name) ? collage(size, [[name, 50, 50, 100]]) : null;
+}
+
+// A painted picture from art/shop.webp, or null if it has none by that name.
+function painted(name, size) {
+  const k = SHOP_ART.names.indexOf(name);
+  if (k < 0) return null;
+  const e = el('span', 'sh-art');
+  e.style.cssText = `width:${size}px;height:${size}px;background-size:${SHOP_ART.cols * size}px ${SHOP_ART.rows * size}px;`
+    + `background-position:${-(k % SHOP_ART.cols) * size}px ${-Math.floor(k / SHOP_ART.cols) * size}px`;
+  return e;
 }
 
 const ART = { spot: 'spot-h' }; // a booster whose picture has another name
@@ -72,13 +90,17 @@ export function createShopUi({ session, eventUi, confirm, onChange }) {
   let note = '';
   let bought = ''; // the item that was just bought: its card jumps
 
-  function priceButton(item, disabled) {
-    const b = el('button', 'shop-buy');
+  // The green price button. With too few coins it is a plain price tag that
+  // says how many are missing.
+  function priceButton(item, coins) {
+    const short = item.price - coins;
+    const b = el('button', 'sh-buy');
     b.type = 'button';
     const coin = picture('coin', 22);
     if (coin) b.appendChild(coin);
     b.appendChild(el('span', '', num(item.price)));
-    b.disabled = disabled;
+    b.disabled = short > 0;
+    b.setAttribute('aria-label', `Buy ${item.title} for ${num(item.price)} coins` + (short > 0 ? `, ${num(short)} coins short` : ''));
     return b;
   }
 
@@ -98,49 +120,63 @@ export function createShopUi({ session, eventUi, confirm, onChange }) {
     if (got && got.packs && got.packs.length) openPacks(got.packs, () => { onChange(); eventUi.refreshSheet(); });
   }
 
-  function stand(reward, size, owned) {
-    const pic = el('div', 'shop-pic');
-    pic.append(el('span', 'show-rays'), itemPicture(reward, size));
-    if (owned !== null && owned !== undefined) pic.appendChild(el('span', 'shop-owned', 'have ' + owned));
-    return pic;
+  // One place on a shelf: the thing itself standing in the light, the shelf's
+  // edge, and under it the name, what is inside and the price.
+  //   tag: a gold ticket at the top ("Free today")   burst: "50% off"
+  function bay({ id, title, reward, owned, size, tag, burst, contents, was, button, extra }) {
+    const box = el('div', 'sh-bay' + (extra ? ' ' + extra : '') + (bought && bought === id ? ' bought' : ''));
+    const lit = el('div', 'sh-lit');
+    const pic = painted(PAINTED[id === 'deal' ? bay.dealOf : id], size) || (id === 'gift' && picture('gift', size)) || itemPicture(reward, size);
+    pic.classList.add('sh-thing');
+    lit.appendChild(pic);
+    if (tag) lit.appendChild(el('span', 'sh-tag', tag));
+    if (burst) lit.appendChild(el('span', 'sh-burst', burst));
+    if (owned) lit.appendChild(el('span', 'sh-owned', '×' + num(owned)));
+    const side = el('div', 'sh-side');
+    const name = el('div', 'sh-name', title);
+    if (was) name.append(' ', el('s', '', num(was)));
+    side.appendChild(name);
+    if (contents) side.appendChild(eventUi.renderReward(reward, 20));
+    side.appendChild(button);
+    box.append(lit, side);
+    return box;
   }
 
-  function card(item, coins, wide) {
-    const box = el('div', 'shop-item' + (wide ? ' wide' : '') + (bought === item.id ? ' bought' : ''));
-    box.append(stand(item.reward, wide ? 104 : 74, item.owned));
-    const side = el('div', 'shop-side');
-    side.appendChild(el('div', 'shop-name', item.title));
-    if (wide || item.reward.boost || item.reward.packs > 1) side.appendChild(eventUi.renderReward(item.reward, 20));
-    const b = priceButton(item, coins < item.price);
-    b.onclick = () => buy(item);
-    side.appendChild(b);
-    box.appendChild(side);
-    return box;
+  // A shelf: its name on a brass plate, and the places on it.
+  function shelf(name, colors, across, bays) {
+    const sect = el('section', 'sh-shelf');
+    sect.style.setProperty('--c', colors[0]);
+    sect.style.setProperty('--d', colors[1]);
+    if (name) sect.appendChild(el('h3', 'sh-plate', name));
+    const grid = el('div', 'sh-bays across' + across);
+    grid.append(...bays);
+    sect.appendChild(grid);
+    return sect;
   }
 
   function open() {
     note = '';
     bought = '';
     eventUi.openSheet({
-      cls: 'shop-sheet',
+      cls: 'album-sheet shop-sheet',
       render(body) {
         const v = session.market.view();
-        const front = el('div', 'shop-front');
-        front.appendChild(el('div', 'shop-sign marquee', session.market.title));
-        const purse = el('div', 'shop-purse');
-        const pile = picture('coin-stack', 38) || picture('coin', 30);
-        if (pile) purse.appendChild(pile);
-        purse.appendChild(el('span', 'shop-coins', num(v.coins)));
-        front.appendChild(purse);
+        bay.dealOf = v.deal.of;
+        const front = el('div', 'sh-front' + (SHOP_ART.front ? ' painting' : ''));
+        if (!SHOP_ART.front) {
+          front.appendChild(el('span', 'sh-awning'));
+          front.append(painted('popcorn', 104), painted('popcorn', 104));
+        }
         body.appendChild(front);
-        if (note) body.appendChild(el('p', 'shop-note', note));
+        const purse = el('div', 'sh-purse'); // in the title bar (ui/shop.css)
+        const pile = painted('coins', 28) || picture('coin', 26);
+        if (pile) purse.appendChild(pile);
+        purse.appendChild(el('span', '', num(v.coins)));
+        purse.setAttribute('aria-label', `You have ${num(v.coins)} coins`);
+        body.appendChild(purse);
+        if (note) body.appendChild(el('p', 'sh-note', note));
 
-        const top = el('div', 'shop-top');
-        const gift = el('div', 'shop-feature gift' + (v.gift.ready ? ' ready' : ''));
-        const box = el('div', 'shop-pic');
-        box.append(el('span', 'show-rays'), picture('gift', 92) || el('span'));
-        gift.append(el('div', 'shop-tag', 'Free today'), box, eventUi.renderReward(v.gift.reward, 22));
-        const take = el('button', 'shop-buy free', v.gift.ready ? 'Open' : 'Tomorrow');
+        const take = el('button', 'sh-buy free', v.gift.ready ? 'Open' : 'Tomorrow');
         take.type = 'button';
         take.disabled = !v.gift.ready;
         take.onclick = () => {
@@ -150,34 +186,25 @@ export function createShopUi({ session, eventUi, confirm, onChange }) {
           eventUi.refreshSheet();
           if (g && g.opened && g.opened.length) openPacks(g.opened, () => { onChange(); eventUi.refreshSheet(); });
         };
-        gift.appendChild(take);
-        const deal = el('div', 'shop-feature deal');
-        deal.append(el('div', 'shop-tag', "Today's deal"), stand(v.deal.reward, 92));
         const off = Math.round((1 - v.deal.price / v.deal.was) * 100);
-        if (v.deal.ready && off > 0) deal.appendChild(el('div', 'shop-burst', `${off}%
-off`));
-        const name = el('div', 'shop-name', v.deal.title + ' ');
-        name.appendChild(el('s', '', num(v.deal.was)));
-        deal.appendChild(name);
-        const db = priceButton(v.deal, !v.deal.ready || v.coins < v.deal.price);
-        if (!v.deal.ready) db.textContent = 'Sold out';
+        const db = priceButton(v.deal, v.coins);
+        if (!v.deal.ready) { db.textContent = 'Sold out'; db.disabled = true; }
         db.onclick = () => buy(v.deal);
-        deal.appendChild(db);
-        top.append(gift, deal);
-        body.appendChild(top);
+        body.appendChild(shelf('', ['#f0808e', '#a5203c'], 2, [
+          bay({ id: 'gift', title: 'Gift', reward: { ...v.gift.reward }, size: 108, tag: 'Free today', contents: true, button: take, extra: v.gift.ready ? 'ready' : '' }),
+          bay({ id: 'deal', title: v.deal.title, reward: v.deal.reward, size: 108, tag: "Today's deal", was: v.deal.was, button: db,
+            burst: v.deal.ready && off > 0 ? `${off}%\noff` : '', contents: Object.keys(v.deal.reward.boosters || {}).length !== 1 }),
+        ]));
 
-        v.shelves.forEach((shelf, i) => {
-          const wide = shelf.items.some((it) => Object.keys(it.reward.boosters || {}).length > 1);
-          const sect = el('section', 'shop-section');
-          const [c, d] = SHELF_COLORS[i % SHELF_COLORS.length];
-          sect.style.setProperty('--c', c);
-          sect.style.setProperty('--d', d);
-          sect.appendChild(el('h3', 'shop-shelf', shelf.name));
-          const n = shelf.items.length;
-          const grid = el('div', 'shop-grid' + (wide ? ' one' : n === 4 || n === 2 ? ' two' : ''));
-          for (const it of shelf.items) grid.appendChild(card(it, v.coins, wide));
-          sect.appendChild(grid);
-          body.appendChild(sect);
+        v.shelves.forEach((s, i) => {
+          const wide = s.items.some((it) => Object.keys(it.reward.boosters || {}).length > 1);
+          const across = wide ? 1 : s.items.length === 4 ? 2 : s.items.length;
+          const size = wide ? 112 : across === 3 ? 84 : 96;
+          body.appendChild(shelf(s.name, SHELF_COLORS[i % SHELF_COLORS.length], across, s.items.map((it) => {
+            const button = priceButton(it, v.coins);
+            button.onclick = () => buy(it);
+            return bay({ ...it, size, button, contents: wide || Boolean(it.reward.boost) });
+          })));
         });
         return session.market.title;
       },

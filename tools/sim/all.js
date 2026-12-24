@@ -9,7 +9,10 @@ import { cpus } from 'node:os';
 const [from = 1, to = 1200, plays = 20] = process.argv.slice(2).map(Number);
 const here = (f) => fileURLToPath(new URL(f, import.meta.url));
 // Every run has a folder of its own, so old measurements never mix in.
-const run = `./out/run-${Date.now()}/`;
+// With RESUME=run-<time> that run goes on: only the levels its again.json names
+// are measured (after a small change of WIN in table.js, run table.js first).
+const resume = process.env.RESUME;
+const run = `./out/${resume || `run-${Date.now()}`}/`;
 mkdirSync(here(run), { recursive: true });
 const cores = Math.max(1, cpus().length - 3);
 
@@ -33,5 +36,6 @@ async function pass(no, levels) {
   return JSON.parse(readFileSync(here(`${run}again.json`)));
 }
 
-let todo = Array.from({ length: to - from + 1 }, (_, i) => from + i);
-for (let no = 1; no <= 3 && todo.length; no++) todo = await pass(no, todo);
+let todo = resume ? JSON.parse(readFileSync(here(`${run}again.json`))) : Array.from({ length: to - from + 1 }, (_, i) => from + i);
+const first = resume ? 4 : 1;
+for (let no = first; no < first + 3 && todo.length; no++) todo = await pass(no, todo);
