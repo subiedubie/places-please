@@ -431,7 +431,7 @@ export function openRescue(api, cfg = RESCUE) {
     ctx.rect(R.x, R.y, R.w, R.h);
     ctx.clip();
     // u: one unit; they are 112 units tall
-    const { u, floorY } = paintedLayout(R, ep.sceneId === 'sandbags' ? 12 : ep.sceneId === 'flood' ? 16 : 0);
+    const { u, floorY } = paintedLayout(R, ep.sceneId === 'sandbags' ? 12 : ep.sceneId === 'flood' ? 20 : 0);
     const herX = R.x + R.w * 0.5;
     const S = { R, u, floorY, herX, t, dt, d: shownDanger, age: phaseAge, phase };
     if (rescueArtReady()) {
@@ -551,8 +551,8 @@ export function openRescue(api, cfg = RESCUE) {
     const { R, u, floorY, herX, t } = S;
     const base = R.y + R.h + 6;
     const d = S.phase === 'lost' ? 1 : S.d;
-    const stand = 16 * u; // they stand on the drums
-    const high = floorY - stand - 52 * u; // the water ends at their chest
+    const stand = 21 * u; // they stand on a row of drums
+    const high = floorY - stand - 46 * u; // the water ends at their chest
     let k = d;
     let pose;
     if (S.phase === 'lost') {
@@ -577,7 +577,8 @@ export function openRescue(api, cfg = RESCUE) {
       float('swan', herX - R.w * 0.33 + Math.sin(t * 0.4) * 8 * u, 40, 1);
       float('boat', herX + R.w * 0.36 + Math.sin(t * 0.5 + 2) * 8 * u, 36, 2);
     }
-    const drums = drawProp(ctx, 'drums', herX, floorY + 4 * u, u, 24, { stand: true });
+    for (const x of [-24, 24]) drawProp(ctx, 'drum', herX + x * u, floorY + 1 * u, u, 27, { stand: true });
+    const drums = drawProp(ctx, 'drum', herX, floorY + 5 * u, u, 30, { stand: true });
     S.standY = drums ? stand : 0;
     drawViolinist(ctx, herX, floorY - S.standY, u, t, { ...pose, noShadow: drums });
     if (S.phase === 'lost' && S.age > 0.8) fish(ctx, herX + 2 * u, floorY - S.standY - 116 * u, u, t);
@@ -687,7 +688,7 @@ export function openRescue(api, cfg = RESCUE) {
     }
     drawViolinist(ctx, herX, floorY, u, t, pose);
     // The bag hangs beside their head, sinking a little as ropes go; at the end it swings over and falls.
-    const BAG = 46; // how tall it is (u)
+    const BAG = 60; // how tall it is (u)
     const hangX = herX - 58 * u, hangY = by + (26 + 18 * d) * u - up * 90 * u;
     const bagX = lerp(hangX, herX - 6 * u, drop);
     const bagY = lerp(hangY, floorY - (112 + BAG - 12) * u, drop) - Math.sin(drop * Math.PI) * 26 * u;

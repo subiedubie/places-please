@@ -89,6 +89,7 @@ const FILES = [
   './art/violinist-arch.webp',
   './art/violinist-cat.webp',
   './art/violinist-cricket.webp',
+  './art/violinist-props.webp',
   './art/violinist-ruby.webp',
   './art/violinist-stage-cat.webp',
   './art/violinist-stage-cricket.webp',

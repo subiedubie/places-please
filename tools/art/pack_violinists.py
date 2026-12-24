@@ -16,7 +16,7 @@ from scipy import ndimage
 src = sys.argv[1]
 art = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'art')
 MOODS = ('calm', 'worried', 'scared', 'happy', 'soggy', 'soot', 'dizzy')
-FEET = {'ruby': None, 'cricket': None, 'cat': None}
+CAST = ('ruby', 'cricket', 'cat')
 K = 0.42  # pixels kept of the 1100-tall paintings
 
 
@@ -49,7 +49,7 @@ def sheet(pics, to, wide):
 
 
 cast = {}
-for who in FEET:
+for who in CAST:
     feet = None
     pics, spots = {}, {}
     for m in MOODS:
@@ -65,10 +65,10 @@ for who in FEET:
             if who == 'cat':  # its puff touches the fur: gone above the ears
                 a[:430, :, 3] = 0
         b = box(a)
-        if feet is None:  # the feet are at one place in every mood
-            row = np.nonzero((a[b[3] - 40:b[3], :, 3] > 128).any(0))[0]
+        if feet is None or who == 'cricket':  # the feet are at one place in every mood (not the cricket's)
+            row = np.nonzero((a[b[3] - 40:b[3], :, 3] > 200).any(0))[0]
             feet = (row.min() + row.max()) / 2 / a.shape[1]
-            tall = b[3] - b[1]
+            tall = b[3] - b[1] if m == 'calm' else tall
         im = Image.fromarray(a.astype('uint8')).crop(b)
         pics[m] = im.resize((round(im.width * K), round(im.height * K)), Image.LANCZOS)
         spots[m] = [round((feet * a.shape[1] - b[0]) * K, 1), pics[m].height]
@@ -80,7 +80,7 @@ for who in FEET:
     st.resize((1200, 960), Image.LANCZOS).save(os.path.join(art, f'violinist-stage-{who}.webp'), quality=82, method=6)
 
 props = {}
-for n, tall in (('drums', 330), ('boat', 260), ('duck', 150), ('paperboat', 150), ('swan', 200), ('sandbag', 300), ('rose', 170), ('bucket', 200)):
+for n, tall in (('drums', 480), ('boat', 260), ('duck', 150), ('paperboat', 150), ('swan', 200), ('sandbag', 300), ('rose', 170), ('bucket', 200)):
     if not os.path.exists(os.path.join(src, f'violinist-{n}.png')):
         print('missing', n)
         continue
@@ -88,6 +88,9 @@ for n, tall in (('drums', 330), ('boat', 260), ('duck', 150), ('paperboat', 150)
     im = Image.fromarray(a.astype('uint8')).crop(box(a))
     k = tall / im.height
     props[n] = im.resize((round(im.width * k), tall), Image.LANCZOS)
+if 'drums' in props:  # one drum of the stack: they stand on a row of three
+    d = props.pop('drums')
+    props['drum'] = d.crop((0, 0, d.width, round(d.height * 0.418)))
 props = sheet(props, 'violinist-props.webp', 1000) if props else {}
 
 # The arch: the old stage without its backcloth, floor and pit.
