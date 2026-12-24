@@ -35,6 +35,16 @@ export const ECONOMY = {
     { from: 10, powers: ['spot-h', 'under', 'show'] },
   ],
 
+  // COMEBACK MOVES (v87): the move limits count on the full streak gift
+  // (tools/sim/one.js). Until the streak is long enough for it, a level has
+  // this many moves more, so one loss does not make the next levels
+  // impossible. Below so many wins in a row: so many moves.
+  comebackMoves: [
+    { below: 3, moves: 5 },
+    { below: 6, moves: 3 },
+    { below: 10, moves: 2 },
+  ],
+
   // ---- THE SHOP (placeholder prices, to be tuned) ----
 
   // EXTRA MOVES, offered when a level runs out of moves: `count` more moves

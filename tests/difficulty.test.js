@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateLevel } from '../levels/generate.js';
 import { MOVES, LAST_MEASURED, BEYOND } from '../config/moves.js';
+import { comebackMoves } from '../meta/session.js';
 import { playLevel } from '../tools/sim/bot.js';
 
 test('measured levels use the measured moves', () => {
@@ -49,4 +50,8 @@ test('the auto-player wins an early level within its moves', () => {
   const r = playLevel(generateLevel(1, undefined, { untuned: true }), { seed: 3 });
   assert.equal(r.won, true);
   assert.ok(r.used > 0 && r.used <= 24);
+});
+
+test('comeback moves: more moves until the streak gift is full (v87)', () => {
+  assert.deepEqual([0, 2, 3, 5, 6, 9, 10, 300].map(comebackMoves), [5, 5, 3, 3, 2, 2, 0, 0]);
 });

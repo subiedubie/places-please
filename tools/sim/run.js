@@ -25,12 +25,12 @@ const pct = (xs, p) => {
   return s[Math.min(s.length - 1, Math.floor(p * s.length))];
 };
 
-export function measure(n, plays, gift) {
+export function measure(n, plays, gift, superPrism = false) {
   const level = generateLevel(n, undefined, { untuned: true }); // the formula's moves, before config/moves.js
   const used = [];
   let winsInLimit = 0;
   for (let k = 1; k <= plays; k++) {
-    const r = playLevel(level, { seed: n * 1000 + k, moves: ALLOWANCE, startPowers: gift });
+    const r = playLevel(level, { seed: n * 1000 + k, moves: ALLOWANCE, startPowers: gift, superPrism });
     const u = r.won ? r.used : ALLOWANCE;
     used.push(u);
     if (r.won && u <= level.moves) winsInLimit++;

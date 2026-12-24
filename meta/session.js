@@ -17,6 +17,11 @@ import { createHistory, repairFrozenQuit } from './history.js'; // the log of ev
 
 // Which free power-ups the next level starts with, given the current win
 // streak. The steps are in config/economy.js (streakGift).
+export function comebackMoves(streak) {
+  const step = (ECONOMY.comebackMoves || []).find((s) => streak < s.below);
+  return step ? step.moves : 0;
+}
+
 export function streakGift(streak) {
   // The step with the highest `from` that the streak has reached.
   let gift = [];
@@ -62,7 +67,8 @@ export function createSession(storage, { now = () => Date.now(), names = {} } = 
 
     // Start (or resume) the level the save says the player is on.
     startLevel() {
-      const level = generateLevel(session.save.level);
+      const plain = generateLevel(session.save.level);
+      const level = plain.seconds ? plain : { ...plain, moves: plain.moves + comebackMoves(session.save.streak) };
       let game = null;
       // A level left half-played is picked up where it stopped.
       if (session.save.current) {

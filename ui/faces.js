@@ -1,7 +1,7 @@
 // THE ANIMALS A PLAYER CAN BE, painted (art/faces.webp, made by
 // tools/art/pack_faces.py). An animal without a painting is drawn as its emoji.
 const ORDER = ['piggy', 'cat', 'fox', 'owl', 'bunny', 'bear', 'frog', 'panda']; // cells of the picture
-const HAVE = ['piggy', 'cat', 'fox', 'owl', 'bunny']; // the painted ones: add a name when its picture is in
+const HAVE = ['piggy', 'cat', 'fox', 'owl', 'bunny', 'bear', 'frog', 'panda']; // the painted ones: add a name when its picture is in
 const EMOJI = { '🐷': 'piggy', '🐱': 'cat', '🦊': 'fox', '🦉': 'owl', '🐰': 'bunny', '🐻': 'bear', '🐸': 'frog', '🐼': 'panda' };
 
 const SIZE = 2.0; // the picture's side, in radii of its round window

@@ -219,7 +219,7 @@ export function openPacks(packs, onDone) {
   // cards and turns them over; CLOSE_AFTER seconds after the last card has
   // turned, the next pack comes, or the screen closes. A tap only hurries it.
   const OPEN_AFTER = 0.7;
-  const CLOSE_AFTER = 0.5;
+  const CLOSE_AFTER = 1.5; // (v87: was 0.5, too short to look at the cards)
   function show() {
     g.chip(`${i + 1}/${list.length}`);
     g.buttons([]);

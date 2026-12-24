@@ -4,8 +4,8 @@
 //   node tools/sim/table.js [./out/run-.../]     (all.js runs it by itself)
 //
 // For each level: the moves with which the auto-player, slowed down to a
-// person (HUMAN), wins the share WIN[tier] of its plays. Those plays use no
-// boosters and no streak gift. Levels that would need more than MAX moves are
+// person (HUMAN), wins the share WIN[tier] of its plays. Those plays have the
+// full streak gift and the Super Magic Ball, but no other boosters. Levels that would need more than MAX moves are
 // printed: run.js again after they are put in LIGHTER (fewer blockers) or
 // FOUR (four gem colors). This script puts them there itself:
 //   first time too long -> LIGHTER, still too long -> FOUR as well.
@@ -15,14 +15,15 @@ import { generateLevel } from '../../levels/generate.js';
 import { LIGHTER as L0, FOUR as F0 } from '../../config/moves.js';
 
 // ---- HOW HARD THE GAME IS ----
-// Share of tries a typical player should win, without help:
+// Share of tries a player on a winning streak should win:
 // [normal, medium, hard, extreme], and Benefit Night (all its goals met).
-const WIN = [0.6, 0.45, 0.3, 0.2];
-const WIN_BENEFIT = 0.5;
+const WIN = [0.45, 0.3, 0.2, 0.15];
+const WIN_BENEFIT = 0.4;
 // A person needs this many times the bot's moves (measured on 66 levels of
-// a real save, 28 Nov. 2026: 1.15).
+// a real save, 28 Nov. 2026: 1.15; checked again on 86 levels, 23 Dec.: the
+// bot wins 90% of them within the limit, the owner won 92%).
 const HUMAN = 1.15;
-const MIN = 12;
+const MIN = 10;
 const MAX = 45;
 
 const dir = new URL(process.argv[2] || './out/', import.meta.url); // the run's folder
@@ -59,7 +60,7 @@ const ns = Object.keys(table).map(Number);
 for (let i = 0; i < ns.length; i += 10) lines.push('  ' + ns.slice(i, i + 10).map((n) => `${n}: ${table[n]}`).join(', ') + ',');
 const text = `// MOVES PER LEVEL, measured. Written by tools/sim/table.js from the
 // auto-player's runs (tools/sim/run.js): each level gets the moves with which
-// a typical player, without boosters, wins ${WIN.slice(0, 3).map((w) => Math.round(w * 100) + '%').join(' / ')} of the tries on a
+// a player on a winning streak (its gift, no other boosters) wins ${WIN.slice(0, 3).map((w) => Math.round(w * 100) + '%').join(' / ')} of the tries on a
 // Normal / Medium / Hard level.
 // To change how hard levels are, edit WIN in tools/sim/table.js and run it
 // again; or change one level's number here by hand.
