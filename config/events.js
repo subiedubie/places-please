@@ -538,6 +538,7 @@ export const EVENTS = {
   //   prizes               paid by final place when the race ends
   weekly: {
     type: 'race',
+    place: 'stadium', // the painted place: stadium, garden or mountain (art/longrun.js)
     title: 'The Long Run',
     blurb: 'A week on the boards. Every level won is a point; harder houses pay more.',
     rivals: 49,
@@ -552,6 +553,7 @@ export const EVENTS = {
   },
   critics: {
     type: 'race',
+    place: 'garden',
     title: "Critics' Circle",
     blurb: 'Win levels to climb the notices. Top ten are paid when the block ends.',
     rivals: 29,
@@ -560,6 +562,7 @@ export const EVENTS = {
   },
   'critics-streak': {
     type: 'race',
+    place: 'mountain',
     title: "Critics' Circle: Rave Run",
     blurb: 'Wins in a row multiply your points, up to five times. One flop and it is back to one.',
     rivals: 29,
@@ -759,6 +762,7 @@ export const EVENTS = {
   //   rivalTotal  each rival's total for the whole sprint (between the two)
   'quickchange-star': {
     type: 'sprint',
+    place: 'stadium',
     title: 'Quick Change: Ninja Stars',
     blurb: 'Thirty minutes. Fire more Ninja Stars than the other four, in levels you win.',
     power: 'under',
@@ -770,6 +774,7 @@ export const EVENTS = {
   },
   'quickchange-grenade': {
     type: 'sprint',
+    place: 'garden',
     title: 'Quick Change: Grenades',
     blurb: 'Thirty minutes. Fire more Grenades than the other four, in levels you win.',
     power: 'show',
@@ -789,6 +794,7 @@ export const EVENTS = {
   //   prizes        place 1 = won the final, place 2 = lost the final
   callbacks: {
     type: 'bracket',
+    place: 'mountain',
     title: 'Callbacks',
     blurb: 'Eight hopefuls, three ten-minute rounds. Fire power-ups on first attempts to go through.',
     entrants: 8,

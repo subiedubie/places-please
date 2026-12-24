@@ -79,6 +79,7 @@ export default {
       kind: 'board',
       button: d.run ? 'Play' : inst.state === 'offer' ? 'Start' : 'Results',
       mode: 'sprint',
+      place: cfg.place,
       state: inst.state,
       power: cfg.power,
       minutes: cfg.minutes,

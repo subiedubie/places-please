@@ -1,7 +1,10 @@
 // THE LEADERBOARD SCREEN for the races (race), the Quick Change sprints
 // (sprint) and Callbacks (bracket); rules in meta/events/race.js,
-// sprint.js and bracket.js. One tall page you drag up and down:
-//   race / sprint  the podium of the top three, a big "you" card (your
+// sprint.js and bracket.js. A painted place fills the screen (a stadium, a
+// garden or a mountain top: `place` in config/events.js, pictures made by
+// tools/art/pack_longrun.py). Three animals stand on its podium; the board is
+// an ivory sheet that you drag up over them:
+//   race / sprint  the top three on the podium, a big "you" card (your
 //                  place, how many points to pass the player above), then
 //                  the whole board with each place's prize
 //   bracket        you against this round's opponent, the three rounds
@@ -10,89 +13,66 @@
 // When there is something new, a "Tap to count!" ring waits on your own
 // card first; the player's tap (or a moment) sets the count off.
 import {
-  openGame, panel, bigText, ribbon, chest, burst, sparks, floaters, rays, backdrop, rr,
-  ease, clamp01, lerp, TAU, GAME_FONT, HOUSE, pill,
+  openGame, panel, bigText, burst, sparks, floaters, rr, ease, clamp01, TAU, HOUSE,
 } from './kit.js';
 import {
-  youFace, faceOf, token, ordinal, num, clockText, drawReward, counter, seenNote, startEvent,
-  scroller, footer, powerIcon, emoji, bar,
+  youFace, faceOf, token, ordinal, num, clockText, prizeTag, counter, seenNote, startEvent,
+  scroller, footer, powerIcon, emoji,
 } from './showkit.js';
+import { PAINT, loadPics, pieces, signBox, fitText } from './painted.js';
+import { BALLOON_ART as SIGN_ART } from '../../art/balloon.js'; // (the carved sign is on that sheet)
+import { LONGRUN } from '../../art/longrun.js';
 
-const ROW_H = 46;
-const MAX_W = 520; // the page is never wider than this; wider screens centre it
+const ROW_H = 50;
+const MAX_W = 520; // the podium and the board are never wider than this
 const REFRESH = 2; // seconds between looks at the rivals' scores
 
-// ---- Look (tunable): the light house page, with a soft lilac stage ----
-// Big surfaces are ivory or pale tints; strong colours stay on small things
-// (pedestals, round chips, the VS medallion). Words on ivory are rose or ink
-// with a thin ivory edge; white words keep a dark rose outline.
+// ---- Look (tunable) ----
 const LOOK = {
-  pageTop: '#fbf3f4', pageBottom: '#efdee6',   // the page behind the board
-  glow: 'rgba(230,170,60,.2)',                 // rays behind the winner and offers
-  glowNow: 'rgba(230,170,60,.32)',             // rays behind this round's chip
-  footShadow: 'rgba(150,90,40,.25)',           // under each pedestal
-  stage: ['#e8c08a', '#b9844a'], stageEdge: HOUSE.gold, // the stage edge under the podium
-  edge: '#fffaf0',                             // thin ivory edge on dark words
-  numEdge: '#7a2c44',                          // dark rose outline on white numbers
-  word: HOUSE.ink, quiet: HOUSE.brown, num: HOUSE.roseDark,
-  youWord: '#1f8a3e',                          // "You", and good news, on the page
-  badWord: HOUSE.roseDark,                     // bad news on the page
-  chipCold: ['#eadcf2', '#c4a6d6'],            // the x1 chip, a round still to come
-  chipHot: ['#ff6a3a', '#c0301c'],             // the x2.. chip while it is on
-  chipDone: ['#3ee07a', '#1a9a4a'], chipNow: ['#ff6a9a', '#c0204c'],
-  card: HOUSE.ivory,                           // your card, offers, the prize list
-  cardPaid: ['#f3fcef', '#d6f1d2'],            // your card while your place pays
-  ahead: ['#f3fcef', '#d6f1d2'], behind: ['#fff1f2', '#f8d4da'], // the versus sides
-  row: ['rgba(255,253,248,.95)', 'rgba(255,248,236,.85)'], rowEdge: 'rgba(215,169,68,.4)',
-  rowYou: 'rgba(62,224,122,.28)', rowYouEdge: '#2fb24a',
-  top3: '#c27a00',                             // 1st-3rd on the board
-  veil: 'rgba(255,248,240,.78)',               // behind the prize list
-  line: 'rgba(173,127,42,.45)', lineYou: '#2fb24a', // the bracket's lines
+  behind: '#cfe9f7',                           // before the picture is here
+  words: PAINT.words, quiet: '#8a5a4a', you: '#1f7a35',
+  sheet: ['#fffdf6', '#fdf1da'],               // the board's sheet
+  row: 'rgba(240,215,170,.38)',                // every other row
+  rowYou: 'rgba(110,220,130,.4)', rowYouEdge: '#2fb24a',
+  card: ['#fff6e6', '#fbe3bd'], cardPaid: ['#f1fbe9', '#cfeec6'], // your card; while your place pays
+  ahead: ['#f1fbe9', '#cfeec6'], level: HOUSE.ivory, // the two versus cards
+  medals: [['#ffe27a', '#e09a10'], ['#f4f6fb', '#a9b3c8'], ['#f3b98a', '#b8672c']],
+  veil: 'rgba(255,246,226,.6)',                // behind the prize list
+  line: 'rgba(173,127,42,.55)', lineYou: '#2fb24a', // the bracket's lines
   empty: HOUSE.cream,                          // a bracket seat not filled yet
+  edge: 'rgba(0,0,0,0)',                       // (words here have no edge)
 };
+// Each place: how far down its picture the podium stands (share of the
+// height), how deep the feet are on the steps (podium pixels, 1000 wide),
+// the colors that drift in the air, and size: an animal made smaller.
+const PLACES = {
+  stadium: { base: 0.47, feet: 12, air: ['#ff5a7a', '#ffd23a', '#3aa8ff', '#5ad46a', '#c86aff'] },
+  garden: { base: 0.46, feet: 26, size: [1, 1, 0.8], air: ['#ff9ac0', '#fff', '#ffd76a'] },
+  mountain: { base: 0.47, feet: 10, air: ['#ffe9a8', '#ffc9a0', '#fff'] },
+};
+const PLACE_ON = [2, 1, 3];  // who stands on the left, middle and right step
+const TALL = 0.4;            // the animals' height, in podium widths
+const WAIT_PX = 405;         // that height on the sheet
 
-// A pedestal of the podium.
-function pedestal(ctx, x, y, w, h, place) {
-  const tops = { 1: ['#fff3a0', '#ffc21a', '#b06400'], 2: ['#ffffff', '#c8d0e8', '#6a7090'], 3: ['#ffd0a0', '#d0803a', '#7a3a10'] }[place];
-  ctx.save();
-  ctx.fillStyle = LOOK.footShadow;
-  rr(ctx, x + 3, y + 6, w, h, 10); ctx.fill();
-  const g = ctx.createLinearGradient(0, y, 0, y + h);
-  g.addColorStop(0, tops[0]);
-  g.addColorStop(0.3, tops[1]);
-  g.addColorStop(1, tops[2]);
-  ctx.fillStyle = g;
-  rr(ctx, x, y, w, h, 10); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,.35)';
-  rr(ctx, x + 4, y + 4, w - 8, 8, 4); ctx.fill();
-  ctx.restore();
-  bigText(ctx, String(place), x + w / 2, y + Math.max(h * 0.62, 30), Math.min(34, h * 0.42), '#fff', tops[2]);
-}
-
-function crown(ctx, x, y, s) {
-  ctx.save();
-  ctx.fillStyle = '#ffd21a';
-  ctx.strokeStyle = '#8a4a00';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(x - s, y + s * 0.5);
-  ctx.lineTo(x - s, y - s * 0.3);
-  ctx.lineTo(x - s * 0.5, y + s * 0.1);
-  ctx.lineTo(x, y - s * 0.6);
-  ctx.lineTo(x + s * 0.5, y + s * 0.1);
-  ctx.lineTo(x + s, y - s * 0.3);
-  ctx.lineTo(x + s, y + s * 0.5);
-  ctx.closePath();
-  ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#ff3a5a';
-  ctx.beginPath(); ctx.arc(x, y + s * 0.15, s * 0.16, 0, TAU); ctx.fill();
-  ctx.restore();
+const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const art = {}; // place -> its pictures
+let sign = null;
+function loadArt(place) {
+  if (!art[place]) art[place] = loadPics({ bg: `longrun-bg-${place}`, sheet: `longrun-${place}` });
+  if (!sign) sign = loadPics({ sheet: 'balloon' });
+  return art[place];
 }
 
 export function openBoard(api) {
   let v = api.view();
   if (!v || !v.game) return null;
-  const g = openGame({ title: v.title, top: LOOK.pageTop, bottom: LOOK.pageBottom, onClose: () => api.changed() });
+  const place = LONGRUN[v.game.place] ? v.game.place : 'stadium';
+  const pics = loadArt(place);
+  const A = LONGRUN[place], P = PLACES[place];
+  const piece = pieces(sign, SIGN_ART);
+  const g = openGame({ title: v.title, top: LOOK.behind, bottom: LOOK.behind, onClose: () => api.changed() });
+  g.root.classList.add('mg-painted', 'mg-pale'); // the picture fills the screen (ui/games/games.css)
+  const still = reduced();
   const fx = [];
   const words = [];
   const sc = scroller();
@@ -103,9 +83,29 @@ export function openBoard(api) {
   const shownScores = new Map(); // name -> counter, for the podium
   let showPrizes = false;
   let since = 0;
-  let intro = 0; // podium rise, 0..1
+  let intro = still ? 1 : 0; // the animals hop on, 0..1
   let cardPop = 0;
-  const L = { w: 0, x: 0 };
+  const cheers = [0, 0, 0];  // seconds of cheering left, by step
+  const L = {};
+  function layout() {
+    const root = g.root.getBoundingClientRect();
+    const head = g.head.getBoundingClientRect();
+    const seq = g.root.querySelector('.mg-seq');
+    L.w = Math.min(g.w, MAX_W);
+    L.x = Math.round((g.w - L.w) / 2);
+    L.cx = g.w / 2;
+    L.signW = Math.min(L.w - 2 * 58, 330);
+    L.signH = (L.signW * SIGN_ART.sign[3]) / SIGN_ART.sign[2];
+    L.signY = head.top - root.top + Math.max(6, (head.height - L.signH) / 2) + L.signH / 2;
+    L.top = Math.max(L.signY + L.signH / 2, seq ? seq.getBoundingClientRect().bottom - root.top : 0) + 4;
+    L.foot = g.foot.getBoundingClientRect().top - root.top - 6;
+    const room = Math.max(150, (L.foot - L.top) * 0.5); // for the podium and who is on it
+    L.pw = Math.min(L.w * 0.94, (room - 40) / 0.78);
+    L.podH = (L.pw * A.at.podium[3]) / 1000;
+    L.base = L.top + 24 + L.pw * (TALL + 0.05) + L.podH;
+  }
+  g.onResize = layout;
+  layout();
 
   function noteSeen() {
     const me = you();
@@ -120,19 +120,26 @@ export function openBoard(api) {
     if (me) {
       myScore.to = me.score;
       if (!first && old && me.place < old.place) {
-        words.push({ text: `Up to ${ordinal(me.place)}!`, x: g.w / 2, y: L.cardY || 300, age: 0, size: 26, color: '#7affa0', stroke: '#063a1a', life: 1.6 });
+        words.push({ text: `Up to ${ordinal(me.place)}!`, x: g.w / 2, y: L.cardY || 300, age: 0, size: 26, color: '#fff', stroke: '#1f7a35', life: 1.6 });
         cardPop = 1;
       }
     }
+    const G = v.game;
+    if (G.mode === 'race' && G.multMax > 1) g.chip(`x${G.mult}`);
+    if (G.mode === 'sprint' && G.power && v.rows) g.chip(num(me?.score ?? 0), (c, x, y, s) => powerIcon(c, G.power, x, y, s));
     buttons();
   }
 
+  let shownButtons = '';
   function buttons() {
+    const key = `${v.state}|${Boolean(v.rows)}|${showPrizes}`;
+    if (key === shownButtons) return; // (nothing to change)
+    shownButtons = key;
     const G = v.game;
     const extra = [];
     if ((v.prizes || []).length > 1) extra.push({ text: showPrizes ? 'Board' : 'Prizes', onClick: () => { showPrizes = !showPrizes; buttons(); } });
     if (v.state === 'offer') {
-      g.buttons([...extra, { text: 'Start', cls: 'primary', onClick: () => { startEvent(api); refresh(false); intro = 0; burst(fx, g.w / 2, g.h * 0.4, { n: 40, kind: 'star', speed: 360, size: 6, life: 1.1 }); } }]);
+      g.buttons([...extra, { text: 'Start', cls: 'primary', onClick: () => { startEvent(api); refresh(false); cheers.fill(2); burst(fx, g.w / 2, g.h * 0.3, { n: 40, kind: 'star', speed: 360, size: 6, life: 1.1 }); } }]);
       window.dispatchEvent(new Event('resize'));
       return;
     }
@@ -140,6 +147,7 @@ export function openBoard(api) {
     footer(g, api, extra);
   }
   refresh(true);
+  window.dispatchEvent(new Event('resize')); // (the painted style makes the canvas taller)
 
   // Since the last look: count your score up and call a climb in places.
   // All of it waits for the player's tap (see g.draw); until then your
@@ -157,7 +165,7 @@ export function openBoard(api) {
     setTimeout(() => { callDue = false; }, 900);
     if (before.place && me.place < before.place) {
       setTimeout(() => {
-        words.push({ text: `▲ ${before.place - me.place} place${before.place - me.place === 1 ? '' : 's'}!`, x: g.w / 2, y: L.cardY || 300, age: 0, size: 30, color: '#7affa0', stroke: '#063a1a', life: 1.8 });
+        words.push({ text: `▲ ${before.place - me.place} place${before.place - me.place === 1 ? '' : 's'}!`, x: g.w / 2, y: L.cardY || 300, age: 0, size: 30, color: '#fff', stroke: '#1f7a35', life: 1.8 });
         cardPop = 1;
         burst(fx, g.w / 2, L.cardY || 300, { n: 30, colors: ['#7affa0', '#fff', '#ffe070'], kind: 'star', speed: 280, size: 5, life: 1 });
       }, 700);
@@ -175,96 +183,128 @@ export function openBoard(api) {
   };
   g.onTap = (x, y) => {
     if (showPrizes) { showPrizes = false; buttons(); return; }
-    // A tap on a podium token: sparkle.
+    // A tap on an animal: it cheers.
+    if (y > L.top && y < L.sheetY) cheers[x < L.cx - L.pw / 6 ? 0 : x > L.cx + L.pw / 6 ? 2 : 1] = 1.8;
     burst(fx, x, y, { n: 8, colors: ['#fff', '#ffe070'], speed: 120, size: 3, gravity: 0, life: 0.4 });
   };
 
   // ---- drawing ----
-  function header(ctx, t) {
-    const G = v.game;
-    // the countdown, and what the event counts
-    const ends = v.endsAt;
-    if (ends) clockText(ctx, ends, L.x + 14, 22, 15, 'left');
-    if (G.mode === 'race' && G.multMax > 1) {
-      const hot = G.mult > 1;
-      const x = L.x + L.w - 44;
-      if (hot) rays(ctx, x, 22, 30, t * 2, 'rgba(255,140,60,.3)', 10);
-      panel(ctx, x - 30, 8, 60, 28, 14, hot ? LOOK.chipHot : LOOK.chipCold);
-      bigText(ctx, `x${G.mult}`, x, 23, 20);
-    }
-    if (G.mode === 'sprint' && G.power) {
-      const x = L.x + L.w - 76;
-      panel(ctx, x - 20, 8, 84, 30, 15); // ivory chip, gold rim
-      powerIcon(ctx, G.power, x, 23, 24);
-      bigText(ctx, 'fired', x + 32, 23, 14, LOOK.num, LOOK.edge);
+  function backdrop(ctx, t) {
+    ctx.fillStyle = LOOK.behind;
+    ctx.fillRect(0, 0, g.w, g.h);
+    if (!pics.ok()) return;
+    const { naturalWidth: w, naturalHeight: h } = pics.bg;
+    const at = P.base * h;
+    const k = Math.max(g.w / w, L.base / at, (g.h - L.base) / (h - at));
+    ctx.drawImage(pics.bg, (g.w - w * k) / 2, L.base - at * k, w * k, h * k);
+    // confetti, petals or motes in the air
+    if (still) return;
+    for (let i = 0; i < 16; i++) {
+      const fall = (t * (0.035 + (i % 5) * 0.008) + i * 0.137) % 1;
+      const x = ((i * 0.618) % 1) * g.w + Math.sin(t * 0.8 + i * 2) * 14;
+      ctx.save();
+      ctx.translate(x, fall * (L.base + 20));
+      ctx.rotate(t * (0.6 + (i % 3) * 0.5) + i);
+      ctx.globalAlpha = 0.85 * Math.min(1, fall * 8, (1 - fall) * 5);
+      ctx.fillStyle = P.air[i % P.air.length];
+      const turn = Math.abs(Math.cos(t * 2 + i));
+      if (place === 'stadium') ctx.fillRect(-4, -2.5 * turn, 8, 5 * turn + 0.5);
+      else { ctx.beginPath(); ctx.ellipse(0, 0, place === 'garden' ? 5 : 2.5, place === 'garden' ? 3 : 2.5, 0, 0, TAU); ctx.fill(); }
+      ctx.restore();
     }
   }
 
-  function podium(ctx, t, y0) {
-    const rows = v.rows || [];
-    const top = [rows[1], rows[0], rows[2]];
-    const W = L.w;
-    const pw = Math.min(104, (W - 40) / 3);
-    const heights = [70, 100, 52];
-    const places = [2, 1, 3];
-    const base = y0 + 190;
-    intro = Math.min(1, intro + 0.02);
-    const k = ease.outBack(clamp01(intro * 1.4));
-    // the light behind the winner
-    rays(ctx, L.x + W / 2, base - heights[1] - 40, 150, t, LOOK.glow, 16);
-    top.forEach((r, i) => {
-      const x = L.x + W / 2 + (i - 1) * (pw + 8) - pw / 2;
-      const h = heights[i] * k;
-      pedestal(ctx, x, base - h, pw, h, places[i]);
-      if (!r) return;
+  // One of the three animals, its feet at (x, y).
+  function animal(ctx, i, x, y, tall, cheer, t) {
+    if (!pics.ok()) return;
+    const n = `${i}${cheer ? 'cheer' : 'wait'}`;
+    const [ax, ay, aw, ah] = A.at[n];
+    const k = (tall / WAIT_PX) * (P.size ? P.size[i] : 1);
+    ctx.fillStyle = 'rgba(60,30,20,.22)';
+    ctx.beginPath(); ctx.ellipse(x, y - 1, tall * 0.27, tall * 0.035, 0, 0, TAU); ctx.fill();
+    const hop = still ? 0 : cheer ? Math.abs(Math.sin(t * 6.5 + i)) * tall * 0.07 : 0;
+    const breathe = still || cheer ? 0 : Math.sin(t * 2.4 + i * 1.7) * 0.012;
+    const w = aw * k * (1 - breathe), h = ah * k * (1 + breathe);
+    ctx.drawImage(pics.sheet, ax, ay, aw, ah, x - A.feet[n] * k, y - hop - h, w, h);
+  }
+
+  // The podium with the three animals; the top three's names on it.
+  function podium(ctx, dt, t) {
+    const k = L.pw / 1000;
+    const x0 = L.cx - L.pw / 2, y0 = L.base - L.podH;
+    if (pics.ok()) {
+      intro = Math.min(1, intro + dt * 1.1);
+      const [px, py, pw, ph] = A.at.podium;
+      ctx.drawImage(pics.sheet, px, py, pw, ph, x0, y0, L.pw, L.podH);
+    }
+    const rows = v.rows;
+    for (const i of [0, 2, 1]) {
+      cheers[i] = Math.max(0, cheers[i] - dt);
+      const r = rows && rows[PLACE_ON[i] - 1];
+      // the winner cheers now and then; so do you, when you are up there
+      const cheer = cheers[i] > 0 || (!still && (i === 1 || (r && r.you)) && (t + i * 1.7) % 5 < 1.9);
+      const inK = still ? 1 : ease.outBack(clamp01(intro * 2.2 - PLACE_ON[i] * 0.3));
+      const [sx, sy] = A.steps[i];
+      if (inK > 0) animal(ctx, i, x0 + sx * k, y0 + (sy + P.feet) * k, L.pw * TALL * inK, cheer, t);
+    }
+    if (!rows) return L.base + 12;
+    // the names
+    const w = L.pw / 3 - 7, h = 44;
+    for (let i = 0; i < 3; i++) {
+      const r = rows[PLACE_ON[i] - 1];
+      if (!r) continue;
       let c = shownScores.get(r.name);
       if (!c) { c = counter(0); shownScores.set(r.name, c); }
       c.to = r.score;
-      c.step(1 / 60);
-      const cy = base - h - 34;
-      const bob = Math.sin(t * 2.2 + i) * 2;
-      token(ctx, r.you ? youFace(v.game.avatar) : faceOf(r.name), x + pw / 2, cy + bob, i === 1 ? 28 : 24, r.you, r.you ? 0.6 + 0.4 * Math.sin(t * 4) : 0);
-      if (i === 1) crown(ctx, x + pw / 2, cy - 34 + bob, 14);
-      const name = r.you ? 'You' : r.name;
-      bigText(ctx, name.length > 11 ? name.slice(0, 10) + '…' : name, x + pw / 2, cy - (i === 1 ? 58 : 32), 14, r.you ? LOOK.youWord : LOOK.word, LOOK.edge);
-      bigText(ctx, num(c.shown), x + pw / 2, base - h + 14, 15, '#fff', LOOK.numEdge);
-    });
-    // the stage edge
-    const fl = ctx.createLinearGradient(0, base, 0, base + 16);
-    fl.addColorStop(0, LOOK.stage[0]);
-    fl.addColorStop(1, LOOK.stage[1]);
-    ctx.fillStyle = fl;
-    rr(ctx, L.x + 8, base, W - 16, 14, 6); ctx.fill();
-    ctx.fillStyle = LOOK.stageEdge;
-    ctx.fillRect(L.x + 8, base, W - 16, 3);
-    return base + 22;
+      c.step(dt);
+      const x = x0 + A.steps[i][0] * k, y = L.base - 18;
+      ctx.fillStyle = 'rgba(60,30,10,.3)'; rr(ctx, x - w / 2, y + 3, w, h, 13); ctx.fill();
+      ctx.fillStyle = r.you ? LOOK.rowYouEdge : '#efbd55'; rr(ctx, x - w / 2, y, w, h, 13); ctx.fill();
+      const f = ctx.createLinearGradient(0, y, 0, y + h);
+      const q = r.you ? LOOK.ahead : LOOK.sheet;
+      f.addColorStop(0, q[0]); f.addColorStop(1, q[1]);
+      ctx.fillStyle = f; rr(ctx, x - w / 2 + 2.5, y + 2.5, w - 5, h - 5, 11); ctx.fill();
+      medal(ctx, x, y - 6, 11, PLACE_ON[i]);
+      fitText(ctx, r.you ? 'You' : r.name, x, y + 16, 16, w - 12, r.you ? LOOK.you : LOOK.words);
+      bigText(ctx, num(c.shown), x, y + 33, 17, r.you ? LOOK.you : LOOK.words, LOOK.edge);
+    }
+    return L.base + 34;
   }
 
-  function youCard(ctx, t, y) {
+  function medal(ctx, x, y, r, n) {
+    ctx.fillStyle = '#8a5a14'; ctx.beginPath(); ctx.arc(x, y + 1.2, r + 1.4, 0, TAU); ctx.fill();
+    const f = ctx.createLinearGradient(0, y - r, 0, y + r);
+    f.addColorStop(0, LOOK.medals[n - 1][0]); f.addColorStop(1, LOOK.medals[n - 1][1]);
+    ctx.fillStyle = f; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+    bigText(ctx, String(n), x, y + 0.8, r * 1.45, PAINT.dark, LOOK.edge);
+  }
+
+  function youCard(ctx, dt, y) {
     const rows = v.rows || [];
     const me = you();
     if (!me) return y;
     const W = L.w;
-    cardPop = Math.max(0, cardPop - 1 / 40);
-    const s = 1 + 0.06 * Math.sin(cardPop * Math.PI);
-    const h = 104;
-    L.cardY = y + 20;
+    cardPop = Math.max(0, cardPop - dt * 1.5);
+    const s = 1 + 0.05 * Math.sin(cardPop * Math.PI);
+    const h = 108;
+    L.cardY = y + 20 - sc.y;
     ctx.save();
-    ctx.translate(L.x + W / 2, y + h / 2);
+    ctx.translate(L.cx, y + h / 2);
     ctx.scale(s, s);
-    ctx.translate(-(L.x + W / 2), -(y + h / 2));
+    ctx.translate(-L.cx, -(y + h / 2));
     panel(ctx, L.x + 14, y, W - 28, h, 18, me.prize ? LOOK.cardPaid : LOOK.card);
-    token(ctx, youFace(v.game.avatar), L.x + 52, y + 40, 26, true, 0.3);
-    L.tapAt = { x: L.x + 52, y: y + 40 - sc.y }; // (on screen: the page is scrolled)
-    bigText(ctx, ordinal(me.place), L.x + 52, y + 84, 22, '#fff', LOOK.numEdge);
-    if (started) myScore.step(1 / 60);
-    bigText(ctx, num(myScore.shown), L.x + 96, y + 30, 32, '#fff', LOOK.numEdge, 'left');
-    const unit = v.game.mode === 'race' ? 'points' : v.game.mode === 'sprint' ? 'fired' : 'this round';
+    token(ctx, youFace(v.game.avatar), L.x + 54, y + 40, 28, true, 0.3);
+    L.tapAt = { x: L.x + 54, y: y + 40 - sc.y }; // (on screen: the sheet is scrolled)
+    bigText(ctx, ordinal(me.place), L.x + 54, y + 88, 24, LOOK.words, LOOK.edge);
+    if (started) myScore.step(dt);
+    const x = L.x + 98, room = W - 98 - 26;
+    const unit = v.game.mode === 'race' ? 'points' : 'fired';
+    bigText(ctx, num(myScore.shown), x, y + 28, 34, LOOK.words, LOOK.edge, 'left');
     ctx.save();
-    ctx.font = `32px ${GAME_FONT}`;
+    ctx.font = '34px Signika, system-ui, sans-serif';
     const wNum = ctx.measureText(num(myScore.shown)).width;
     ctx.restore();
-    bigText(ctx, unit, L.x + 102 + wNum, y + 34, 14, LOOK.quiet, LOOK.edge, 'left');
+    bigText(ctx, unit, x + 8 + wNum, y + 32, 17, LOOK.quiet, LOOK.edge, 'left');
     const above = rows[me.place - 2];
     let line;
     if (!above) {
@@ -272,45 +312,43 @@ export function openBoard(api) {
       const by = below ? me.score - below.score : 0;
       line = me.score === 0 ? 'Score one to take the lead!' : by > 0 ? `You lead by ${num(by)}!` : 'Level at the top: a tie goes to you!';
     } else {
-      const need = Math.max(1, above.score - me.score);
-      line = `${num(need)} more to pass ${above.name}`;
+      line = `${num(Math.max(1, above.score - me.score))} more to pass ${above.name}`;
     }
-    bigText(ctx, line, L.x + 96, y + 64, 16, LOOK.word, LOOK.edge, 'left');
+    fitText(ctx, line, x, y + 60, 18, room, LOOK.words, LOOK.edge, 'left');
     // what this place pays, or what the next paid place needs
     if (me.prize && me.score > 0) {
-      bigText(ctx, 'Paying now:', L.x + 96, y + 88, 13, LOOK.quiet, LOOK.edge, 'left');
-      drawReward(ctx, me.prize, L.x + 180, y + 88, 18, 'left', 2);
+      bigText(ctx, 'Pays', x, y + 87, 16, LOOK.quiet, LOOK.edge, 'left');
+      prizeTag(ctx, me.prize, x + 40 + (room - 40) / 2, y + 87, 17, false, W < 350 ? 1 : 2, x + room);
     } else {
       const paid = rows.filter((r) => r.prize);
       const lastPaid = paid[paid.length - 1];
-      if (lastPaid) bigText(ctx, `${num(Math.max(1, lastPaid.score - me.score))} more for a prize (${ordinal(lastPaid.place)})`, L.x + 96, y + 88, 13, LOOK.num, LOOK.edge, 'left');
+      if (lastPaid) fitText(ctx, `${num(Math.max(1, lastPaid.score - me.score))} more for a prize (${ordinal(lastPaid.place)})`, x, y + 87, 16, room, LOOK.quiet, LOOK.edge, 'left');
     }
     ctx.restore();
-    return y + h + 18;
+    return y + h + 14;
   }
 
-  function list(ctx, t, y) {
+  function list(ctx, y) {
     const rows = v.rows || [];
     const W = L.w;
-    ribbon(ctx, v.game.mode === 'race' ? 'The board' : 'Standings', L.x + W / 2, y + 14, 150, 28);
-    y += 40;
+    const right = L.x + W - 24;
     rows.forEach((r, i) => {
       const ry = y + i * ROW_H;
-      if (ry - sc.y > g.h + 40 || ry - sc.y < -ROW_H - 40) return; // off screen
-      ctx.fillStyle = HOUSE.shadow; // a soft edge under each row
-      rr(ctx, L.x + 12, ry + 2, W - 24, ROW_H - 6, 12); ctx.fill();
-      ctx.fillStyle = LOOK.row[i % 2];
-      rr(ctx, L.x + 12, ry, W - 24, ROW_H - 6, 12); ctx.fill();
-      if (r.you) { ctx.fillStyle = LOOK.rowYou; rr(ctx, L.x + 12, ry, W - 24, ROW_H - 6, 12); ctx.fill(); }
-      ctx.strokeStyle = r.you ? LOOK.rowYouEdge : LOOK.rowEdge;
-      ctx.lineWidth = r.you ? 2 : 1;
-      rr(ctx, L.x + 12, ry, W - 24, ROW_H - 6, 12); ctx.stroke();
-      const mid = ry + (ROW_H - 6) / 2;
-      bigText(ctx, ordinal(r.place), L.x + 40, mid, 15, r.place <= 3 ? LOOK.top3 : LOOK.quiet, LOOK.edge);
-      token(ctx, r.you ? youFace(v.game.avatar) : faceOf(r.name), L.x + 80, mid, 15, r.you);
-      bigText(ctx, r.you ? 'You' : r.name, L.x + 102, mid, 15, r.you ? LOOK.youWord : LOOK.word, LOOK.edge, 'left');
-      if (r.prize) drawReward(ctx, r.prize, L.x + W - 86, mid, 15, 'right', 1);
-      bigText(ctx, num(r.score), L.x + W - 26, mid, 17, LOOK.num, LOOK.edge, 'right');
+      if (ry - sc.y > g.h || ry - sc.y < -ROW_H) return; // off screen
+      if (r.you || i % 2 === 0) {
+        ctx.fillStyle = r.you ? LOOK.rowYou : LOOK.row;
+        rr(ctx, L.x + 12, ry, W - 24, ROW_H - 4, 14); ctx.fill();
+      }
+      if (r.you) { ctx.strokeStyle = LOOK.rowYouEdge; ctx.lineWidth = 2; rr(ctx, L.x + 12, ry, W - 24, ROW_H - 4, 14); ctx.stroke(); }
+      const mid = ry + (ROW_H - 4) / 2;
+      const color = r.you ? LOOK.you : LOOK.words;
+      if (r.place <= 3) medal(ctx, L.x + 36, mid, 13, r.place);
+      else bigText(ctx, String(r.place), L.x + 36, mid, 18, LOOK.quiet, LOOK.edge);
+      token(ctx, r.you ? youFace(v.game.avatar) : faceOf(r.name), L.x + 76, mid, 18, r.you);
+      bigText(ctx, num(r.score), right, mid, 20, color, LOOK.edge, 'right');
+      const px = right - 92;
+      if (r.prize) prizeTag(ctx, r.prize, px, mid, 15, false, 1);
+      fitText(ctx, r.you ? 'You' : r.name, L.x + 102, mid, 18, (r.prize ? px - 44 : right - 60) - (L.x + 102), color, LOOK.edge, 'left');
     });
     return y + rows.length * ROW_H + 10;
   }
@@ -318,121 +356,117 @@ export function openBoard(api) {
   function prizeLadder(ctx) {
     const W = L.w;
     const list2 = v.prizes || [];
-    const ph = 70 + list2.length * 40;
-    const py = Math.max(10, (g.h - ph) / 2);
+    const ph = 92 + list2.length * 46;
+    const py = Math.max(L.top + 6, (L.top + L.foot - ph) / 2);
     ctx.fillStyle = LOOK.veil;
     ctx.fillRect(0, 0, g.w, g.h);
-    panel(ctx, L.x + 20, py, W - 40, ph, 18, LOOK.card);
-    pill(ctx, 'Prizes', L.x + W / 2, py + 26, { size: 20 });
+    panel(ctx, L.x + 14, py, W - 28, ph, 22, LOOK.sheet);
+    bigText(ctx, 'Prizes', L.cx, py + 28, 26, LOOK.words, LOOK.edge);
     const me = you();
     list2.forEach((p, i) => {
-      const y = py + 62 + i * 40;
+      const y = py + 72 + i * 46;
       const mine = me && me.place >= p.place && me.place <= (p.to ?? p.place);
-      if (mine) { ctx.fillStyle = 'rgba(62,224,122,.35)'; rr(ctx, L.x + 30, y - 16, W - 60, 34, 10); ctx.fill(); }
-      const label = p.to ? `${ordinal(p.place)}–${ordinal(p.to)}` : ordinal(p.place);
-      if (p.place <= 3 && !p.to) chest(ctx, L.x + 50, y + 2, 26, 0, p.place === 1 ? ['#ffcf3a', '#a05a00'] : undefined);
-      bigText(ctx, label, L.x + 74, y, 17, LOOK.word, LOOK.edge, 'left');
-      drawReward(ctx, p.reward, L.x + W - 40, y, 18, 'right', 3);
+      if (mine || i % 2 === 0) { ctx.fillStyle = mine ? LOOK.rowYou : LOOK.row; rr(ctx, L.x + 24, y - 21, W - 48, 42, 13); ctx.fill(); }
+      const top3 = p.place <= 3 && !p.to;
+      if (top3) medal(ctx, L.x + 46, y, 13, p.place);
+      bigText(ctx, p.to ? `${ordinal(p.place)} to ${ordinal(p.to)}` : ordinal(p.place), L.x + (top3 ? 68 : 34), y, 19, mine ? LOOK.you : LOOK.words, LOOK.edge, 'left');
+      prizeTag(ctx, p.reward, L.x + W - 40, y, 17, false, 3, L.x + W - 32);
     });
-    bigText(ctx, 'Tap to close', L.x + W / 2, py + ph - 14, 12, LOOK.quiet, LOOK.edge);
+    bigText(ctx, 'Tap to close', L.cx, py + ph - 16, 15, LOOK.quiet, LOOK.edge);
   }
 
   // An event on offer, or between runs (sprint, bracket).
-  function offerCard(ctx, t) {
+  function offerCard(ctx, y) {
     const G = v.game;
-    const W = L.w;
-    const y = 30;
-    rays(ctx, L.x + W / 2, y + 110, 180, t, LOOK.glow, 16);
-    panel(ctx, L.x + 20, y, W - 40, 300, 22, LOOK.card);
+    const W = L.w, max = W - 48;
+    const say = (text, dy, size, color = LOOK.words) => fitText(ctx, text, L.cx, y + dy, size, max, color);
     if (G.mode === 'sprint') {
-      powerIcon(ctx, G.power, L.x + W / 2, y + 70, 74);
-      bigText(ctx, `${G.minutes} minutes`, L.x + W / 2, y + 130, 30, '#fff', LOOK.numEdge);
-      bigText(ctx, 'Fire more of these than four', L.x + W / 2, y + 166, 16, LOOK.word, LOOK.edge);
-      bigText(ctx, 'rivals, in levels you win.', L.x + W / 2, y + 188, 16, LOOK.word, LOOK.edge);
+      powerIcon(ctx, G.power, L.cx - 80, y + 38, 56);
+      bigText(ctx, `${G.minutes} minutes`, L.cx - 42, y + 38, 30, LOOK.words, LOOK.edge, 'left');
+      say('Fire more of these than four rivals,', 88, 18);
+      say('in levels you win.', 112, 18);
     } else {
-      // bracket: eight entrants, three rounds
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * TAU - Math.PI / 2;
-        token(ctx, faceOf('entrant' + i), L.x + W / 2 + Math.cos(a) * 58, y + 82 + Math.sin(a) * 46, 15, false);
-      }
-      emoji(ctx, '🎭', L.x + W / 2, y + 82, 40);
-      bigText(ctx, `${G.entrants} hopefuls · ${G.rounds} rounds`, L.x + W / 2, y + 160, 20, '#fff', LOOK.numEdge);
-      bigText(ctx, `${G.roundMinutes} minutes a round. Fire power-ups`, L.x + W / 2, y + 190, 15, LOOK.word, LOOK.edge);
-      bigText(ctx, 'on first attempts to go through.', L.x + W / 2, y + 210, 15, LOOK.word, LOOK.edge);
+      for (let i = 0; i < G.entrants; i++) token(ctx, faceOf('entrant' + i), L.cx + (i - (G.entrants - 1) / 2) * Math.min(42, (W - 40) / G.entrants), y + 28, 18, false);
+      say(`${G.entrants} hopefuls, ${G.rounds} rounds`, 66, 24);
+      say(`${G.roundMinutes} minutes a round. Fire power-ups`, 94, 18);
+      say('on first tries to go through.', 116, 18);
     }
     const prize = (v.prizes || [])[0];
     if (prize) {
-      bigText(ctx, 'First prize', L.x + W / 2, y + 236, 14, LOOK.quiet, LOOK.edge);
-      drawReward(ctx, prize.reward, L.x + W / 2, y + 262, 22, 'center', 3);
+      say('First prize', 146, 16, LOOK.quiet);
+      prizeTag(ctx, prize.reward, L.cx, y + 174, 22, false, 3);
     }
+    const more = v.state === 'offer' ? `${G.left} of ${G.perDay} left today` : 'All used today. Back tomorrow!';
     const lastLine = G.mode === 'sprint'
       ? (G.last ? `Last sprint: ${ordinal(G.last)}` : '')
-      : (G.last === 'won' ? 'Last bracket: you won it!' : G.last ? `Last bracket: out in round ${G.last}` : '');
-    const more = v.state === 'offer' ? `${G.left} of ${G.perDay} left today · tap Start` : 'All used today. Back tomorrow!';
-    bigText(ctx, more, L.x + W / 2, y + 330, 16, LOOK.word, LOOK.edge);
-    if (lastLine) bigText(ctx, lastLine, L.x + W / 2, y + 356, 15, LOOK.quiet, LOOK.edge);
-    return y + 380;
+      : (G.last === 'won' ? 'Last time: you won it!' : G.last ? `Last time: out in round ${G.last}` : '');
+    say(more, 212, 18);
+    if (lastLine) say(lastLine, 236, 16, LOOK.quiet);
+    return y + 252;
   }
 
-  // Bracket: you against this round's opponent.
-  function versus(ctx, t) {
+  // Bracket: you against this round's opponent, each with an animal on the card.
+  const sides = () => ({ me: (v.rows || []).find((r) => r.you), them: (v.rows || []).find((r) => !r.you) });
+  function versus(ctx, dt, t) {
     const G = v.game;
-    const W = L.w;
-    const rows = v.rows || [];
-    const me = rows.find((r) => r.you);
-    const them = rows.find((r) => !r.you);
-    const y = 44;
-    // the three rounds
-    for (let i = 0; i < G.rounds; i++) {
-      const x = L.x + W / 2 + (i - (G.rounds - 1) / 2) * 92;
-      const done = i < G.round;
-      const cur = i === G.round;
-      if (cur) rays(ctx, x, y + 14, 34, t, LOOK.glowNow, 10);
-      panel(ctx, x - 38, y, 76, 28, 14, done ? LOOK.chipDone : cur ? LOOK.chipNow : LOOK.chipCold);
-      bigText(ctx, i === G.rounds - 1 ? 'Final' : `Round ${i + 1}`, x, y + 15, 15);
-    }
-    const cy = y + 140;
+    const { me, them } = sides();
     const lead = me && them ? me.score - them.score : 0;
-    const pulse = 1 + 0.04 * Math.sin(t * 5);
-    panel(ctx, L.x + 16, cy - 80, W / 2 - 24, 190, 20, lead >= 0 ? LOOK.ahead : LOOK.card);
-    panel(ctx, L.x + W / 2 + 8, cy - 80, W / 2 - 24, 190, 20, lead < 0 ? LOOK.behind : LOOK.card);
-    token(ctx, youFace(G.avatar), L.x + W / 4 + 2, cy - 22, 34 * (lead >= 0 ? pulse : 1), true, lead >= 0 ? 0.5 : 0);
-    token(ctx, faceOf(them ? them.name : '?'), L.x + (W * 3) / 4 - 2, cy - 22, 34 * (lead < 0 ? pulse : 1), false);
-    bigText(ctx, 'You', L.x + W / 4 + 2, cy + 26, 17, LOOK.youWord, LOOK.edge);
-    bigText(ctx, them ? them.name : '', L.x + (W * 3) / 4 - 2, cy + 26, 17, LOOK.word, LOOK.edge);
-    L.tapAt = { x: L.x + W / 4 + 2, y: cy - 22 - sc.y };
-    if (started) myScore.step(1 / 60);
-    bigText(ctx, num(myScore.shown), L.x + W / 4 + 2, cy + 70, 44);
-    bigText(ctx, num(them ? them.score : 0), L.x + (W * 3) / 4 - 2, cy + 70, 44);
+    // the three rounds
+    const cw = Math.min(92, (L.w - 36) / G.rounds);
+    let y = L.top + 26;
+    for (let i = 0; i < G.rounds; i++) {
+      const x = L.cx + (i - (G.rounds - 1) / 2) * (cw + 6);
+      const done = i < G.round, cur = i === G.round;
+      panel(ctx, x - cw / 2, y, cw, 30, 15, done ? ['#8fe07a', '#2f9e45'] : cur ? ['#d8435a', '#8e1426'] : LOOK.level);
+      bigText(ctx, i === G.rounds - 1 ? 'Final' : `Round ${i + 1}`, x, y + 16, 16, done || cur ? '#fff' : LOOK.quiet, LOOK.edge);
+    }
+    const h = 92, w = L.w / 2 - 18;
+    const tall = Math.min(L.w * 0.36, Math.max(70, (L.foot - L.top) * 0.6 - h - 80));
+    y += 38 + tall * 1.14;
+    [[0, me, L.x + 12 + w / 2, lead >= 0], [2, them, L.x + L.w - 12 - w / 2, lead < 0]].forEach(([i, r, x, ahead]) => {
+      cheers[i] = Math.max(0, cheers[i] - dt);
+      const mine = i === 0;
+      const some = r && r.score > 0;
+      animal(ctx, i, x, y + 5, tall, cheers[i] > 0 || (!still && ahead && some && (t + i) % 4 < 2.4), t);
+      panel(ctx, x - w / 2, y, w, h, 20, ahead && some ? LOOK.ahead : LOOK.level);
+      token(ctx, mine ? youFace(G.avatar) : faceOf(r ? r.name : '?'), x - w / 2 + 34, y + 32, 21, mine);
+      fitText(ctx, mine ? 'You' : r ? r.name : '', x - w / 2 + 62, y + 32, 18, w - 72, mine ? LOOK.you : LOOK.words, LOOK.edge, 'left');
+      if (mine && started) myScore.step(dt);
+      bigText(ctx, num(mine ? myScore.shown : r ? r.score : 0), x, y + 70, 32, mine ? LOOK.you : LOOK.words, LOOK.edge);
+      if (mine) { L.tapAt = { x: x - w / 2 + 34, y: y + 32 }; L.cardY = y; }
+    });
     // the VS medallion
     ctx.save();
-    ctx.translate(L.x + W / 2, cy + 10);
-    ctx.rotate(Math.sin(t * 2) * 0.08);
-    ctx.fillStyle = '#4a2000';
-    ctx.beginPath(); ctx.arc(0, 0, 28, 0, TAU); ctx.fill();
-    const gg = ctx.createLinearGradient(0, -26, 0, 26);
-    gg.addColorStop(0, '#fff0a8'); gg.addColorStop(1, '#b06400');
-    ctx.fillStyle = gg;
-    ctx.beginPath(); ctx.arc(0, 0, 25, 0, TAU); ctx.fill();
+    ctx.translate(L.cx, y + h / 2);
+    if (!still) ctx.rotate(Math.sin(t * 2) * 0.08);
+    ctx.fillStyle = '#8a5a14'; ctx.beginPath(); ctx.arc(0, 2, 24, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#f0c05a'; ctx.beginPath(); ctx.arc(0, 0, 24, 0, TAU); ctx.fill();
+    const f = ctx.createLinearGradient(0, -20, 0, 20);
+    f.addColorStop(0, '#d8435a'); f.addColorStop(1, '#8e1426');
+    ctx.fillStyle = f; ctx.beginPath(); ctx.arc(0, 0, 20.5, 0, TAU); ctx.fill();
+    bigText(ctx, 'VS', 0, 1, 19, PAINT.cream, PAINT.dark);
     ctx.restore();
-    bigText(ctx, 'VS', L.x + W / 2, cy + 11, 22, '#fff', '#5a2000');
-    const msg = lead > 0 ? `Ahead by ${lead}! Keep firing.` : lead === 0 ? (me && me.score > 0 ? 'Level! A tie goes to you.' : 'Fire power-ups on first attempts') : `${-lead} behind: fire power-ups on first tries!`;
-    bigText(ctx, msg, L.x + W / 2, cy + 140, 17, lead >= 0 ? LOOK.youWord : LOOK.badWord, LOOK.edge);
-    if (v.endsAt) clockText(ctx, v.endsAt, L.x + W / 2, cy + 172, 16);
+    return y + h + 14;
+  }
+  function versusMore(ctx, t, y) {
+    const { me, them } = sides();
+    const lead = me && them ? me.score - them.score : 0;
+    const msg = lead > 0 ? `Ahead by ${lead}! Keep firing.` : lead === 0 ? (me && me.score > 0 ? 'Level! A tie goes to you.' : 'Fire power-ups on first tries!') : `${-lead} behind: fire power-ups on first tries!`;
+    fitText(ctx, msg, L.cx, y + 10, 19, L.w - 40, lead >= 0 && me && me.score > 0 ? LOOK.you : LOOK.words);
     const prize = (v.prizes || [])[0];
     if (prize) {
-      bigText(ctx, 'Win all three:', L.x + W / 2, cy + 210, 14, LOOK.quiet, LOOK.edge);
-      drawReward(ctx, prize.reward, L.x + W / 2, cy + 236, 20);
+      bigText(ctx, 'Win all three:', L.cx - 8, y + 44, 17, LOOK.quiet, LOOK.edge, 'right');
+      prizeTag(ctx, prize.reward, L.cx + 84, y + 44, 18, false, 2, L.x + L.w - 14);
     }
-    return tree(ctx, t, cy + 262, me, them);
+    return tree(ctx, t, y + 70, me, them);
   }
 
   // The bracket of eight: your path lit up to the trophy.
   function tree(ctx, t, y0, me, them) {
     const G = v.game;
     const W = L.w;
-    const h = 150;
-    panel(ctx, L.x + 16, y0, W - 32, h, 16, LOOK.card);
+    const h = 236;
+    ctx.fillStyle = LOOK.row; rr(ctx, L.x + 16, y0, W - 32, h, 16); ctx.fill();
     const cols = G.rounds + 1; // 8, 4, 2, then the winner
     const colX = (c) => L.x + 44 + (c * (W - 120)) / (cols - 1);
     const slotY = (c, i) => {
@@ -452,54 +486,66 @@ export function openBoard(api) {
           ctx.lineWidth = mine ? 3 : 1.5;
           ctx.beginPath(); ctx.moveTo(x + 9, y); ctx.lineTo((x + colX(c + 1)) / 2, y); ctx.lineTo((x + colX(c + 1)) / 2, ny); ctx.lineTo(colX(c + 1) - 9, ny); ctx.stroke();
         }
-        if (c === cols - 1) { emoji(ctx, '🏆', x, y, 26); continue; }
+        if (c === cols - 1) { emoji(ctx, '🏆', x, y, 40); continue; }
         // who sits here: you on the top line as far as you have got
         const youHere = i === 0 && c <= G.round;
         const rival = c === G.round && i === 1 && them;
-        const r = c === 0 ? 8 : 10;
+        const r = c === 0 ? 12 : 15;
         if (youHere) token(ctx, youFace(G.avatar), x, y, r, true, c === G.round ? 0.5 + 0.4 * Math.sin(t * 4) : 0);
         else if (rival) token(ctx, faceOf(them.name), x, y, r, false);
         else if (c === 0) token(ctx, faceOf(`entrant${i}`), x, y, r, false);
-        else { ctx.fillStyle = LOOK.empty; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); bigText(ctx, '?', x, y + 1, 11, LOOK.quiet, LOOK.edge); }
+        else { ctx.fillStyle = LOOK.empty; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); bigText(ctx, '?', x, y + 1, 17, LOOK.quiet, LOOK.edge); }
       }
     }
     return y0 + h + 14;
   }
 
+  // The carved sign: the event's name, and the time left under it.
+  function drawSign(ctx) {
+    if (!sign.ok()) return;
+    const b = signBox(SIGN_ART, L.cx, L.signY, L.signW);
+    piece(ctx, 'sign', L.cx, L.signY, L.signW);
+    const [a, more] = v.title.split(': '); // "Quick Change: Grenades" goes on two lines
+    if (more) {
+      fitText(ctx, a, L.cx, b.y + b.h * 0.27, b.h * 0.36, b.w - 10, PAINT.words);
+      fitText(ctx, more, L.cx, b.y + b.h * 0.71, b.h * 0.46, b.w - 10, PAINT.words);
+    } else fitText(ctx, a, L.cx, b.y + b.h * 0.52, b.h * 0.6, b.w - 10, PAINT.words);
+    if (v.endsAt) clockText(ctx, v.endsAt, L.cx, L.signY + L.signH / 2 + 10, 14);
+  }
+
   g.draw = (ctx, dt, t) => {
     since += dt;
-    if (since > REFRESH) { since = 0; refresh(false); if (!v) return; }
-    L.w = Math.min(g.w, MAX_W);
-    L.x = Math.round((g.w - L.w) / 2);
-    backdrop(ctx, g.w, g.h, LOOK.pageTop, LOOK.pageBottom);
+    if (since > REFRESH) { since = 0; refresh(false); if (!v || !v.game) return; }
+    const vs = v.rows && v.game.mode === 'bracket';
     sc.step(dt);
+    backdrop(ctx, t);
+    const y0 = vs ? versus(ctx, dt, t) : podium(ctx, dt, t);
+    // the sheet: it slides up to just under the sign, then what is on it moves
+    const topY = Math.max(L.top + 26, y0 - sc.y);
+    L.sheetY = topY;
+    ctx.fillStyle = 'rgba(60,30,10,.25)'; rr(ctx, L.x + 3, topY - 3, L.w - 6, g.h, 24); ctx.fill();
+    ctx.fillStyle = '#d7a944'; rr(ctx, L.x + 4, topY, L.w - 8, g.h, 24); ctx.fill();
+    const f = ctx.createLinearGradient(0, topY, 0, g.h);
+    f.addColorStop(0, LOOK.sheet[0]); f.addColorStop(1, LOOK.sheet[1]);
+    ctx.fillStyle = f; rr(ctx, L.x + 7, topY + 3, L.w - 14, g.h, 21); ctx.fill();
     ctx.save();
+    ctx.beginPath(); ctx.rect(0, topY + 4, g.w, g.h); ctx.clip();
     ctx.translate(0, -sc.y);
-    const G = v.game;
     let bottom;
-    if (!v.rows) bottom = offerCard(ctx, t);
-    else if (G.mode === 'bracket') bottom = versus(ctx, t);
-    else {
-      header(ctx, t);
-      let y = podium(ctx, t, 46);
-      y = youCard(ctx, t, y);
-      bottom = list(ctx, t, y);
-    }
+    if (!v.rows) bottom = offerCard(ctx, y0 + 12);
+    else if (vs) bottom = versusMore(ctx, t, y0 + 16);
+    else bottom = list(ctx, youCard(ctx, dt, y0 + 14));
+    ctx.restore();
+    // the rows fade out above the buttons
+    const fade = ctx.createLinearGradient(0, L.foot - 22, 0, L.foot);
+    fade.addColorStop(0, 'rgba(253,241,218,0)'); fade.addColorStop(1, LOOK.sheet[1]);
+    ctx.fillStyle = fade;
+    ctx.fillRect(L.x + 7, L.foot - 22, L.w - 14, g.h - L.foot + 22);
+    drawSign(ctx);
     sparks(ctx, fx, dt);
     floaters(ctx, words, dt);
-    ctx.restore();
-    sc.max = Math.max(0, bottom - g.h + 10);
+    sc.max = Math.max(0, bottom - L.foot + 14);
     sc.clamp();
-    if (sc.max > 0 && sc.y < 4) {
-      // v60: a fade of the page colour under the hint, so it never sits on a row
-      const fade = ctx.createLinearGradient(0, g.h - 34, 0, g.h);
-      fade.addColorStop(0, 'rgba(239,222,230,0)');
-      fade.addColorStop(0.55, LOOK.pageBottom);
-      fade.addColorStop(1, LOOK.pageBottom);
-      ctx.fillStyle = fade;
-      ctx.fillRect(0, g.h - 34, g.w, 34);
-      bigText(ctx, '▼ drag for the full board', g.w / 2, g.h - 11, 12, LOOK.quiet, LOOK.edge);
-    }
     if (showPrizes) prizeLadder(ctx);
     // before the tap: the ring on your card (the frame loop keeps going)
     if (!started && !asked) {

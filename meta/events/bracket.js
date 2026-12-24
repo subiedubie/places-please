@@ -88,6 +88,7 @@ export default {
       kind: 'board',
       button: d.run ? 'Play' : inst.state === 'offer' ? 'Start' : 'Results',
       mode: 'bracket',
+      place: cfg.place,
       state: inst.state,
       round: d.run ? d.run.round : null,
       rounds: cfg.rounds,

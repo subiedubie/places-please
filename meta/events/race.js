@@ -58,6 +58,7 @@ export default {
         kind: 'board',
         button: 'Play',
         mode: 'race',
+        place: cfg.place,
         mult: inst.data.mult || 1,
         multMax: cfg.multiplier ? cfg.multiplier.max : 1,
         perWin: TIER_POINTS.slice(),

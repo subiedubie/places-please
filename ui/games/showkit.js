@@ -1,6 +1,7 @@
 // SHOW KIT: the pieces shared by the play screens of the "list" side games
 // (leaderboards, lanes, ladders, the company pot, balloons, the pinata and
 // the long tour). Built on ui/games/kit.js; nothing here reads the rules.
+import { drawFace } from '../faces.js';
 import { bigText, coin, rr, TAU, GAME_FONT, ease, clamp01, lerp, HOUSE } from './kit.js';
 import { drawPiece, drawPowerIcon } from '../render.js';
 import { theme } from '../../config/theme.js';
@@ -8,7 +9,7 @@ import { theme } from '../../config/theme.js';
 // The player's avatar (the same list as the company screen in ui/events.js).
 export const AVATAR = { piggy: '🐷', cat: '🐱', fox: '🦊', owl: '🦉', bunny: '🐰', bear: '🐻', frog: '🐸', panda: '🐼' };
 // Faces for the computer players, picked from their name.
-const FACES = ['🐷', '🐱', '🦊', '🦉', '🐰', '🐻', '🐸', '🐼', '🐨', '🐯', '🦁', '🐵', '🐧', '🦄', '🐙', '🐢'];
+const FACES = ['🐷', '🐱', '🦊', '🦉', '🐰', '🐻', '🐸', '🐼']; // the painted ones (ui/faces.js)
 
 export const youFace = (avatar) => AVATAR[avatar] || '🎭';
 export function faceOf(name) {
@@ -52,7 +53,7 @@ export function token(ctx, face, x, y, r, you = false, glow = 0) {
   ctx.fillStyle = f;
   ctx.beginPath(); ctx.arc(x, y, r * 0.84, 0, TAU); ctx.fill();
   ctx.restore();
-  emoji(ctx, face, x, y, r * 1.15);
+  if (!drawFace(ctx, face, x, y, r * 0.84)) emoji(ctx, face, x, y, r * 1.15);
 }
 
 export function ordinal(n) {
@@ -136,7 +137,7 @@ export function rewardParts(reward) {
 }
 
 // Draws a reward in one line; returns its width. align: 'center' | 'left' | 'right'.
-export function drawReward(ctx, reward, x, y, size = 20, align = 'center', max = 3) {
+export function drawReward(ctx, reward, x, y, size = 20, align = 'center', max = 3, solid = false) {
   const parts = rewardParts(reward).slice(0, max);
   if (!parts.length) return 0;
   ctx.save();
@@ -148,7 +149,7 @@ export function drawReward(ctx, reward, x, y, size = 20, align = 'center', max =
   let px = align === 'center' ? x - total / 2 : align === 'right' ? x - total : x;
   parts.forEach((p, i) => {
     p.paint(ctx, px + size / 2, y, size);
-    bigText(ctx, p.text, px + size + 3, y + 1, size * 0.8, '#fff', '#7a2c44', 'left');
+    bigText(ctx, p.text, px + size + 3, y + 1, size * 0.8, solid ? '#7a1830' : '#fff', solid ? 'rgba(0,0,0,0)' : '#7a2c44', 'left');
     px += widths[i] + gap;
   });
   return total;
@@ -168,7 +169,7 @@ export function prizeTag(ctx, reward, x, y, size, faded = false, max = 2, right 
   const f = ctx.createLinearGradient(0, y - h / 2, 0, y + h / 2);
   f.addColorStop(0, '#fffaf0'); f.addColorStop(1, '#f6dfb4');
   box(2, f);
-  drawReward(ctx, reward, x, y, size, 'center', max);
+  drawReward(ctx, reward, x, y, size, 'center', max, true);
   ctx.restore();
 }
 
