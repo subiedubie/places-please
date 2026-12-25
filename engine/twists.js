@@ -190,6 +190,6 @@ export function syncTargets(game) {
   }
   // Spilled paint: what lies there now, and nine squares for each pot to come.
   const g = game.targets.find((x) => x.block === 'goo');
-  if (g) g.need = g.have + countKind(game.board, 'goo') + 9 * countKind(game.board, 'greasepot');
+  if (g) g.need = g.have + countKind(game.board, 'goo') + (game.board.floor || []).filter((f) => f === 'goo').length + 9 * countKind(game.board, 'greasepot');
   // (A fizzled bomb may leave crates; they count only if the level asks for crates.)
 }

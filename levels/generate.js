@@ -1,9 +1,9 @@
 // Builds level number n. The result depends only on n and config/curve.js,
 // so level 37 is the same level every time, on every device.
-import { fedCells, blocksAreReachable, blockSize } from './reach.js';
+import { fedCells, blocksAreReachable, blockSize, waysToMatchBeside, blockedBelow } from './reach.js';
 import { addTwists, twistsFor, fillTwisted } from './twists.js';
 import { setFor, buildSet, benefitSet, FACTOR } from './sets.js';
-import { MOVES, BEYOND, LAST_MEASURED, LIGHTER, FOUR } from '../config/moves.js';
+import { MOVES, BEYOND, LAST_MEASURED, LIGHTER, FOUR, MORE } from '../config/moves.js';
 import { TWISTS } from '../config/twists.js';
 import { makeRng } from '../engine/rng.js';
 import { CURVE } from '../config/curve.js';
@@ -169,6 +169,22 @@ function buildObstacles(n, tier, cols, rows, holes, colors, kindLimit, targetLim
     return list;
   };
 
+  // (v91) Goal obstacles go where many different matches can reach them; the
+  // edges only when those are used up, corners and narrow arms never.
+  // (A pattern that is all edges on this board is filled up from the middle.)
+  const easyFirst = (cells) => {
+    const good = byReach(cells);
+    if (good.length >= 4) return good;
+    const all = [];
+    for (let y = rows - 2; y >= o.freeTopRows; y--) for (let x = 1; x < cols - 1; x++) all.push([x, y]);
+    return [...good, ...byReach(all).filter(([x, y]) => !good.some((c) => c[0] === x && c[1] === y))];
+  };
+  const byReach = (cells) => {
+    const ways = cells.map(([x, y]) => (onBoard(x, y) ? waysToMatchBeside(cols, rows, isHole, x, y) : 0));
+    return [...cells.filter((_, i) => ways[i] >= o.reach.easy),
+      ...cells.filter((_, i) => ways[i] < o.reach.easy && ways[i] >= o.reach.least)];
+  };
+
   // The two reachability rules. Rule 1: power-only blocks alone must never
   // cut a cell off (a match could not open the way). Rule 2: all blocks
   // together may cut off only a limited share of the board at the start.
@@ -297,13 +313,17 @@ function buildObstacles(n, tier, cols, rows, holes, colors, kindLimit, targetLim
     // try every place they fit, in a random order.
     let candidates;
     if (w * h === 1) {
-      candidates = o.patterns[rng.pick(patternNames)](cols, rows, rng);
+      candidates = easyFirst(o.patterns[rng.pick(patternNames)](cols, rows, rng));
     } else {
       candidates = [];
       for (let y = o.freeTopRows; y + h <= rows; y++) {
         for (let x = 0; x + w <= cols; x++) candidates.push([x, y]);
       }
       shuffle(candidates);
+      if (kind === 'dovecote') {
+        const below = ([x, y]) => blockedBelow({ x, y }, w, h, rows, (cx, cy) => blockAt.has(`${cx},${cy}`));
+        candidates.sort((p, q) => below(p) - below(q));
+      }
     }
     for (const [x, y] of candidates) {
       if (mine.length >= want) break;
@@ -364,7 +384,7 @@ function buildObstacles(n, tier, cols, rows, holes, colors, kindLimit, targetLim
         }
       }
     } else {
-      candidates = o.patterns[rng.pick(patternNames)](cols, rows, rng);
+      candidates = easyFirst(o.patterns[rng.pick(patternNames)](cols, rows, rng));
     }
 
     const mine = [];
@@ -456,6 +476,10 @@ function buildObstacles(n, tier, cols, rows, holes, colors, kindLimit, targetLim
   const fillKinds = (o.coverFill || []).filter((k) => OBSTACLES[k] && intro[k] !== undefined && intro[k] < n);
   // Never on a sandbag or on the confetti floor.
   const laid = new Set([...drops, ...floor].map((c) => `${c.x},${c.y}`));
+  // Nor under a sandbag or a dovecote: what falls must get to the bottom.
+  for (const d of [...drops, ...blocks.filter((b) => b.kind === 'dovecote').flatMap((b) => [b, { x: b.x + 1, y: b.y }])]) {
+    for (let y = d.y; y < rows; y++) laid.add(`${d.x},${y}`);
+  }
   if (fill && !introduced && fillKinds.length) {
     const taken = () => new Set(blockAt.values()).size === 0 ? 0 : [...blockAt.keys()].length;
     for (let round = 0; round < 12 && taken() < goal && budget > 0; round++) {
@@ -575,10 +599,18 @@ export function generateLevel(n, curve = CURVE, options = {}) {
   const twisted = !name && (!options.ready || options.twists) && twistsFor(n, tierFor(n, curve)).length > 0;
   const level = name ? null : plainLevel(n, curve, { ...options, noFill: twisted });
   if (options.ready && !options.twists) return level;
-  const L = name ? buildSet(name, n, tierFor(n, curve)) : twisted ? fillTwisted(addTwists(level)) : level;
+  const made = name ? buildSet(name, n, tierFor(n, curve)) : twisted ? fillTwisted(addTwists(level)) : level;
+  const L = curve === CURVE && MORE.includes(n) ? withGems(made) : made;
   const k = (name ? FACTOR : curve.movesFactor || [])[L.tier];
   const out = k && k !== 1 && !L.bonus ? { ...L, moves: Math.max(12, Math.round(L.moves * k)) } : L;
   return options.untuned || curve !== CURVE ? out : measuredMoves(out, n);
+}
+
+// (v91) One more goal for a level that was over too soon: gems of one color.
+function withGems(L) {
+  if (L.targets.length >= 3 || L.targets.some((t) => t.color !== undefined)) return L;
+  const color = makeRng(L.n).fork('more').int(L.colors);
+  return { ...L, targets: [...L.targets, { color, need: CURVE.obstacles.moreGems[L.tier] }] };
 }
 
 // The measured move limits (config/moves.js, written by the simulator in

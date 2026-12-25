@@ -32,7 +32,7 @@ function powersOn(board) {
 }
 
 // Every move the player could make now: legal swaps plus tapping a power-up.
-function candidates(board) {
+export function candidates(board) {
   const list = findLegalMoves(board).map((m) => ({ type: 'swap', ...m }));
   for (let y = 0; y < board.rows; y++) {
     for (let x = 0; x < board.cols; x++) {
@@ -43,7 +43,7 @@ function candidates(board) {
 }
 
 // Judge one move by trying it on a copy with unknown refills.
-function judge(game, action, rng) {
+export function judge(game, action, rng) {
   const copy = deserialize(serialize(game));
   Object.defineProperty(copy, '_rng', { value: makeRng(rng.int(1e9)), writable: true, enumerable: false });
   const before = progress(copy);

@@ -1296,6 +1296,20 @@ const BLOCKS2 = {
   },
 };
 
+// Spilled paint under a gem: a wet orange square, edge to edge so that squares
+// side by side run together, with a shine and a few drops.
+function drawSpill(ctx, x0, y0, cell, seed) {
+  ctx.fillStyle = '#ffa63d';
+  ctx.fillRect(x0, y0, cell, cell);
+  ctx.fillStyle = '#ffd092';
+  ctx.beginPath();
+  ctx.ellipse(x0 + cell * 0.2, y0 + cell * 0.12, cell * 0.14, cell * 0.055, -0.2, 0, TAU);
+  ctx.fill();
+  ctx.fillStyle = '#ea7a08';
+  dot(ctx, x0 + cell * 0.9, y0 + cell * (seed % 2 ? 0.86 : 0.9), cell * 0.055);
+  dot(ctx, x0 + cell * 0.09, y0 + cell * 0.88, cell * 0.04);
+}
+
 // ---- The floor layer: confetti or petals lying on a cell, under its content. ----
 // A floor must show even with a gem sitting on it, and a gem covers the
 // middle of its cell. So the WHOLE cell is filled with a strong color and
@@ -1307,6 +1321,7 @@ function drawFloor(ctx, kind, x0, y0, cell, theme, seed) {
   if (drawArt(ctx, kind, x0 + cell / 2, y0 + cell / 2, cell, cell)) return;
   const oc = theme.obstacleColors || {};
   const confetti = kind === 'confetti';
+  if (kind === 'goo') { drawSpill(ctx, x0, y0, cell, seed); return; }
   if (!confetti && kind !== 'petals') return; // a floor kind not known here
   const gap = cellGap(cell);
   const side = cell - gap * 2;
@@ -1460,7 +1475,9 @@ function blockArt(ctx, cell, hp, w, h, size, theme, plain) {
   if (kind === 'truss') names.push('truss' + w + (hp < 2 ? '-1' : ''));
   if (kind === 'makeupcase') names.push(kind + (cell.open || plain ? '-open' : '-closed'));
   if (colored) names.push(kind + '-' + color);
-  names.push(kind + '-' + hp, kind);
+  // (a kind with more hit pictures than hits starts further along)
+  const def = OBSTACLES[kind] || OBSTACLES2[kind] || {};
+  names.push(kind + '-' + (def.art ? Math.min(def.art, hp + def.art - def.hits.length) : hp), kind);
   const name = names.find(hasArt);
   if (!name || !drawArt(ctx, name, 0, 0, w * size, h * size)) return false;
   const gem = (c, x, y, s) => drawPiece(ctx, c, x * size, y * size, s * size, theme);
@@ -1886,6 +1903,13 @@ export function drawTargetIcon(ctx, target, size, theme) {
     else if (['propbomb', 'chameleon', 'treasure', 'revolve', 'tortoise', 'trophy', 'duck', 'flyer'].includes(kind)) {
       // Twists that are not obstacles.
       drawArt(ctx, kind === 'revolve' ? 'turntable2' : kind, mid, mid, size, size);
+    }
+    else if (kind === 'goo') {
+      ctx.save();
+      roundRect(ctx, size * 0.08, size * 0.08, size * 0.84, size * 0.84, size * 0.18);
+      ctx.clip();
+      drawFloor(ctx, kind, 0, 0, size, theme, 0);
+      ctx.restore();
     }
     else if (kind === 'confetti' || kind === 'petals') {
       // A floor target: one cell with that floor on it, and a dark line

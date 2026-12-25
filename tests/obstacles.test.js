@@ -92,12 +92,13 @@ test('cash box: a match next to it does nothing, a power-up breaks it', () => {
   assert.deepEqual(hpAfterEach(block('cashbox'), ['m', 'm', 'p']).hp, [1, 1, 0]);
 });
 
-test('scenery flat: three power-up hits, matches do nothing', () => {
-  assert.deepEqual(hpAfterEach(block('flat'), ['m', 'p', 'm', 'p', 'p']).hp, [3, 2, 2, 1, 0]);
+test('scenery flat: a power-up, then any hit', () => {
+  assert.deepEqual(hpAfterEach(block('flat'), ['m', 'p', 'm']).hp, [2, 1, 0]);
 });
 
-test('strongbox: a power-up, then a match (in that order only)', () => {
-  assert.deepEqual(hpAfterEach(block('strongbox'), ['m', 'p', 'p', 'm']).hp, [2, 1, 1, 0]);
+test('strongbox: a power-up, then a match or another power-up', () => {
+  assert.deepEqual(hpAfterEach(block('strongbox'), ['m', 'p', 'm']).hp, [2, 1, 0]);
+  assert.deepEqual(hpAfterEach(block('strongbox'), ['p', 'p']).hp, [1, 0]);
 });
 
 test('paint can: ignores a match of another color, breaks on its own color or a power-up', () => {
@@ -178,15 +179,15 @@ test('Magic Ball + Magic Ball: every block takes one power hit (two when super)'
   combine(b1, { x: 0, y: 0 }, { x: 1, y: 0 }, {});
   assert.equal(get(b1, 2, 0).hp, 1, 'hatbox hit once');
   assert.ok(isEmpty(get(b1, 0, 1)), 'crate gone');
-  assert.equal(get(b1, 1, 1).hp, 2, 'flat hit once');
+  assert.equal(get(b1, 1, 1).hp, 1, 'flat hit once');
   assert.ok(isEmpty(get(b1, 0, 2)), 'cash box gone');
   assert.equal(get(b1, 1, 2).hp, 1, 'strongbox hit once');
 
   const b2 = boardFrom(rows);
   combine(b2, { x: 0, y: 0 }, { x: 1, y: 0 }, { superPrism: true });
   assert.ok(isEmpty(get(b2, 2, 0)), 'hatbox hit twice');
-  assert.equal(get(b2, 1, 1).hp, 1, 'flat hit twice');
-  assert.equal(get(b2, 1, 2).hp, 1, 'strongbox: its second hit must be a match');
+  assert.ok(isEmpty(get(b2, 1, 1)), 'flat hit twice');
+  assert.ok(isEmpty(get(b2, 1, 2)), 'strongbox hit twice');
 });
 
 test('a Ninja Star flies to a block the level needs and hits it', () => {
@@ -207,7 +208,7 @@ test('a Ninja Star carrying a Missile gives a needed block one hit and never rep
     combine(board, { x: 0, y: 0 }, { x: 1, y: 0 }, { rng: makeRng(seed), needs: (cell) => isBlock(cell) });
     const cell = get(board, 2, 4);
     assert.ok(isBlock(cell), `seed ${seed}: the flat is still a block`);
-    assert.equal(cell.hp, 2, `seed ${seed}: exactly one hit`);
+    assert.equal(cell.hp, 1, `seed ${seed}: exactly one hit`);
   }
 });
 

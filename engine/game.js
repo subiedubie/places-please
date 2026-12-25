@@ -6,7 +6,7 @@
 
 import {
   createBoard, get, set, piece, cloneBoard, adjacent,
-  isPiece, isPower, isBlock, isDrop, isPart, isPainted, EMPTY, POWER_KINDS, block, drop,
+  isPiece, isEmpty, isPower, isBlock, isDrop, isPart, isPainted, EMPTY, POWER_KINDS, block, drop,
   placeBlock, setFloor, floorAt, liftFloor, obstacleDef, anchorOf,
 } from './board.js';
 import { OBSTACLES2, DROPPERS } from '../config/obstacles.js';
@@ -391,10 +391,11 @@ export function applyMove(game, action) {
     const { a, b } = action;
     if (!a || !b || !adjacent(a, b)) return null;
     const ca = get(board, a.x, a.y), cb = get(board, b.x, b.y);
-    // Pieces, power-ups and things that fall can be swapped: not holes, empty
-    // cells or obstacles.
+    // Pieces, power-ups and things that fall can be swapped with each other or
+    // moved into an empty square (v91): not holes or obstacles.
     const loose = (c) => isPiece(c) || isPower(c) || isDrop(c);
-    if (!loose(ca) || !loose(cb) || (isDrop(ca) && isDrop(cb))) return null;
+    const filling = isEmpty(ca) !== isEmpty(cb) && (loose(ca) || loose(cb));
+    if (!filling && (!loose(ca) || !loose(cb) || (isDrop(ca) && isDrop(cb)))) return null;
 
     if (isPower(ca) && isPower(cb)) {
       // Two power-ups together: the bigger combined effect, centred on b.
@@ -413,17 +414,20 @@ export function applyMove(game, action) {
       bump(game.tally.fired, powerCell.kind);
       events.push(...fire(board, powerNowAt, { ...opts, swapColor: pieceCell.color, carry }));
     } else {
-      // Two ordinary pieces: only allowed if it makes a match.
+      // Two ordinary pieces: only allowed if it makes a match. Into an empty
+      // square a piece may move without one (but not straight up: it would
+      // only fall back).
       swapCells(board, a, b);
       // (The match must include one of the two pieces: during a chain reaction
       // there may be other matches waiting that this swap has no part in.)
       const part = (c) => (c.x === a.x && c.y === a.y) || (c.x === b.x && c.y === b.y);
-      if (!findGroups(board).some((g) => g.cells.some(part))) {
+      const matched = findGroups(board).some((g) => g.cells.some(part));
+      if (!matched && !(filling && a.y === b.y)) {
         swapCells(board, a, b); // put them back
         return null;
       }
       events.push({ type: 'swap', a, b }, { type: 'frame', board: cloneBoard(board) });
-      origins = [b, a];
+      if (matched) origins = [b, a];
     }
   } else {
     return null;

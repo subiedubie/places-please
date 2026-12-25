@@ -12,7 +12,7 @@
 
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { generateLevel } from '../../levels/generate.js';
-import { LIGHTER as L0, FOUR as F0 } from '../../config/moves.js';
+import { LIGHTER as L0, FOUR as F0, MORE as M0 } from '../../config/moves.js';
 
 // ---- HOW HARD THE GAME IS ----
 // Share of tries a player on a winning streak should win:
@@ -25,6 +25,7 @@ const WIN_BENEFIT = 0.5;
 const HUMAN = 1.15;
 const MIN = 10;
 const MAX = 45;
+const MORE_FROM = 100; // the first levels may be short
 
 const dir = new URL(process.argv[2] || './out/', import.meta.url); // the run's folder
 const byLevel = new Map(); // the newest measurement of a level counts
@@ -33,6 +34,7 @@ const rows = [...byLevel.values()].sort((a, b) => a.n - b.n);
 
 const lighter = new Set(L0);
 const four = new Set(F0);
+const more = new Set(M0);
 const again = [];
 const table = {};
 const ratio = [[], [], [], []];
@@ -46,6 +48,8 @@ for (const r of rows) {
     else if (!four.has(r.n)) { four.add(r.n); again.push(r.n); }
     else console.log('still long', r.n, level.set || '', need);
   }
+  // Over almost before it began: one more goal, gems of one color.
+  if (need < MIN && !level.bonus && !more.has(r.n) && r.n >= MORE_FROM && level.targets.length < 3 && level.targets.every((t) => t.color === undefined)) { more.add(r.n); again.push(r.n); }
   // One that is long even so (two acts, one after the other) gets what it needs.
   table[r.n] = Math.max(MIN, Math.min(lighter.has(r.n) && four.has(r.n) && !again.includes(r.n) ? 66 : MAX, need));
   if (!level.bonus) ratio[r.tier].push(table[r.n] / r.moves);
@@ -71,6 +75,8 @@ const text = `// MOVES PER LEVEL, measured. Written by tools/sim/table.js from t
 // too long otherwise.
 export const LIGHTER = ${list(lighter)};
 export const FOUR = ${list(four)};
+// Levels with one more goal (gems of one color), because they were too short.
+export const MORE = ${list(more)};
 
 export const BEYOND = ${JSON.stringify(beyond)};
 export const LAST_MEASURED = ${ns[ns.length - 1] || 0};

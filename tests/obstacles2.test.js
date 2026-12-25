@@ -241,7 +241,7 @@ test('placeBlock lays an anchor and parts; it refuses to hang over an edge or a 
   assert.deepEqual(board.cells, before.cells, 'a refused block changes nothing');
 
   const cell = placeBlock(board, 1, 2, 'planter');
-  assert.deepEqual(cell, { t: 'block', kind: 'planter', hp: 5, w: 2, h: 2 });
+  assert.deepEqual(cell, { t: 'block', kind: 'planter', hp: 4, w: 2, h: 2 });
   assert.equal(get(board, 1, 2), cell);
   for (const [x, y] of [[2, 2], [1, 3], [2, 3]]) assert.deepEqual(get(board, x, y), { t: 'part', ax: 1, ay: 2 });
   assert.deepEqual(anchorOf(board, 2, 3), { x: 1, y: 2, cell });
@@ -256,11 +256,11 @@ test('placeBlock lays an anchor and parts; it refuses to hang over an edge or a 
   assert.ok(isPart(get(board, 4, 4)));
 });
 
-test('a planter takes 5 match hits (through any part), then leaves four empty cells with confetti', () => {
+test('a planter takes 4 hits, matches or power-ups (through any part), then leaves four empty cells with confetti', () => {
   const board = quietBoard(4, 4);
   placeBlock(board, 1, 1, 'planter');
-  assert.deepEqual(hitBlockEvents(board, 2, 2, 'power'), [], 'power hits do nothing');
-  for (let i = 4; i >= 1; i--) assert.equal(hitBlockEvents(board, 2, 2, 'match', 0)[0].hpLeft, i);
+  assert.equal(hitBlockEvents(board, 2, 2, 'power')[0].hpLeft, 3);
+  for (let i = 2; i >= 1; i--) assert.equal(hitBlockEvents(board, 2, 2, 'match', 0)[0].hpLeft, i);
   const events = hitBlockEvents(board, 1, 2, 'match', 0);
   assert.deepEqual(events[0], { type: 'block', x: 1, y: 1, kind: 'planter', hpLeft: 0, destroyed: true, by: 'match', w: 2, h: 2 });
   assert.equal(events[1].type, 'spread');
@@ -277,7 +277,7 @@ test('one group touching two cells of a big block hits it once', () => {
   const first = beforeFall(settle(board, ctx()));
   const hits = first.filter((e) => e.type === 'block');
   assert.equal(hits.length, 1);
-  assert.equal(hits[0].hpLeft, 4);
+  assert.equal(hits[0].hpLeft, 3);
   assert.deepEqual([hits[0].x, hits[0].y], [1, 0]);
 });
 
@@ -308,14 +308,12 @@ test('a dovecote counts toward its target when destroyed', () => {
   assert.equal(game.status, 'playing');
 });
 
-test('a ticket booth needs a power hit, then three matches, then becomes three power-ups', () => {
+test('a ticket booth needs a power hit, then two of any kind, then becomes three power-ups', () => {
   const board = boardFrom(['1...1', '23412']);
   placeBlock(board, 1, 0, 'ticketbooth');
   assert.deepEqual(hitBlockEvents(board, 2, 0, 'match', 0), []);
-  assert.equal(hitBlockEvents(board, 2, 0, 'power')[0].hpLeft, 3);
-  assert.deepEqual(hitBlockEvents(board, 2, 0, 'power'), []);
-  hitBlockEvents(board, 3, 0, 'match', 0);
-  hitBlockEvents(board, 3, 0, 'match', 0);
+  assert.equal(hitBlockEvents(board, 2, 0, 'power')[0].hpLeft, 2);
+  assert.equal(hitBlockEvents(board, 2, 0, 'power')[0].hpLeft, 1);
   const last = hitBlockEvents(board, 1, 0, 'match', 0, makeRng(4));
   assert.equal(last[0].destroyed, true);
   for (let x = 1; x <= 3; x++) assert.ok(isPower(get(board, x, 0)));
@@ -423,15 +421,16 @@ test('newGame gives a color-list block its colors (from the level, or drawn at r
 
 // ---- 5. Makeup case ---------------------------------------------------------
 
-test('a makeup case only takes a match hit, and only while open', () => {
+test('a makeup case takes a match only while open, a power-up at any time', () => {
   const board = boardFrom(['1.3']);
   placeBlock(board, 1, 0, 'makeupcase');
   assert.equal(get(board, 1, 0).open, false);
   assert.deepEqual(hitBlockEvents(board, 1, 0, 'match', 0), []);
   set(board, 1, 0, block('makeupcase', { open: true }));
-  assert.deepEqual(hitBlockEvents(board, 1, 0, 'power'), []);
   assert.equal(hitBlock(board, 1, 0, 'match', 0).destroyed, true);
   assert.ok(isEmpty(get(board, 1, 0)));
+  set(board, 1, 0, block('makeupcase', { open: false }));
+  assert.equal(hitBlock(board, 1, 0, 'power').destroyed, true);
 });
 
 test('every makeup case flips after each accepted move, with a toggle event and a frame', () => {

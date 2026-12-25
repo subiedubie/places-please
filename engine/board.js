@@ -255,10 +255,10 @@ export function takesHit(cell, by, color) {
   if (def.curtain || def.charge || def.lift || def.lamp) return false; // a curtain only opens by its count, a barrel by spikes
   if (def.retract || def.roll || def.vine) return def.hits[0] === 'any' || def.hits[0] === by;
   if (def.generator) return by === 'match'; // a power hit does nothing
-  if (def.toggles && !cell.open) return false; // a closed makeup case
+  if (def.toggles && !cell.open) return by === 'power'; // a closed makeup case: only a blast gets in
   if (cell.colors) return by === 'power' || cell.colors.includes(color);
   const hits = def.hits;
-  const need = hits[hits.length - cell.hp];
+  const need = hits[Math.max(0, hits.length - cell.hp)]; // (a saved level may hold one from when it took more hits)
   if (need === 'any') return true;
   if (need === 'color') return by === 'power' || color === cell.color;
   return need === by; // 'match' or 'power'
@@ -417,13 +417,14 @@ export function hitBlockEvents(board, x, y, by, color, rng, touched) {
     const splash = paintCells(board, hit, { x, y });
     if (splash) out.push(splash);
   } else if (leaves === 'goo') {
-    // Greasepaint: covers the gems around it.
+    // Greasepaint: runs under the gems around it (v91: a floor, not a block, so
+    // gems can move over it).
     const laid = [];
     for (let dy = -1; dy <= 1; dy++) {
       for (let dx = -1; dx <= 1; dx++) {
         const c = get(board, x + dx, y + dy);
-        if (!(isPiece(c) || (dx === 0 && dy === 0))) continue;
-        set(board, x + dx, y + dy, block('goo'));
+        if (c === null || isFixed(c) || floorAt(board, x + dx, y + dy) !== null) continue;
+        setFloor(board, x + dx, y + dy, 'goo');
         laid.push({ x: x + dx, y: y + dy });
       }
     }

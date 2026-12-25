@@ -54,6 +54,31 @@ export function fedCells(cols, rows, isHole, isBarrier) {
   return { fed, unfed };
 }
 
+// (v91) How many different lines of three could be matched beside the cell
+// (x, y), with nothing but the holes on the board. Few ways (a corner, a
+// narrow arm) means waiting for the right gems to fall.
+export function waysToMatchBeside(cols, rows, isHole, x, y) {
+  const open = (cx, cy) => cx >= 0 && cy >= 0 && cx < cols && cy < rows && !isHole(cx, cy) && !(cx === x && cy === y);
+  const lines = new Set();
+  for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+    for (const [dx, dy] of [[1, 0], [0, 1]]) {
+      for (let s = -2; s <= 0; s++) {
+        const at = [0, 1, 2].map((k) => [nx + dx * (s + k), ny + dy * (s + k)]);
+        if (at.every(([cx, cy]) => open(cx, cy))) lines.add(at.join(';'));
+      }
+    }
+  }
+  return lines.size;
+}
+
+// (v91) How many of the cells straight below the block b (w wide, h tall) are
+// taken: a dove or sandbag needs a clear way down.
+export function blockedBelow(b, w, h, rows, taken) {
+  let n = 0;
+  for (let x = b.x; x < b.x + w; x++) for (let y = b.y + h; y < rows; y++) if (taken(x, y)) n++;
+  return n;
+}
+
 // Checks the two block rules on a whole board.
 //   board        { cols, rows, isHole(x, y), blocks: [{ x, y, kind, ... }] }
 //   cellsOf(b)   the [x, y] cells block b covers
@@ -138,6 +163,9 @@ export function fillCover(L, o, curve = CURVE) {
   for (const r of L.hidden || []) for (let dy = 0; dy < (r.h || 1); dy++) for (let dx = 0; dx < (r.w || 1); dx++) avoid.add(`${r.x + dx},${r.y + dy}`);
   for (const c of [...(L.floor || []), ...(L.specials || [])]) avoid.add(`${c.x},${c.y}`);
   for (const r of L.revolves || []) for (let dy = 0; dy < r.size; dy++) for (let dx = 0; dx < r.size; dx++) avoid.add(`${r.x + dx},${r.y + dy}`);
+  // Nothing under a thing that has to reach the bottom.
+  const dropping = [...(L.drops || []).map((d) => ({ x: d.x, y: d.y, w: 1 })), ...L.blocks.filter((b) => b.kind === 'dovecote' || b.kind === 'trophycase').map((b) => ({ x: b.x, y: b.y, w: 2 }))];
+  for (const d of dropping) for (let x = d.x; x < d.x + d.w; x++) for (let y = d.y; y < L.rows; y++) avoid.add(`${x},${y}`);
   const board = () => ({ cols: L.cols, rows: L.rows, isHole, blocks: L.blocks });
   const safeNow = () => blocksAreReachable(board(), cellsOf, o.isHard, ob.bigBlockMinFedSides);
   if (!safeNow()) return [];

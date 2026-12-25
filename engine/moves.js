@@ -2,10 +2,11 @@
 //
 // A move is a swap of two side-by-side cells. It is legal when it makes a
 // match, or when either cell is a power-up (swapping a power-up always fires
-// it). When the board has no legal move, reshuffle() rearranges the pieces so
+// it). A piece may also move sideways into an empty square, match or not (v91).
+// When the board has no legal move, reshuffle() rearranges the pieces so
 // the player is never stuck.
 
-import { get, set, piece, isPiece, isPower, isDrop } from './board.js';
+import { get, set, piece, isPiece, isPower, isDrop, isEmpty } from './board.js';
 import { findGroups } from './matches.js';
 
 // Tuning numbers for reshuffle (kept here, at the top, so they are easy to find).
@@ -15,7 +16,8 @@ const REBUILD_TRIES = 5000; // safety stop for the from-scratch rebuild
 const MIN_REBUILD_COLORS = 4; // the rebuild uses at least this many colors
 
 // Can this cell be swapped? Pieces, power-ups and things that fall (sandbags,
-// doves, tortoises) can. Holes, empty cells and obstacles (blocks) never can.
+// doves, tortoises) can. Holes and obstacles (blocks) never can; an empty square
+// can only be moved into.
 function swappable(cell) {
   return isPiece(cell) || isPower(cell) || isDrop(cell);
 }
@@ -37,19 +39,22 @@ function swapMakesGroup(board, a, b) {
 
 // Walk every side-by-side pair once (each cell with its right and its lower
 // neighbour, so no pair is listed twice) and collect the legal ones.
-// With firstOnly = true it stops at the first legal move (a quick yes/no).
+// With firstOnly = true it stops at the first legal move (a quick yes/no), and
+// moving into an empty square without a match does not count: a board where
+// that is all that is left is reshuffled.
 function scanMoves(board, firstOnly) {
   const moves = [];
   for (let y = 0; y < board.rows; y++) {
     for (let x = 0; x < board.cols; x++) {
       const ca = get(board, x, y);
-      if (!swappable(ca)) continue;
+      if (!swappable(ca) && !isEmpty(ca)) continue;
       const a = { x, y };
       for (const b of [{ x: x + 1, y }, { x, y: y + 1 }]) {
         const cb = get(board, b.x, b.y); // off the board reads as a hole
-        if (!swappable(cb)) continue;
+        if (!swappable(cb) && !(isEmpty(cb) && swappable(ca))) continue;
         let legal;
         if (isPower(ca) || isPower(cb)) legal = true; // power-up swaps always count
+        else if (isEmpty(ca) || isEmpty(cb)) legal = (!firstOnly && a.y === b.y) || swapMakesGroup(board, a, b);
         else if (isDrop(ca) && isDrop(cb)) legal = false;
         else if (ca.color === cb.color) legal = false; // swapping twins changes nothing
         else legal = swapMakesGroup(board, a, b);

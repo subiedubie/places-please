@@ -52,12 +52,12 @@ test('a painted drop rolls up row by row onto crates', () => {
   for (let x = 1; x <= 3; x++) assert.equal(get(b, x, 3).kind, 'crate');
 });
 
-test('fuse boxes joined in a row all go on the second power hit', () => {
+test('fuse boxes joined in a row: a power-up, then any hit, and all go', () => {
   const b = plain(8, 4);
   for (const x of [1, 2, 3, 5]) set(b, x, 2, block('fusebox'));
-  hitBlockEvents(b, 2, 2, 'power');
   assert.equal(hitBlockEvents(b, 2, 2, 'match', 0).length, 0);
-  const ev = hitBlockEvents(b, 2, 2, 'power').filter((e) => e.type === 'block' && e.destroyed);
+  hitBlockEvents(b, 2, 2, 'power');
+  const ev = hitBlockEvents(b, 2, 2, 'match', 0).filter((e) => e.type === 'block' && e.destroyed);
   assert.equal(ev.length, 3);
   assert.ok(isBlock(get(b, 5, 2)), 'not the one beyond a gap');
 });
@@ -86,7 +86,7 @@ test('a dressing room throws gifts, a cannon shoots at what is needed, greasepai
   set(b, 3, 3, block('greasepot'));
   hitBlockEvents(b, 3, 3, 'match', 0);
   hitBlockEvents(b, 3, 3, 'match', 0);
-  assert.equal(b.cells.filter((c) => isBlock(c) && c.kind === 'goo').length, 9);
+  assert.equal(b.floor.filter((f) => f === 'goo').length, 9);
 });
 
 test('fireworks go off in a huge round blast', () => {
@@ -298,4 +298,20 @@ test('batch 5: squib, cobweb, straw, paint tube, lift and lamp', () => {
   // Against the clock: the time left is saved.
   const r = newGame(buildSet('rush', 44, 0), 1);
   assert.equal(deserialize(serialize(r)).secondsLeft, 90);
+});
+
+// (v91) Spilled paint is under the gems: a match on it wipes it, and it counts.
+test('spilled paint: gems stay on it, clearing them wipes it up and counts', () => {
+  const level = { n: 1, cols: 6, rows: 6, holes: [], colors: 5, moves: 20, targets: [{ block: 'greasepot', need: 1 }, { block: 'goo', need: 9 }], blocks: [{ x: 2, y: 2, kind: 'greasepot' }], drops: [], floor: [] };
+  const g = newGame(level, 3);
+  for (let i = 0; i < 2; i++) hitBlockEvents(g.board, 2, 2, 'power');
+  assert.equal(g.board.cells.filter((c) => isBlock(c)).length, 0);
+  assert.equal(g.board.floor.filter((f) => f === 'goo').length, 9);
+  const lying = () => g.board.floor.filter((f) => f === 'goo').length;
+  set(g.board, 1, 1, power('show'));
+  act(g, { type: 'tap', at: { x: 1, y: 1 } });
+  const t = g.targets.find((x) => x.block === 'goo');
+  assert.ok(lying() < 9);
+  assert.equal(t.have + lying(), 9);
+  assert.equal(t.need, 9);
 });

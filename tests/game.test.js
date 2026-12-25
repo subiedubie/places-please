@@ -162,3 +162,14 @@ test('start power-ups are placed on the board and leave it clean', () => {
   assert.equal(findGroups(g.board).length, 0);
   assert.ok(noEmpties(g.board));
 });
+
+// (v91) Level 463 on the phone: squares under a block that nothing falls into.
+test('a gem can be moved into an empty square: it costs a move and its own square refills', () => {
+  const g = newGame({ n: 1, cols: 5, rows: 5, holes: [], colors: 5, moves: 9, targets: [{ color: 0, need: 99 }], blocks: [], drops: [], floor: [] }, 2);
+  const rows = ['12c34', '23.12', '34123', '41234', '12341'];
+  rows.forEach((r, y) => [...r].forEach((ch, x) => { g.board.cells[y * 5 + x] = ch === 'c' ? { t: 'block', kind: 'crate', hp: 1 } : ch === '.' ? { t: 'empty' } : { t: 'piece', color: Number(ch) }; }));
+  const ev = act(g, { type: 'swap', a: { x: 1, y: 1 }, b: { x: 2, y: 1 } });
+  assert.notEqual(ev[0].type, 'invalid');
+  assert.equal(g.movesLeft, 8);
+  assert.equal(g.board.cells.filter(isEmpty).length, 0);
+});

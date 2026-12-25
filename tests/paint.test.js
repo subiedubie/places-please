@@ -25,7 +25,7 @@ test('a broken dovecote lets three doves out, which are collected at the bottom'
   const b = createBoard(6, 6);
   placeBlock(b, 2, 2, 'dovecote');
   let ev;
-  for (let i = 0; i < 5; i++) ev = hitBlockEvents(b, 2, 2, 'match', 1, makeRng(1));
+  for (let i = 0; i < 4; i++) ev = hitBlockEvents(b, 2, 2, 'match', 1, makeRng(1));
   assert.equal(ev[0].destroyed, true);
   assert.equal(b.cells.filter((c) => isDrop(c) && c.kind === 'dove').length, 3);
   const got = settle(b, ctx()).filter((e) => e.type === 'collect');

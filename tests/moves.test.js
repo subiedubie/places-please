@@ -54,8 +54,8 @@ test('adding one power-up to a dead board makes it legal', () => {
   assert.equal(hasLegalMove(b), true);
 });
 
-test('power-ups do not swap with holes or empties, but a boxed-in one can still be tapped', () => {
-  const b = boardFrom(['#.#', '#H#', '###']);
+test('power-ups do not swap with holes, but a boxed-in one can still be tapped', () => {
+  const b = boardFrom(['###', '#H#', '###']);
   assert.deepEqual(findLegalMoves(b), []);
   assert.equal(hasLegalMove(b), true);
 });
@@ -131,4 +131,17 @@ test('reshuffle is repeatable for the same seed', () => {
   const a = reshuffle(boardFrom(DEAD), makeRng(5));
   const b = reshuffle(boardFrom(DEAD), makeRng(5));
   assert.deepEqual(a, b);
+});
+
+// (v91) An empty square, sealed off under a block, can be moved into.
+test('a gem moves sideways into an empty square, match or not; never straight up without one', () => {
+  const b = boardFrom(['12c4', '231.', '3123']);
+  const into = findLegalMoves(b).filter((m) => (m.a.x === 3 && m.a.y === 1) || (m.b.x === 3 && m.b.y === 1));
+  assert.deepEqual(into, [{ a: { x: 2, y: 1 }, b: { x: 3, y: 1 } }]);
+});
+
+test('a board where filling an empty square is all that is left counts as stuck', () => {
+  const b = boardFrom(['12c4', '34.1', '1234']);
+  assert.ok(findLegalMoves(b).length > 0);
+  assert.equal(hasLegalMove(b), false);
 });

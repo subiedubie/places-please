@@ -961,21 +961,27 @@ export const CURVE = {
     // level's kinds are laid, more of its match-breakable kinds are added
     // until this share is reached (or nothing more fits safely). Royal
     // Match's boards in the Dec. 2026 recordings started 58-75% covered.
-    coverGoal: [0.55, 0.62, 0.68, 0.72], // (v86: was 0.42, 0.52, 0.6, 0.66)
+    coverGoal: [0.36, 0.44, 0.5, 0.55], // (v91: his call, "it feels like work"; v86 had 0.55, 0.62, 0.68, 0.72)
     // Levels listed as LIGHTER in config/moves.js (they came out too long)
     // are filled only to this share.
-    coverGoalLighter: [0.3, 0.38, 0.45, 0.5],
+    coverGoalLighter: [0.24, 0.3, 0.35, 0.4],
     // The plain blockers used for that filling, easiest first. A tier uses
-    // the first (tier + 1) of them (tier 0: crates only; tier 2: up to
-    // trunks). They are not targets.
-    coverFill: ['crate', 'hatbox', 'trunk'],
-    maxSealedShare: 0.25, // at most this share of the cells may be cut off from falling pieces at the start
+    // the first (tier + 1) of them (tiers 0 and 1: crates only; tier 3: up to
+    // trunks). Crates are listed twice so most of them are crates: one hit.
+    // They are not targets.
+    coverFill: ['crate', 'crate', 'hatbox', 'trunk'],
+    // (v91) Where single-cell goal obstacles go. A cell's `ways` = how many
+    // different lines of three could be matched beside it on an empty board
+    // (16 in the open, 8 on an edge, 4 in a corner). Cells with `easy` or more
+    // are used first; cells with fewer than `least` never.
+    reach: { easy: 10, least: 6 },
+    maxSealedShare: 0.12, // at most this share of the cells may be cut off from falling pieces at the start
     bigBlockMinFedSides: 5, // a big match-only block (Planter, Dovecote) needs at least this many neighbours falling pieces can refill
 
     // Obstacles that need a power-up to break. They are rationed.
     // (truss and ticketbooth are from batch 2; every cell they cover counts.)
     powerOnlyKinds: ['cashbox', 'flat', 'strongbox', 'padlock', 'truss', 'ticketbooth'],
-    powerOnlyMax: 8, // at most this many power-only cells on one level, all kinds together
+    powerOnlyMax: 6, // at most this many power-only cells on one level, all kinds together
     maxPerKind: { flat: 5 }, // a tighter limit for single kinds
 
     // Paint cans are laid in straight lines, each line one color.
@@ -995,6 +1001,9 @@ export const CURVE = {
     // When a level with obstacles still has room for another target, the
     // chance (0 to 1) that a color target is added. 0.33 = about 1 level in 3.
     colorTargetChance: 0.33,
+    // (v91) Levels that came out too short (MORE in config/moves.js) also ask
+    // for this many gems of one color, per tier, if they have room for a goal.
+    moreGems: [18, 22, 26, 30],
 
     // Extra moves for obstacle levels, on top of baseMoves.
     // Each hit an obstacle needs adds this many moves; each sandbag adds
@@ -1046,7 +1055,7 @@ export const CURVE = {
       // and popcorn). `needPerPair` = how many products the level asks for
       // per two generators; the total never goes above `needCap`.
       generators: { min: 2, max: 6, needPerPair: 6, needCap: 24 },
-      bigHits: { planter: 5, dovecote: 5 }, // match hits each one takes (for the move allowance)
+      bigHits: { planter: 4, dovecote: 4 }, // match hits each one takes (for the move allowance)
       candyPerJar: 3, // candies one jar gives (one per hit)
       confettiPerPlanter: 4, // confetti cells a planter leaves when it breaks
       // How many colors a color-list block starts with (never more than the

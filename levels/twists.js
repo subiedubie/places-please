@@ -4,7 +4,7 @@ import { TWISTS } from '../config/twists.js';
 import { CURVE } from '../config/curve.js';
 import { OBSTACLES } from '../config/obstacles.js';
 import { LIGHTER } from '../config/moves.js';
-import { blocksAreReachable, blockSize, fillCover } from './reach.js';
+import { blocksAreReachable, blockSize, fillCover, blockedBelow } from './reach.js';
 
 // Which twists level n has.
 export function twistsFor(n, tier, cfg = TWISTS) {
@@ -118,8 +118,13 @@ export function addTwists(level, cfg = TWISTS) {
     } else if (kind === 'doves') {
       if (L.blocks.some((b) => b.kind === 'dovecote')) continue; // it has them already
       for (let i = 0; i < n; i++) {
-        const at = spots(2, 2, 1).filter((p) => p.y <= L.rows / 2);
-        if (!at.length) continue;
+        // (v91) Where the least stands in the doves' way down.
+        const all = spots(2, 2, 1).filter((p) => p.y <= L.rows / 2);
+        if (!all.length) continue;
+        const isBlocked = new Set(L.blocks.flatMap(cellsOf).map(([x, y]) => key(x, y)));
+        const below = (p) => blockedBelow(p, 2, 2, L.rows, (x, y) => isBlocked.has(key(x, y)));
+        const least = Math.min(...all.map(below));
+        const at = all.filter((p) => below(p) === least);
         const p = pickFor(at, 'dovecote');
         if (!p) continue;
         take(p.x, p.y, 2, 2);

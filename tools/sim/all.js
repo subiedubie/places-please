@@ -37,5 +37,5 @@ async function pass(no, levels) {
 }
 
 let todo = resume ? JSON.parse(readFileSync(here(`${run}again.json`))) : Array.from({ length: to - from + 1 }, (_, i) => from + i);
-const first = resume ? 4 : 1;
+const first = resume ? Number(process.env.PASS || 4) : 1; // (PASS: a later number each time a run is resumed)
 for (let no = first; no < first + 3 && todo.length; no++) todo = await pass(no, todo);

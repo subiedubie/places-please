@@ -99,7 +99,6 @@ function clearArea(run, coords, cause, chain = true, carry = false) {
       blockHits.push(...hits);
       for (const h of hits) {
         // What it leaves behind is not hit by this same effect.
-        if (h.type === 'goo') for (const p of h.cells) run.hitNow.add(keyOf(p.x, p.y));
         if (h.type === 'block') run.hitNow.add(keyOf(h.x, h.y));
       }
       // Fireworks, cannons and the like that just broke go off, in their turn.
