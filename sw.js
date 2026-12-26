@@ -4,7 +4,7 @@
 // To publish an update:
 //   1. run `node tools/update-sw-list.js` (rewrites the list below)
 //   2. raise the version number in CACHE (v1 -> v2 -> ...)
-const CACHE = 'places-please-v97';
+const CACHE = 'places-please-v98';
 // The theaters behind the levels and the painted card sets are kept as they are first seen, not all at
 // the start, and stay through updates. Raise the number if a picture changes.
 const THEATERS = 'pp-theaters-2';
@@ -34,7 +34,6 @@ const FILES = [
   './art/dig.webp',
   './art/faces.webp',
   './art/finish-lost.webp',
-  './art/finish-won.webp',
   './art/firewalk-bg.webp',
   './art/firewalk.js',
   './art/firewalk.webp',
@@ -125,6 +124,34 @@ const FILES = [
   './art/violinist-stage-cricket.webp',
   './art/violinist-stage-ruby.webp',
   './art/violinist.js',
+  './art/win/bear-cheer.webp',
+  './art/win/bear-work.webp',
+  './art/win/bg-cast.webp',
+  './art/win/bg-curtain.webp',
+  './art/win/bg-garden.webp',
+  './art/win/bouquet-01.webp',
+  './art/win/bouquet-02.webp',
+  './art/win/bouquet-03.webp',
+  './art/win/bouquet-04.webp',
+  './art/win/bouquet-05.webp',
+  './art/win/bouquet-06.webp',
+  './art/win/bouquet-07.webp',
+  './art/win/bouquet-08.webp',
+  './art/win/bouquet-09.webp',
+  './art/win/bouquet-10.webp',
+  './art/win/bunny-cheer.webp',
+  './art/win/bunny-work.webp',
+  './art/win/duckling-cheer.webp',
+  './art/win/duckling-work.webp',
+  './art/win/frontrow-1.webp',
+  './art/win/frontrow-2.webp',
+  './art/win/kitten-cheer.webp',
+  './art/win/kitten-work.webp',
+  './art/win/mouse-cheer.webp',
+  './art/win/mouse-work.webp',
+  './art/win/puppy-cheer.webp',
+  './art/win/puppy-work.webp',
+  './art/win/trophy.webp',
   './config/album.js',
   './config/autoshow.js',
   './config/calendar.js',
@@ -221,6 +248,7 @@ const FILES = [
   './ui/faces.js',
   './ui/fancy.css',
   './ui/finish.css',
+  './ui/finish.js',
   './ui/fly.js',
   './ui/framecheck.js',
   './ui/fx.js',

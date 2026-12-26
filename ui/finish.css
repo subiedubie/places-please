@@ -1,6 +1,7 @@
 /* THE END OF A LEVEL (v71): a curtain call that fills the screen.
-   Built in index.html (#finish) and ui/screens.js (finish). One painting
-   (art/finish-won.webp, or finish-lost.webp), one word, the coins, one button.
+   Built in index.html (#finish) and ui/screens.js (finish). A win (v98) shows
+   one of the three scenes in ui/finish.js with a cream sign; a loss shows
+   art/finish-lost.webp. One word, the coins, one button.
    Change the colours here. */
 .fin-screen {
   --fin-cream: #fff3cf;   /* the big word */
@@ -10,10 +11,10 @@
   flex-direction: column; justify-content: space-between; align-items: center;
 }
 .fin-scene {
-  position: absolute; inset: 0; background: url(../art/finish-won.webp) center bottom / cover no-repeat;
+  position: absolute; inset: 0; background: url(../art/finish-lost.webp) center bottom / cover no-repeat;
   animation: fin-scene 1.4s cubic-bezier(.2, .7, .2, 1);
 }
-.fin-screen.lost .fin-scene { background-image: url(../art/finish-lost.webp); }
+.fin-screen:not(.lost) .fin-scene, .fin-screen.lost .fin-cast { display: none; }
 /* The floor darkens a little under the coins and the button. */
 .fin-scene::after { content: ''; position: absolute; inset: 60% 0 0; background: linear-gradient(rgba(120, 50, 10, 0), rgba(120, 50, 10, .3)); }
 
@@ -42,12 +43,76 @@
 .fin-coins b { flex: 1; text-align: center; color: #5a2a10; font: 700 34px/1 var(--game); font-variant-numeric: tabular-nums; }
 .fin-foot .go-btn { max-width: 320px; min-height: 72px; font-weight: 700; animation: fin-up .4s ease-out .5s backwards; }
 
+/* ---- The win scenes ---- */
+.fin-cast { position: absolute; inset: 0; overflow: hidden; }
+.fin-cast img { display: block; user-select: none; -webkit-user-drag: none; }
+.fin-bg { position: absolute; max-width: none; animation: fin-scene 1.4s cubic-bezier(.2, .7, .2, 1); }
+.fin-part { position: absolute; transform: translate(-50%, -100%); }
+.fin-part img { height: 100%; max-width: none; transform-origin: 50% 98%; }
+.fin-part .cheer, .fin-row .cheer { position: absolute; left: 0; bottom: 0; visibility: hidden; }
+.cheering .cheer { visibility: visible; }
+.cheering .fin-part .work, .cheering .fin-row .work { visibility: hidden; }
+/* The mouse's working picture is taller: 1800 more of rope above it. */
+.fin-part.mouse { aspect-ratio: 2 / 3; }
+.fin-part.mouse .work { position: absolute; bottom: 0; left: 0; height: 220%; -webkit-mask: linear-gradient(transparent, #000 10%); mask: linear-gradient(transparent, #000 10%); }
+
+.fin-part .still { animation: fin-gift .7s cubic-bezier(.2, 1.5, .4, 1) .15s backwards; }
+.fin-part.bouquet .still { animation: fin-gift .7s cubic-bezier(.2, 1.5, .4, 1) .3s backwards, fin-sway 3.2s ease-in-out 1.1s infinite alternate; }
+.fin-part .work { animation: fin-work .55s ease-in-out infinite alternate; }
+.fin-part.mouse .work { transform-origin: 80% 98%; animation: fin-heave .6s ease-in-out infinite alternate; }
+.cheering .fin-part .cheer { animation: fin-hop .5s cubic-bezier(.3, 0, .5, 1) 3, fin-work .9s ease-in-out 1.5s infinite alternate; }
+.cheering .fin-part.bunny .cheer, .cheering .fin-part.duckling .cheer { animation-delay: .1s, 1.6s; }
+.cheering .fin-part.kitten .cheer { animation-delay: .2s, 1.7s; }
+
+/* Curtain Call: the front row, and the velvet rail it sits behind. */
+.fin-row { position: absolute; left: 50%; transform: translate(-50%, -100%); }
+.fin-row img { width: 100%; }
+.cheering .fin-row .cheer { animation: fin-clap .42s ease-in-out infinite alternate; }
+.fin-rail {
+  position: absolute; left: -4%; right: -4%; bottom: 0; border-top: 6px solid var(--fin-gold);
+  background: repeating-linear-gradient(90deg, rgba(60, 0, 12, .28) 0 2px, rgba(255, 150, 150, .1) 14px 22px, rgba(60, 0, 12, .28) 44px), linear-gradient(#c8203c, #8a0c26);
+  box-shadow: 0 -3px 0 #a86f12, 0 -8px 14px rgba(50, 5, 15, .3), inset 0 5px 0 rgba(255, 190, 170, .35);
+}
+
+/* The sign. */
+.fin-sign { display: contents; }
+.fin-screen:not(.lost) .fin-top { padding-top: calc(env(safe-area-inset-top, 0px) + 26px); gap: 10px; }
+.fin-screen:not(.lost) .fin-sign {
+  display: block; position: relative; width: min(82%, 340px); padding: 20px 14px 10px; text-align: center; border-radius: 26px;
+  background: linear-gradient(#fffdf6, #fbe9c6); border: 6px solid var(--fin-gold);
+  box-shadow: inset 0 0 0 2px #fff6dc, 0 0 0 2px #a86f12, 0 6px 0 #a86f12, 0 14px 22px rgba(50, 5, 15, .35);
+  animation: fin-sign .6s cubic-bezier(.2, 1.35, .4, 1) backwards;
+}
+.fin-screen:not(.lost) .fin-level {
+  position: absolute; left: 50%; top: -20px; transform: translateX(-50%); white-space: nowrap; padding: 5px 22px 6px;
+  background: linear-gradient(#ffe38a, #f2b233); border-color: #fff1bf; box-shadow: 0 0 0 2px #a86f12, 0 4px 0 #a86f12;
+}
+.fin-screen:not(.lost) .fin-word {
+  font-size: clamp(56px, 18vw, 76px); line-height: 1; color: #c3122f; -webkit-text-stroke: 7px #fff; filter: drop-shadow(0 3px 0 #e0a83a) drop-shadow(0 4px 5px rgba(80, 20, 0, .3));
+}
+
+/* Confetti and petals. */
+.fin-air { position: absolute; inset: 0; pointer-events: none; }
+.fin-air i { position: absolute; top: -30px; width: 9px; height: 15px; border-radius: 2px; opacity: 0; animation: fin-fall 4s linear 2 both; }
+.fin-air.petals i { width: 15px; height: 12px; border-radius: 80% 10% 80% 30%; }
+
+@keyframes fin-gift { from { transform: scale(.3); opacity: 0; } }
+@keyframes fin-sway { from { transform: rotate(-1.5deg); } to { transform: rotate(1.5deg); } }
+@keyframes fin-work { from { transform: scale(1, 1); } to { transform: scale(1.012, .975); } }
+@keyframes fin-heave { from { transform: rotate(1.5deg); } to { transform: rotate(-2.5deg) scaleY(.98); } }
+@keyframes fin-hop { 0%, 100% { transform: scale(1.05, .93); } 45% { transform: translateY(-9%) scale(.97, 1.04); } }
+@keyframes fin-clap { from { transform: translateY(5%); } to { transform: translateY(-1%); } }
+@keyframes fin-sign { from { transform: translateY(-190px); } }
+@keyframes fin-fall { 0% { transform: translate(0, 0) scale(var(--s)); opacity: 1; } 85% { opacity: 1; } 100% { transform: translate(var(--x), 105vh) rotate(var(--r)) scale(var(--s)); opacity: 0; } }
 @keyframes fin-scene { from { transform: scale(1.08); } }
 @keyframes fin-word { from { transform: scale(.4); opacity: 0; } }
 @keyframes fin-up { from { transform: translateY(24px); opacity: 0; } }
 @media (max-height: 700px) {
   .fin-top { padding-top: calc(env(safe-area-inset-top, 0px) + 5vh); }
+  .fin-screen:not(.lost) .fin-top { padding-top: calc(env(safe-area-inset-top, 0px) + 24px); }
+  .fin-screen:not(.lost) .fin-word { font-size: clamp(44px, 14vw, 56px); }
+  .fin-screen:not(.lost) .fin-sign { padding-top: 24px; padding-bottom: 5px; }
   .fin-foot { gap: 14px; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 16px); }
   .fin-foot .go-btn { min-height: 62px; }
 }
-@media (prefers-reduced-motion: reduce) { .fin-scene, .fin-word, .fin-coins, .fin-foot .go-btn { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .fin-scene, .fin-word, .fin-coins, .fin-foot .go-btn, .fin-sign, .fin-cast img { animation: none !important; } }

@@ -115,7 +115,7 @@ export function drawBoosterIcon(ctx, kind, size, theme) {
 }
 
 // A small sharp canvas with one booster drawn on it.
-function iconCanvas(kind, size, theme) {
+function iconCanvas(kind, size, theme, superOn = false) {
   const dpr = window.devicePixelRatio || 1;
   const c = document.createElement('canvas');
   c.width = Math.round(size * dpr);
@@ -124,7 +124,8 @@ function iconCanvas(kind, size, theme) {
   c.style.height = size + 'px';
   const ctx = c.getContext('2d');
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  drawBoosterIcon(ctx, kind, size, theme);
+  if (superOn) drawPowerIcon(ctx, 'prism', size, theme, { superPrism: true });
+  else drawBoosterIcon(ctx, kind, size, theme);
   return c;
 }
 
@@ -147,12 +148,16 @@ export function createBoosterUi({ session, theme, canvas, getLayout, isBusy, pla
 
   // One round button: the icon, and under it how many the player owns
   // (or the price, when they own none).
+  // Is this the Magic Ball while the win streak makes it Super? (Then every
+  // Magic Ball in the next level is a Super one: show that one.)
+  const isSuper = (kind) => (PRE_BOOSTER_POWER[kind] || kind) === 'prism' && Boolean(session.nextGift().superPrism);
   function button(kind) {
     const have = countOf(session.save, kind);
     const b = document.createElement('button');
     b.className = 'booster' + (have === 0 ? ' empty' : '');
-    b.setAttribute('aria-label', have > 0 ? `${nameOf(kind)}, ${have} left` : `Buy ${nameOf(kind)} for ${priceOf(kind)} coins`);
-    b.appendChild(iconCanvas(kind, 44, theme)); // v54: bigger, on round gold buttons
+    const name = (isSuper(kind) ? 'Super ' : '') + nameOf(kind);
+    b.setAttribute('aria-label', have > 0 ? `${name}, ${have} left` : `Buy ${name} for ${priceOf(kind)} coins`);
+    b.appendChild(iconCanvas(kind, 44, theme, isSuper(kind))); // v54: bigger, on round gold buttons
     const tag = document.createElement('span');
     tag.className = 'booster-count';
     tag.textContent = have > 0 ? String(have) : '+' + num(priceOf(kind));
@@ -330,12 +335,12 @@ export function createBoosterUi({ session, theme, canvas, getLayout, isBusy, pla
   }
   function clockTile(kind, endsAt) {
     const powers = theme.powers || theme.powerups || {};
-    const name = nameOf(kind) !== kind ? nameOf(kind) : (powers[kind] && powers[kind].name) || kind;
+    const name = (isSuper(kind) ? 'Super ' : '') + (nameOf(kind) !== kind ? nameOf(kind) : (powers[kind] && powers[kind].name) || kind);
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'booster armed timed';
     b.setAttribute('aria-pressed', 'true');
-    b.appendChild(iconCanvas(kind, 34, theme));
+    b.appendChild(iconCanvas(kind, 34, theme, isSuper(kind)));
     const tag = document.createElement('span');
     tag.className = 'booster-count booster-clock';
     tag.textContent = timeText(endsAt - Date.now());

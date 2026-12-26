@@ -3,6 +3,7 @@
 // only shows one at a time and writes the current values into them.
 // What happens when a button is pressed is decided in ui/main.js.
 
+import { showWin, prepareWin } from './finish.js';
 import { drawTargetIcon, drawPowerIcon } from './render.js';
 import { drawArt, currentGems } from './art.js';
 import { updateWatch } from './watch.js'; // the live side-game counter
@@ -70,6 +71,7 @@ export function createScreens(theme) {
     $('home-tier').textContent = tierName(tier);
     $('screen-home').dataset.tier = tier ? String(tier) : '';
     $('home-level').textContent = 'Level ' + num(save.level);
+    prepareWin(save.level); // the win screen's pictures, ahead of time
     stopCoinTick(); // a count-up still running would write over the new number
     $('home-coins').textContent = num(save.coins);
     // (The win streak has no box of its own: it shows as the gift card below.)
@@ -86,8 +88,8 @@ export function createScreens(theme) {
     const giftIcons = $('home-gift-icons');
     giftIcons.textContent = '';
     for (const kind of powers) {
-      const icon = iconCanvas(36, (ctx) => drawPowerIcon(ctx, kind, 36, theme));
-      const name = theme.powers[kind] ? theme.powers[kind].name : 'Power-up';
+      const icon = iconCanvas(36, (ctx) => drawPowerIcon(ctx, kind, 36, theme, { superPrism: superOn }));
+      const name = (superOn && kind === 'prism' ? 'Super ' : '') + (theme.powers[kind] ? theme.powers[kind].name : 'Power-up');
       icon.setAttribute('role', 'img');
       icon.setAttribute('aria-label', name);
       giftIcons.appendChild(icon);
@@ -302,12 +304,15 @@ export function createScreens(theme) {
     $('pre-play').focus({ preventScroll: true });
   }
 
-  // ---- After a level: the curtain call (v71) ----
-  // A full-screen painting, one word, the coins counting up, one button.
+  // ---- After a level: the curtain call (v71; the win scenes v98) ----
+  // A full-screen scene, one word, the coins counting up, one button. A win
+  // gets one of the three scenes in ui/finish.js, a loss its own painting.
   // Stays up until the button is pressed. What the side games gained shows
   // on their own screens right after this.
   const COUNT_MS = 900; // how long the coins take to count up
-  function finish(result, levelN) {
+  async function finish(result, levelN) {
+    // The pictures were fetched while the level was played; wait a moment at most.
+    if (result.status === 'won') await Promise.race([prepareWin(levelN), new Promise((go) => setTimeout(go, 1200))]);
     return new Promise((done) => {
       const won = result.status === 'won';
       const box = $('finish');
@@ -318,7 +323,8 @@ export function createScreens(theme) {
       const strip = $('fin-lines');
       strip.textContent = '';
       strip.hidden = coins <= 0;
-      let frame = 0;
+      let frame = 0, scene = null, timer = 0;
+      const landed = () => { if (scene) scene.cheer(); };
       if (coins > 0) {
         const pic = iconCanvas(64, (ctx) => drawArt(ctx, 'coin', 32, 32, 64, 64));
         const n = document.createElement('b');
@@ -331,14 +337,19 @@ export function createScreens(theme) {
           const p = Math.max(0, Math.min(1, (ms - from) / COUNT_MS));
           n.textContent = '+' + num(Math.round(coins * (1 - (1 - p) ** 3)));
           if (p < 1) frame = requestAnimationFrame(step);
+          else landed();
         };
         if (!still) frame = requestAnimationFrame(step);
-      }
+        else timer = setTimeout(landed, 700);
+      } else timer = setTimeout(landed, 900);
       box.hidden = false;
+      if (won) scene = showWin($('fin-cast'), levelN, { head: box.querySelector('.fin-top'), foot: box.querySelector('.fin-foot') });
       const ok = $('fin-ok');
       ok.onclick = () => {
         cancelAnimationFrame(frame);
+        clearTimeout(timer);
         box.hidden = true;
+        if (scene) scene.close();
         ok.onclick = null;
         done();
       };
