@@ -108,6 +108,36 @@ function breakUpGroups(board, fix) {
   return findGroups(board).length === 0;
 }
 
+// scatterPowers (v93): each power-up changes places with a random ordinary
+// piece, so the Coin Flip moves the power-ups as well as the gems. Only plain
+// pieces trade (one with something riding on it, such as a bomb or a
+// chameleon, stays where it is). Changes the board in place; returns how many
+// power-ups moved.
+export function scatterPowers(board, rng) {
+  const powers = [];
+  const plain = [];
+  for (let y = 0; y < board.rows; y++) {
+    for (let x = 0; x < board.cols; x++) {
+      const c = get(board, x, y);
+      if (!c) continue;
+      if (c.t === 'power') powers.push({ x, y });
+      else if (isPiece(c) && Object.keys(c).length === 2) plain.push({ x, y });
+    }
+  }
+  let moved = 0;
+  for (const p of powers) {
+    if (plain.length === 0) break;
+    const i = rng.int(plain.length);
+    const q = plain[i];
+    const mine = get(board, p.x, p.y);
+    set(board, p.x, p.y, get(board, q.x, q.y));
+    set(board, q.x, q.y, mine);
+    plain[i] = p; // the gem now sits where the power-up was
+    moved++;
+  }
+  return moved;
+}
+
 // reshuffle: rearrange the pieces so the board is playable again.
 // Changes the board in place and returns the same board.
 //   - Only ordinary pieces move; power-ups, holes, obstacles and droppers

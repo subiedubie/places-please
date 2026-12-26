@@ -334,6 +334,7 @@ const live = createLive({
   current: () => session.game.board,
   options: () => ({ theme, speed: speed(), swapMs: 70 * speedFactor() }),
   onEnd: () => { rememberTargets(); ui.hud({ ...session.game, targets: shownTargets }); pump(); },
+  onLand: () => { pump(); }, // (v93) a match fires as soon as its own gems are down
 });
 
 // Make a move now if it can be made. False: it has to wait.

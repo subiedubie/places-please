@@ -7,7 +7,7 @@
 //                obstacle takes one power hit
 //   'stageleft'  the whole ROW of the chosen cell
 //   'trapdoor'   the whole COLUMN of the chosen cell
-//   'coinflip'   reshuffles the pieces (no cell needed)
+//   'coinflip'   reshuffles the pieces and the power-ups (no cell needed)
 //
 // Nothing here touches the screen, and nothing uses Math.random: every random
 // choice comes from the game's own generator (game._rng), exactly as a normal
@@ -24,7 +24,7 @@ import { fire } from './powers.js';
 import { stillNeeded } from './game.js'; // what a Ninja Star set off by a booster aims at
 import { settle } from './resolve.js';
 import { uncover, syncTargets } from './twists.js';
-import { hasLegalMove, reshuffle } from './moves.js';
+import { hasLegalMove, reshuffle, scatterPowers } from './moves.js';
 
 // The four in-level boosters, in the order the booster bar shows them.
 export const BOOSTER_KINDS = ['drill', 'stageleft', 'trapdoor', 'coinflip'];
@@ -181,6 +181,7 @@ export function useBooster(game, kind, at) {
   let events = [];
 
   if (kind === 'coinflip') {
+    scatterPowers(board, game._rng); // (v93) the power-ups move too
     reshuffle(board, game._rng);
     events.push({ type: 'reshuffle' }, { type: 'frame', board: cloneBoard(board) });
   } else if (kind === 'drill' || kind === 'stageleft' || kind === 'trapdoor') {

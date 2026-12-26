@@ -118,10 +118,26 @@ test('coin flip reshuffles the pieces and costs no move', () => {
   // The snapshot right after the shuffle holds exactly the same pieces.
   const colorsAfter = events[1].board.cells.filter(isPiece).map((c) => c.color).sort().join('');
   assert.equal(colorsAfter, colorsBefore);
-  assert.ok(isPower(get(game.board, 2, 2)), 'power-ups stay put');
+  assert.equal(events[1].board.cells.filter(isPower).length, 1, 'the power-up is still on the board');
   assert.ok(isBlock(get(game.board, 1, 3)), 'obstacles stay put');
   assert.equal(game.movesLeft, 10);
   assert.equal(game.status, 'playing');
+});
+
+test('coin flip moves the power-ups too (v93)', () => {
+  let moved = 0;
+  const game = gameOn(['01234', '23401', '40H23', '1c340', '34012']);
+  const where = (board) => board.cells.findIndex(isPower);
+  for (let n = 1; n <= 40; n++) {
+    const was = where(game.board);
+    const events = useBooster(game, 'coinflip');
+    const after = events[1].board;
+    assert.equal(after.cells.filter(isPower).length, 1);
+    assert.equal(after.cells.filter(isPiece).length, game.board.cols * game.board.rows - 2);
+    if (where(after) !== was) moved++;
+    if (game.status !== 'playing') break;
+  }
+  assert.ok(moved >= 30, `the power-up moved in only ${moved} of 40 shuffles`);
 });
 
 test('a booster can win the level', () => {

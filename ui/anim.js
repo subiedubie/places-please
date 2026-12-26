@@ -774,6 +774,13 @@ async function playFall(step, drawFrame, T, early, swapMs, live) {
     const now = t * ms;
     for (const [k, s] of starts) {
       const age = now - s.delay;
+      // (v93) Say so the moment a piece is down, so a match it completes can
+      // fire while other pieces are still in the air (ui/live.js).
+      if (live && live.landed && !s.told && age >= s.flight) {
+        s.told = true;
+        const [lx, ly] = k.split(',').map(Number);
+        live.landed(lx, ly);
+      }
       if (s.slide) {
         const f = clamp01(age / Math.max(1, s.flight));
         const e = 1 - f * f * (3 - 2 * f);

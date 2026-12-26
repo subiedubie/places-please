@@ -3,7 +3,9 @@
 // puts the clips together into one picture: every cell is drawn the way the
 // clip that last touched it has it, and cells no clip has anything to do with
 // are drawn as they are. A cell counts as at rest (`ready`) when no clip has
-// touched it or is going to.
+// touched it or is going to, or (v93) as soon as its own piece has landed and
+// its clip has nothing more to do there, even while other pieces of the same
+// clip are still falling.
 import { playEvents, playSwap, splitSteps } from './anim.js';
 
 const key = (x, y) => x + ',' + y;
@@ -36,15 +38,23 @@ function touchedBy(step, cols) {
 //   current()               the board as the rules have it now
 //   options()               { theme, speed, swapMs }
 //   onEnd()                 called each time a clip has finished
-export function createLive({ paint, current, options, onEnd }) {
+//   onLand()                called (at most once a frame) when pieces have landed
+export function createLive({ paint, current, options, onEnd, onLand }) {
   const clips = []; // oldest first
   let dirty = false;
 
   const ready = (x, y) => {
     const b = current();
     const i = y * b.cols + x;
-    return !clips.some((c) => c.pending.has(i) || c.touched.has(i));
+    return !clips.some((c) => !c.landed.has(i) && (c.pending.has(i) || c.touched.has(i)));
   };
+
+  let landing = false;
+  function landedSoon() {
+    if (landing || !onLand) return;
+    landing = true;
+    requestAnimationFrame(() => { landing = false; onLand(); });
+  }
 
   // Which clip shows each cell (null: none of them).
   function ownerOf(i) {
@@ -96,6 +106,7 @@ export function createLive({ paint, current, options, onEnd }) {
         if (other === clip) break; // (the later ones keep theirs)
         other.touched.delete(i);
         other.pending.delete(i);
+        other.landed.delete(i);
       }
     }
   }
@@ -107,7 +118,8 @@ export function createLive({ paint, current, options, onEnd }) {
     const cols = before.cols;
     const steps = splitSteps(events, before);
     const parts = steps.map((s) => touchedBy(s, cols));
-    const clip = { board: before, overlay: null, touched: new Set(), pending: new Set() };
+    const clip = { board: before, overlay: null, touched: new Set(), pending: new Set(), landed: new Set() };
+    let at = -1; // the step being played
     for (const p of parts) for (const i of p) clip.pending.add(i);
     if (swap) for (const p of [swap.a, swap.b]) clip.pending.add(p.y * cols + p.x);
     clips.push(clip);
@@ -129,6 +141,7 @@ export function createLive({ paint, current, options, onEnd }) {
       let lifts = new Map();
       await playEvents(events, draw, theme, speed, before, null, {
         step(n) {
+          at = n;
           // What falls from where it is seen now, not from where it would
           // have come to rest.
           lifts = new Map();
@@ -139,6 +152,13 @@ export function createLive({ paint, current, options, onEnd }) {
           take(clip, parts[n]);
         },
         lift: (x, y) => lifts.get(key(x, y)) || null,
+        // A piece is down. Its cell is at rest if no later step of this clip
+        // has anything to do there.
+        landed(x, y) {
+          const i = y * cols + x;
+          for (let m = at + 1; m < parts.length; m++) if (parts[m].has(i)) return;
+          if (!clip.landed.has(i)) { clip.landed.add(i); landedSoon(); }
+        },
       });
     };
     try {
