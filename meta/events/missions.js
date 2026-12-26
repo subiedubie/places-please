@@ -1,11 +1,12 @@
-// DAILY MISSIONS (Call Sheet). Each day of the week unlocks three missions
+// DAILY MISSIONS (Call Sheet). Each of its seven days unlocks three missions
 // drawn from the pool in config/events.js. A finished mission is one scroll;
 // scroll totals at five points in the week pay a reward. Missed days stay
-// open until the week ends.
+// open until the week ends. (v100) The days are counted from the day it
+// starts, which under the rotation can be any day of the week.
 // Saved: inst.data = { days: { '0'..'6': [{ pick, have, done }] }, scrolls, paid }
 //   pick = position of the mission in the config pool; paid = track rewards paid
 import { hash, rng, countKind } from './util.js';
-import { weekday, dayStart } from './calendar.js';
+import { weekday, dayStart, DAY } from './calendar.js';
 
 const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
@@ -24,7 +25,9 @@ function amount(mission, res) {
 // Unlock the missions of every day up to today.
 function unlock(inst, cfg, now) {
   const d = inst.data;
-  const today = now >= inst.endsAt ? 6 : dayStart(now) < inst.startsAt ? -1 : weekday(now);
+  // (rounded: a day is an hour longer or shorter when the clocks change)
+  const since = Math.round((dayStart(now) - dayStart(inst.startsAt)) / DAY);
+  const today = now >= inst.endsAt ? 6 : now < inst.startsAt ? -1 : Math.min(6, since);
   for (let day = 0; day <= today; day++) {
     if (d.days[day]) continue;
     const r = rng(hash(inst.seed, 'day', day));
@@ -73,11 +76,15 @@ export default {
   view(inst, cfg) {
     const d = inst.data;
     const missions = [];
+    const firstDay = weekday(inst.startsAt); // 0 = Monday
     for (const day of Object.keys(d.days).sort()) {
       for (const m of d.days[day]) {
         const mission = cfg.pool[m.pick];
         if (!mission) continue;
-        missions.push({ day: DAY_NAMES[day], text: mission.text, have: m.have, need: mission.need, done: m.done });
+        missions.push({
+          day: DAY_NAMES[(firstDay + Number(day)) % 7], text: mission.text, have: m.have, need: mission.need, done: m.done,
+          dayNo: Number(day), kind: mission.kind, power: mission.power, color: mission.color, moves: mission.moves, // for its picture
+        });
       }
     }
     const next = cfg.track[Math.min(d.paid, cfg.track.length - 1)];
@@ -91,6 +98,7 @@ export default {
         kind: 'climb',
         button: 'Play',
         mode: 'missions',
+        firstDay,
         step: d.paid,
         stepCount: cfg.track.length,
         scrolls: d.scrolls,

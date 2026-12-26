@@ -41,6 +41,7 @@ export const ROTATION = {
     'quickchange-grenade': 24,
     callbacks: 24,
     firewalk: 48,
+    callsheet: 168,             // three calls a day for seven days
   },
 
   // The active competitions, in turn order. The next one is the first in

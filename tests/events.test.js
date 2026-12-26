@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeStorage } from './helpers.js';
 import { dailyRivals, burstRivals } from '../meta/events/rivals.js';
-import { blockAt, monthAt, schedule, pickEvent, weekStart, addDays, HOUR, MINUTE, DAY } from '../meta/events/calendar.js';
+import { blockAt, monthAt, schedule, pickEvent, weekStart, addDays, weekday, HOUR, MINUTE, DAY } from '../meta/events/calendar.js';
 import { createEvents } from '../meta/events/index.js';
 import { createRewards } from '../meta/rewards.js';
 import { createSession } from '../meta/session.js';
@@ -12,6 +12,8 @@ import { loadSave, defaultSave } from '../meta/save.js';
 import { CALENDAR } from '../config/calendar.js';
 import { EVENTS } from '../config/events.js';
 import { rng } from '../meta/events/util.js';
+import { ROTATION } from '../config/rotation.js';
+import missions from '../meta/events/missions.js';
 
 // Local times. 16 Nov. 2026 is a Monday.
 const at = (y, m, d, h = 0, min = 0) => new Date(y, m - 1, d, h, min).getTime();
@@ -391,6 +393,22 @@ test('missions: three a day, missed days stay open, scrolls pay the track', () =
   assert.ok(after.missions.every((m) => m.done));
   assert.equal(after.summary, '9 scrolls');
   assert.equal(paid, 2); // the 3-scroll and 6-scroll rewards
+});
+
+test('missions: started on any day, three calls at once and all 21 in seven days', () => {
+  const cfg = EVENTS.callsheet;
+  for (let s = 0; s < 7; s++) {
+    const start = at(2026, 11, 16 + s, 20);
+    const inst = { seed: 5, startsAt: start, endsAt: start + ROTATION.hours.callsheet * HOUR, data: {} };
+    missions.begin(inst, cfg, { now: start });
+    const calls = (now) => { missions.tick(inst, cfg, { now }); return missions.view(inst, cfg).missions; };
+    assert.equal(calls(start).length, 3);
+    assert.equal(calls(start + 6 * HOUR).length, 6); // past midnight
+    const all = calls(inst.endsAt - HOUR);
+    assert.equal(all.length, 21);
+    assert.equal(new Set(all.map((m) => m.day)).size, 7);
+    assert.equal(all[0].day, ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'][weekday(start)]);
+  }
 });
 
 test('company: chests open in order and the pot is shared', () => {
