@@ -5,7 +5,7 @@ import { addTwists, twistsFor, fillTwisted } from './twists.js';
 import { setFor, buildSet, benefitSet, FACTOR } from './sets.js';
 import { MOVES, BEYOND, LAST_MEASURED, LIGHTER, FOUR, MORE } from '../config/moves.js';
 import { TRIAL } from '../config/trial.js';
-import { massLevel } from './mass.js';
+import { massLevel, openCombo, comboName } from './mass.js';
 import { TWISTS } from '../config/twists.js';
 import { makeRng } from '../engine/rng.js';
 import { CURVE } from '../config/curve.js';
@@ -604,6 +604,14 @@ export function generateLevel(n, curve = CURVE, options = {}) {
   const benefit = options.ready || options.noSets || curve !== CURVE ? null : benefitSet(n);
   if (benefit) return options.untuned ? benefit : measuredMoves(benefit, n);
   const name = options.ready || options.noSets ? null : setFor(n, taken);
+  // (v101) The open-ended run: from TRIAL.open.from on, a level is a set B
+  // board unless it is one of the set pieces that are kept.
+  const open = TRIAL.on && curve === CURVE && !options.ready && !options.noSets && !options.noTrial && n >= TRIAL.open.from;
+  if (open && !TRIAL.open.keep.includes(name)) {
+    const L = massLevel(n, tierFor(n, curve), 0, 'C');
+    const moves = TRIAL.combo[comboName(openCombo(n))];
+    return !options.untuned && moves ? { ...L, moves } : L;
+  }
   // (v86) A level with twists is filled after them, so there is room for them.
   const twisted = !name && (!options.ready || options.twists) && twistsFor(n, tierFor(n, curve)).length > 0;
   const level = name ? null : plainLevel(n, curve, { ...options, noFill: twisted });
@@ -612,7 +620,9 @@ export function generateLevel(n, curve = CURVE, options = {}) {
   const L = curve === CURVE && MORE.includes(n) ? withGems(made) : made;
   const k = (name ? FACTOR : curve.movesFactor || [])[L.tier];
   const out = k && k !== 1 && !L.bonus ? { ...L, moves: Math.max(12, Math.round(L.moves * k)) } : L;
-  return options.untuned || curve !== CURVE ? out : measuredMoves(out, n);
+  if (options.untuned || curve !== CURVE) return out;
+  const tuned = measuredMoves(out, n);
+  return open && !tuned.seconds && tuned.moves < TRIAL.least ? { ...tuned, moves: TRIAL.least } : tuned;
 }
 
 // (v91) One more goal for a level that was over too soon: gems of one color.

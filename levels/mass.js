@@ -30,6 +30,11 @@ const SHAPES = {
   band: (x, y) => y >= 3 && y <= 6,                                        // a belt across the middle, gems above and below
   thickband: (x, y) => y >= 3 && y <= 7,
   arch: (x, y) => y >= 3 && y <= 7 && !(Math.abs(x - mid) <= 1 && y >= 6), // a belt with a doorway
+  // (v101, the open-ended run)
+  columns: (x, y) => y >= 3 && x % 3 !== 2,                                // three pairs of columns with lanes between
+  diamond: (x, y) => Math.abs(x - mid) + Math.abs(y - 6) <= 4 && y >= 2,   // a diamond hanging in the middle
+  ring: (x, y) => y >= 3 && y <= 8 && Math.abs(x - mid) <= 3 && !(Math.abs(x - mid) <= 1 && y >= 5 && y <= 6), // a block with a window
+  slope: (x, y) => y >= 3 + Math.floor((x * 5) / COLS),                    // high on one side, low on the other
 };
 
 // ---- Which kind stands where. depth = steps from the nearest open cell.
@@ -62,6 +67,24 @@ const PLAN_B = [
 ];
 export const LOOSE_KINDS = ['crate', 'hatbox', 'trunk', 'strongbox', 'cashbox'];
 
+// THE OPEN-ENDED RUN (v101, config/trial.js `open`): the same recipe as set B
+// for every level from `open.from` on. The shape, the kinds and the power
+// pieces each turn at their own pace with the level number, so neighbours
+// differ and the same board comes back only after hundreds of levels.
+const OPEN_SHAPES = ['pyramid', 'band', 'well', 'columns', 'hill', 'towers', 'thickband', 'diamond', 'mound', 'steps', 'arch', 'ring', 'bigblock', 'floor5', 'slope', 'pillar', 'floor6'];
+const OPEN_KINDS = ['thinshell', 'shell', 'rows', 'core', 'sides'];
+const OPEN_POWER = ['', 'strong', '', 'cash', '', 'both'];
+export function openCombo(n) {
+  return [
+    OPEN_SHAPES[(n * 7) % OPEN_SHAPES.length],
+    OPEN_KINDS[(n * 3 + Math.floor(n / OPEN_SHAPES.length) + Math.floor(n / 85)) % OPEN_KINDS.length],
+    OPEN_POWER[(n + 2 * Math.floor(n / 85)) % OPEN_POWER.length],
+  ];
+}
+export const comboName = ([shape, kinds, power]) => `${shape}/${kinds}${power ? '+' + power : ''}`;
+// Every board type of the run (for the tool that measures their move limits).
+export const OPEN_COMBOS = OPEN_SHAPES.flatMap((s) => OPEN_KINDS.flatMap((k) => ['', 'strong', 'cash', 'both'].map((p) => [s, k, p])));
+
 // The 30 trial boards of set A, in order: [shape, kinds].
 const PLAN = [
   ['pillar', 'one'], ['pyramid', 'shell'], ['well', 'core'], ['hill', 'thinshell'], ['towers', 'rows'],
@@ -72,9 +95,13 @@ const PLAN = [
   ['steps', 'shell'], ['floor6', 'rows'], ['bigblock', 'core'], ['pyramid', 'thinshell'], ['well', 'rows'],
 ];
 
-export function massLevel(n, tier, index, set = 'A') {
+// set 'A' or 'B': the trial boards, by their place in the plan. set 'C': the
+// open-ended run; `combo` may name the board type (the measuring tool does).
+export function massLevel(n, tier, index, set = 'A', combo = null) {
   const plan = set === 'B' ? PLAN_B : PLAN;
-  const [shapeName, kindName, powerName = ''] = plan[((index % plan.length) + plan.length) % plan.length];
+  const [shapeName, kindName, powerName = ''] = set === 'C' ? (combo || openCombo(n)) : plan[((index % plan.length) + plan.length) % plan.length];
+  const label = set;
+  if (set === 'C') set = 'B'; // (the same rules as set B)
   const flip = makeRng(n).fork('mass').int(2) === 1;
   const shape = SHAPES[shapeName];
   const inMass = (x, y) => x >= 0 && x < COLS && y >= 0 && y < ROWS && shape(flip ? COLS - 1 - x : x, y);
@@ -118,12 +145,21 @@ export function massLevel(n, tier, index, set = 'A') {
     for (const { b } of order) { if (hits() <= MAX_HITS[set]) break; if (b.kind === from) b.kind = to; }
   }
   // Too few: blockers get tougher one at a time, the deepest first.
+  // (The run: no more than four trunks in ten pieces, so a small mass does
+  // not become a wall of trunks; it gets fewer moves instead.)
+  const trunksOk = () => label !== 'C' || blocks.filter((b) => b.kind === 'trunk').length < blocks.length * 0.4;
   for (const [from, to] of [['crate', 'hatbox'], ['hatbox', 'trunk']]) {
-    for (const { b } of [...order].reverse()) { if (hits() >= MIN_HITS[set]) break; if (b.kind === from) b.kind = to; }
+    for (const { b } of [...order].reverse()) { if (hits() >= MIN_HITS[set] || (to === 'trunk' && !trunksOk())) break; if (b.kind === from) b.kind = to; }
   }
   if (set === 'B') { // (still no more than three kinds of goal)
     const kinds = () => [...new Set(blocks.map((b) => b.kind))];
-    for (const [from, to] of [['crate', 'hatbox'], ['hatbox', 'trunk']]) if (kinds().length > 3) blocks.forEach((b) => { if (b.kind === from) b.kind = to; });
+    for (const [from, to] of (label === 'C' ? [['trunk', 'hatbox'], ['crate', 'hatbox']] : [['crate', 'hatbox'], ['hatbox', 'trunk']])) if (kinds().length > 3) blocks.forEach((b) => { if (b.kind === from) b.kind = to; });
+  }
+  if (label === 'C') { // (no goal of one or two pieces: they join the commonest kind)
+    const plain = ['crate', 'hatbox', 'trunk'];
+    const count = (k) => blocks.filter((b) => b.kind === k).length;
+    const main = [...plain].sort((p, q) => count(q) - count(p))[0];
+    for (const k of plain) if (count(k) > 0 && count(k) < 4) blocks.forEach((b) => { if (b.kind === k) b.kind = main; });
   }
   blocks.sort((a, b) => a.y - b.y || a.x - b.x);
 
@@ -132,7 +168,7 @@ export function massLevel(n, tier, index, set = 'A') {
   const targets = ['crate', 'hatbox', 'trunk', 'strongbox', 'cashbox'].filter((k) => counts[k]).map((k) => ({ block: k, need: counts[k] }));
   return {
     n, tier, cols: COLS, rows: ROWS, holes: [], colors: set === 'B' ? 4 : 5, moves: Math.round(8 + hits() * 0.3),
-    targets, blocks, drops: [], floor: [], bonus: false, trial: `${set}:${shapeName}/${kindName}${powerName ? '+' + powerName : ''}`,
+    targets, blocks, drops: [], floor: [], bonus: false, trial: `${label}:${shapeName}/${kindName}${powerName ? '+' + powerName : ''}`,
     ...(set === 'B' ? { loose: LOOSE_KINDS } : {}),
   };
 }

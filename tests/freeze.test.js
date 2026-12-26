@@ -72,3 +72,15 @@ test('repair: left alone when a level was lost since, or 474 not reached', () =>
   assert.equal(repairFrozenQuit(higher), false, 'never lowers a streak');
   assert.equal(higher.streak, 20);
 });
+
+test('(v101) buying moves records what was still unfinished', async () => {
+  const { createHistory } = await import('../meta/history.js');
+  const save = {};
+  const h = createHistory(() => save);
+  h.begin({ n: 7, tier: 0, moves: 20 }, 1000);
+  h.note('moves', { targets: [{ block: 'crate', need: 10, have: 10 }, { block: 'trunk', need: 8, have: 5 }, { color: 2, need: 30, have: 29 }] });
+  h.note('drill');
+  h.end({ level: { n: 7 }, status: 'won', movesLeft: 2 }, 5000);
+  assert.deepEqual(save.history[0].short, [[['trunk', 3], ['color2', 1]]]);
+  assert.equal(save.history[0].bought, 1);
+});

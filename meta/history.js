@@ -2,7 +2,7 @@
 // can be checked against what really happened (Settings > Export save carries
 // it). Kept in the save as:
 //   save.history = [{ n, tier, won, moves, movesLeft, bought, boosters, pre,
-//                     gift, at, ms }]      (newest last, at most KEEP lines)
+//                     gift, at, ms, short }]      (newest last, at most KEEP lines)
 //   save.logNow  = the line for the level being played, until it ends
 export const KEEP = 3000;
 
@@ -19,10 +19,19 @@ export function createHistory(getSave) {
       box().logNow = { n: level.n, tier: level.tier, moves: level.moves, bought: 0, boosters: {}, pre: pre.slice(), gift, at: now };
     },
     // Something spent during the level: 'moves' or an in-level booster kind.
-    note(kind) {
+    // (v101) game: when moves are bought, what was still unfinished is kept
+    // too, as `short` = [[goal, how many were left], ...] for each purchase,
+    // so the record shows WHY a board ran out of moves.
+    note(kind, game) {
       const l = box().logNow;
       if (!l) return;
-      if (kind === 'moves') l.bought++;
+      if (kind === 'moves') {
+        l.bought++;
+        if (game && Array.isArray(game.targets)) {
+          (l.short ||= []).push(game.targets.filter((t) => t.have < t.need)
+            .map((t) => [t.block || (t.color !== undefined ? 'color' + t.color : t.drop ? 'drop' : 'other'), t.need - t.have]));
+        }
+      }
       else l.boosters[kind] = (l.boosters[kind] || 0) + 1;
     },
     // The level ended.

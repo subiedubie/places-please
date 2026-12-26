@@ -47,3 +47,45 @@ test('Benefit Nights and levels outside the trial are untouched', () => {
 test('set B is 50 boards', () => {
   assert.equal(trial.filter((n) => generateLevel(n).loose).length, 50);
 });
+
+// ---- (v101) the open-ended run, from TRIAL.open.from on ----
+test('the run: every level is a set B board, a kept set piece or a Benefit Night', () => {
+  let mass = 0, kept = 0;
+  for (let n = TRIAL.open.from; n < TRIAL.open.from + 600; n++) {
+    const L = generateLevel(n);
+    if (L.bonus) continue;
+    if (L.trial) {
+      mass++;
+      assert.ok(L.trial.startsWith('C:'), `level ${n}`);
+      assert.equal(L.colors, 4);
+      assert.ok(L.loose);
+      assert.ok(L.targets.length >= 1 && L.targets.length <= 3, `level ${n} has ${L.targets.length} goals`);
+      assert.ok(L.targets.every((t) => t.block), `level ${n} has a goal that is not a blocker`);
+      assert.equal(L.targets.reduce((s, t) => s + t.need, 0), L.blocks.length, `level ${n}: every blocker is a goal`);
+      assert.ok(L.blocks.every((b) => b.y >= 2), `level ${n}: the top two rows stay open`);
+      assert.ok(L.blocks.filter((b) => b.kind === 'trunk').length <= L.blocks.length * 0.7, `level ${n} is a wall of trunks`);
+    } else {
+      kept++;
+      assert.ok(TRIAL.open.keep.includes(L.set), `level ${n} is ${L.set || 'an ordinary level'}`);
+    }
+    if (!L.seconds) assert.ok(L.moves >= TRIAL.least, `level ${n} has ${L.moves} moves`);
+  }
+  assert.ok(mass > 350 && kept > 40, `${mass} boards, ${kept} set pieces`);
+});
+
+test('the run: neighbours differ, and every board type has a measured move limit', () => {
+  const shapeOf = (n) => { const L = generateLevel(n); return L.trial ? L.trial.split('/')[0] : null; };
+  for (let n = TRIAL.open.from; n < TRIAL.open.from + 400; n++) {
+    const a = shapeOf(n), b = shapeOf(n + 1);
+    if (a && b) assert.notEqual(a, b, `levels ${n} and ${n + 1} have the same shape`);
+  }
+  for (let n = TRIAL.open.from; n < TRIAL.open.from + 2000; n++) {
+    const L = generateLevel(n);
+    if (L.trial) assert.ok(TRIAL.combo[L.trial.slice(2)], `no measured moves for ${L.trial}`);
+  }
+});
+
+test('the run does not touch the levels before it', () => {
+  const L = generateLevel(TRIAL.open.from - 1);
+  assert.ok(!L.trial || !L.trial.startsWith('C:'));
+});

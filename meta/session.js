@@ -311,7 +311,7 @@ export function createSession(storage, { now = () => Date.now(), names = {} } = 
       return saved(Boolean(times));
     },
   };
-  session.history = { summary: () => history.summary(), note: (kind) => history.note(kind) };
+  session.history = { summary: () => history.summary(), note: (kind) => history.note(kind, session.game) };
   session.team = {
     view: (t) => saved(team.view(t)),
     requests: (t) => saved(team.openRequests(t)),
