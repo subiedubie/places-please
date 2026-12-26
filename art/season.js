@@ -1,0 +1,43 @@
+// Made by tools/art/pack_season.py. at.<track> = [x, y, w, h, middle] in
+// art/season-<track>.webp; animal, chest = pixels kept of the painted ones.
+export const SEASON = { animal: 0.46, chest: 0.4,
+  at: {
+    stairs: {
+      'chest-open': [0, 0, 369, 428, 186.8],
+      'fox-step': [372, 0, 354, 372, 187.7],
+      'fox-work': [729, 0, 371, 363, 203.8],
+      'fox-cheer': [1103, 0, 395, 315, 225.9],
+      'chest-closed': [0, 431, 369, 279, 186.8],
+      'frame-silver': [372, 431, 246, 248, 123.0],
+      'frame-gold': [621, 431, 246, 248, 123.0],
+      'key': [870, 431, 56, 122, 28.0],
+      'lock': [929, 431, 69, 98, 34.4],
+    },
+    garden: {
+      'hedgehog-cheer': [0, 0, 452, 460, 225.9],
+      'squirrel-work': [455, 0, 413, 444, 191.8],
+      'squirrel-cheer': [871, 0, 427, 440, 201.5],
+      'chest-open': [0, 463, 369, 428, 186.8],
+      'polarbear-work': [372, 463, 335, 409, 195.5],
+      'polarbear-cheer': [710, 463, 393, 404, 225.4],
+      'frog-work': [1106, 463, 365, 396, 225.4],
+      'hedgehog-work': [0, 894, 346, 389, 173.0],
+      'frog-cheer': [349, 894, 362, 366, 212.5],
+      'chest-closed': [714, 894, 369, 279, 186.8],
+      'frame-silver': [1086, 894, 246, 248, 123.0],
+      'frame-gold': [0, 1286, 246, 248, 123.0],
+      'key': [249, 1286, 56, 122, 28.0],
+      'lock': [308, 1286, 69, 98, 34.4],
+    },
+    theater: {
+      'rabbit-work': [0, 0, 344, 524, 173.4],
+      'rabbit-cheer': [347, 0, 413, 524, 225.9],
+      'mouse-window-work': [763, 0, 380, 501, 167.0],
+      'mouse-window-cheer': [0, 527, 376, 482, 166.4],
+      'chest-open': [379, 527, 369, 428, 186.8],
+      'chest-closed': [751, 527, 369, 279, 186.8],
+      'key': [1123, 527, 56, 122, 28.0],
+      'lock': [1182, 527, 69, 98, 34.4],
+    },
+  },
+};
