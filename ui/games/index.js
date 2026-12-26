@@ -17,6 +17,7 @@ import { openBattle } from './battle.js';
 import { openBoard } from './board.js';
 import { openLanes } from './lanes.js';
 import { openClimb } from './climb.js';
+import { openPropRoom } from './proproom.js';
 import { openPot } from './pot.js';
 import { openBalloon } from './balloon.js';
 import { openPinata } from './pinata.js';
@@ -41,7 +42,7 @@ export const GAMES = {
   battle: openBattle,
   board: openBoard,
   lanes: openLanes,
-  climb: openClimb,
+  climb: (api) => (api.view()?.game?.collect ? openPropRoom : openClimb)(api), // (what is collected: the Prop Room)
   pot: openPot,
   balloon: openBalloon,
   pinata: openPinata,

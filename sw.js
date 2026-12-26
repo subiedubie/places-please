@@ -4,7 +4,7 @@
 // To publish an update:
 //   1. run `node tools/update-sw-list.js` (rewrites the list below)
 //   2. raise the version number in CACHE (v1 -> v2 -> ...)
-const CACHE = 'places-please-v95';
+const CACHE = 'places-please-v96';
 // The theaters behind the levels and the painted card sets are kept as they are first seen, not all at
 // the start, and stay through updates. Raise the number if a picture changes.
 const THEATERS = 'pp-theaters-2';
@@ -89,6 +89,11 @@ const FILES = [
   './art/pirate.webp',
   './art/powersets.js',
   './art/powersets.webp',
+  './art/proproom-bg-lanterns.webp',
+  './art/proproom-bg-roses.webp',
+  './art/proproom-bg-stars.webp',
+  './art/proproom.js',
+  './art/proproom.webp',
   './art/rescue-fire.js',
   './art/rescue-fire.webp',
   './art/rescue-stage.webp',
@@ -239,6 +244,7 @@ const FILES = [
   './ui/games/pinata.js',
   './ui/games/plinko.js',
   './ui/games/pot.js',
+  './ui/games/proproom.js',
   './ui/games/pursuit.js',
   './ui/games/rescue.js',
   './ui/games/rescueart.js',
