@@ -11,7 +11,9 @@ import { cloneBoard, get } from '../engine/board.js';
 import { theme } from '../config/theme.js';
 import { curtainGroups, curtainMeterBox, drawCurtainMeter, fitCanvas, layoutFor, steadyCell, boardHeight, drawBoard, drawTargetIcon } from './render.js';
 import { attachInput } from './input.js';
-import { playEvents, playSwap, wait, speedFactor as factorFor } from './anim.js';
+import { playEvents, playSwap, wait, tween, speedFactor as factorFor } from './anim.js';
+import { HINT } from '../config/hint.js';   // the idle hint (v94)
+import { bestHint } from '../engine/hint.js';
 import { createLive } from './live.js'; // several things moving at once
 import { createScreens } from './screens.js';
 import { createEvents } from './events.js';
@@ -396,6 +398,49 @@ async function pump() {
   }
   if (wanted && onLevel) pump();
 }
+
+// THE IDLE HINT (v94, config/hint.js): the board has been left alone for a
+// while, so two gems that make a match lean toward each other. Any touch, any
+// move and any card on top put it off.
+let idleSince = performance.now();
+let hinting = false;
+const notIdle = () => { idleSince = performance.now(); };
+document.addEventListener('pointerdown', notIdle, true);
+setInterval(async () => {
+  if (!HINT.on || hinting) return;
+  const game = session.game;
+  if (!onLevel || document.hidden || !game || game.status !== 'playing' || game.movesLeft <= 0) { notIdle(); return; }
+  if (busy || ending || wanted || pressed || live.active() || boosters.armed() || !layout || !shown) { notIdle(); return; }
+  if (document.querySelector('.overlay:not([hidden]), .help-card:not([hidden])')) { notIdle(); return; }
+  if (performance.now() - idleSince < HINT.afterMs) return;
+  const h = bestHint(game.board);
+  if (!h) { notIdle(); return; }
+  hinting = true;
+  const mine = idleSince;
+  const board = cloneBoard(game.board);
+  const still = () => idleSince === mine && onLevel && !busy && !ending && !live.active() && !boosters.armed() && session.game === game;
+  try {
+    await tween(HINT.showMs, (t) => {
+      if (!still()) return;
+      const s = Math.abs(Math.sin(t * Math.PI * 3)) * (1 - t * 0.35); // three leans, each a little smaller
+      const offsets = new Map();
+      if (h.b) {
+        const p = HINT.lean * s;
+        offsets.set(h.a.x + ',' + h.a.y, { dx: (h.b.x - h.a.x) * p, dy: (h.b.y - h.a.y) * p });
+        offsets.set(h.b.x + ',' + h.b.y, { dx: (h.a.x - h.b.x) * p, dy: (h.a.y - h.b.y) * p });
+      } else {
+        offsets.set(h.a.x + ',' + h.a.y, { dx: 0, dy: 0, sx: 1 + 0.14 * s, sy: 1 + 0.14 * s }); // a power-up to tap
+      }
+      drawFrame(board, { offsets });
+    });
+    if (still()) {
+      drawFrame(board);
+      idleSince = performance.now() - HINT.afterMs + HINT.againMs; // the next one comes sooner
+    }
+  } finally {
+    hinting = false;
+  }
+}, 250);
 
 // A LEVEL AGAINST THE CLOCK (level.seconds): the time runs while the board can be seen.
 const TICK = 250;
