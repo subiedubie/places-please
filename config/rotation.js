@@ -42,6 +42,7 @@ export const ROTATION = {
     callbacks: 24,
     firewalk: 48,
     callsheet: 168,             // three calls a day for seven days
+    encore: 168,                // fifty wins to a chest
   },
 
   // The active competitions, in turn order. The next one is the first in

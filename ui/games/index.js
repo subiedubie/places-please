@@ -19,6 +19,7 @@ import { openLanes } from './lanes.js';
 import { openClimb } from './climb.js';
 import { openPropRoom } from './proproom.js';
 import { openCallSheet } from './callsheet.js';
+import { openEncore } from './encore.js';
 import { openPot } from './pot.js';
 import { openBalloon } from './balloon.js';
 import { openPinata } from './pinata.js';
@@ -43,9 +44,9 @@ export const GAMES = {
   battle: openBattle,
   board: openBoard,
   lanes: openLanes,
-  climb: (api) => { // (the Prop Room collects something; the Call Sheet has missions)
+  climb: (api) => { // (the Prop Room collects something; the Call Sheet has missions, Encore a chest)
     const G = api.view()?.game;
-    return (G?.collect ? openPropRoom : G?.mode === 'missions' ? openCallSheet : openClimb)(api);
+    return (G?.collect ? openPropRoom : G?.mode === 'missions' ? openCallSheet : G?.mode === 'chest' ? openEncore : openClimb)(api);
   },
   pot: openPot,
   balloon: openBalloon,
