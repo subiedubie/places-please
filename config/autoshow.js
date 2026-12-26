@@ -33,6 +33,7 @@ export const AUTOSHOW = {
     archery: 'play',
     pairs: 'play',
     tower: 'play',
+    flight: 'play',
     pinata: 'play',
     tour: 'watch',
     lanes: 'watch',
@@ -53,16 +54,17 @@ export const AUTOSHOW = {
   // moved them (the other levels just add to the "+3" on Home). The
   // bullseye waits for 10 winning levels, so the arrows pile up and there
   // are enough to have fun shooting. The circus waits for 3, so there are
-  // several animals to drop.
+  // several animals to drop; the piglet waits for 3 too.
   every: {
     archery: 10,
     tower: 3,
+    flight: 3,
   },
 
   // Who goes first when more moved than `max` allows.
   order: [
     'firewalk', 'dig', 'tour', 'lanes', 'pursuit', 'balloon', 'pinata', 'buildset',
-    'plinko', 'cannon', 'archery', 'pairs', 'tower', 'board', 'climb', 'control',
+    'plinko', 'cannon', 'archery', 'pairs', 'tower', 'flight', 'board', 'climb', 'control',
     'battle', 'tournament', 'pot', 'circuit', 'pass',
   ],
 

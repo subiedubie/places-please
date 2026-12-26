@@ -441,6 +441,49 @@ export const EVENTS = {
     grand: { coins: 5000, gold: 1, packs: 2, boost: { powers: ['prism', 'show', 'spot-h'], minutes: 30 } },
   },
 
+  // ---- PIGLET TAKES FLIGHT (type 'flight') ----------------------------
+  // Hold to rise, let go to sink. Levels won pay flights; the stars caught
+  // on every flight add up toward the prizes. (Units: the air is 100 high.)
+  //   flightsPerWin  flights for a win, by difficulty
+  //   startFlights   flights given when it starts
+  //   bumps          this many bumps end a flight (the stars are kept)
+  //   bonus          extra stars for a flight to the end without a bump
+  //   fly            how fast he speeds up, down and at most (units a second)
+  //   size           how near counts: a star, a sandbag, a bird (units from
+  //                  the middle of the piglet)
+  //   course         groups of stars, how far apart, how wavy; how many foes
+  //                  there are and how far from the stars' path they keep;
+  //                  each prize won makes it a little faster and fuller
+  //   steps          stars for each prize
+  piglet: {
+    type: 'flight',
+    title: 'Piglet Takes Flight',
+    blurb: 'Win levels for flights. Hold to rise, let go to sink: catch the stars, dodge the sandbags and the birds.',
+    flightsPerWin: [1, 1, 2, 3],
+    startFlights: 3,
+    bumps: 3,
+    bonus: 5,
+    fly: { rise: 125, sink: 95, fastest: 44, top: 8, bottom: 92 },
+    size: { star: 11, bag: 11, bird: 10 },
+    course: {
+      groups: 8, inGroup: 5, starGap: 9, groupGap: 14, wave: 26,
+      speed: 25, speedPerStep: 0.8, foes: 5, foesPerStep: 0.7, foesMost: 11, clear: 25,
+    },
+    steps: [
+      { need: 40, reward: { coins: 150 } },
+      { need: 60, reward: { boosters: { spot: 1 } } },
+      { need: 80, reward: { coins: 300 } },
+      { need: 100, reward: { boosters: { drill: 1 }, packs: 1 } },
+      { need: 120, reward: { coins: 500 } },
+      { need: 140, reward: { boosters: { show: 1, coinflip: 1 } } },
+      { need: 160, reward: { boost: { powers: ['spot-h'], minutes: 15 }, packs: 1 } },
+      { need: 180, reward: { coins: 800 } },
+      { need: 200, reward: { coins: 500, boosters: { prism: 1 } } },
+      { need: 220, reward: { coins: 1500, packs: 2 } },
+    ],
+    grand: { coins: 4000, gold: 1, packs: 1, boost: { powers: ['prism', 'show'], minutes: 30 } },
+  },
+
   // ---- THE PIRATE MATINEE (type 'voyage') -----------------------------
   // A pirate show on a painted stage sea. Levels won pay cannon shots; one
   // shot fires a burst of cannonballs that ricochet off the walls, the top

@@ -54,7 +54,7 @@ export const ROTATION = {
     'battle', 'callbacks', 'encore', 'ghostlight',
     'tournament', 'quickchange-star', 'callsheet', 'longtour',
     'company', 'critics-streak', 'quickchange-grenade', 'circuit',
-    'parade', 'buildset',
+    'parade', 'buildset', 'piglet',
   ],
 
   // The three collectors. period: 'month' (1st to the last day), 'week'

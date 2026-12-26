@@ -84,6 +84,7 @@ const SHORT_NAMES = {
   encore: 'Encore',
   callsheet: 'Call Sheet',
   buildset: 'Build Set',
+  piglet: 'Piglet',
 };
 
 const BADGE_PX = 60;                 // how wide a badge picture is on Home at most (and how sharply it is drawn)

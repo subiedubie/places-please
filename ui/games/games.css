@@ -256,3 +256,6 @@
 .season-line .ev-reward { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 8px; }
 .season-card .season-later { min-width: 0; min-height: 44px; padding: 0 18px; border: 0; background: none; box-shadow: none; color: #ffe6a8; font: 19px/1 var(--game); text-shadow: none; }
 .season-card .season-later::before, .season-card .season-later::after { content: none; }
+
+/* The piglet in the air: the footer's button may not be hit by a thumb. */
+.mg .mg-foot-off, .mg .mg-foot-off .btn { pointer-events: none; }
