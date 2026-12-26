@@ -221,3 +221,32 @@ test('sizing: Piñata Party is finished in a weekday block, not in a day', () =>
   assert.ok(s.finished >= 0.8);
   assert.ok(s.fastest > 40, 'it takes more than two weekdays');
 });
+
+// ---------------------------------------------------------------- build the set
+test('build the set: planks by tier, a prize for each part, done with the last', () => {
+  const cfg = EVENTS.buildset;
+  assert.equal(cfg.steps.length, 8, 'one picture for each part (ui/games/buildset.js)');
+  const inst = fresh(cfg);
+  const c = ctx();
+  assert.equal(ladder.onLevel(inst, cfg, win(0), c), '+1 plank');
+  assert.equal(ladder.onLevel(inst, cfg, win(3), c), '+5 planks');
+  assert.deepEqual(c.paid, ['Step 1']);
+  const v = ladder.view(inst, cfg, c);
+  assert.equal(v.game.kind, 'buildset');
+  assert.deepEqual([v.game.step, v.game.have], [1, 2]);
+  assert.equal(ladder.onLevel(inst, cfg, { ...win(0), won: false }, c), null, 'a loss takes nothing away');
+  assert.deepEqual([inst.data.step, inst.data.have], [1, 2]);
+  assert.ok(ladder.act(inst, cfg, { seen: { planks: 6 } }, c).ok);
+  assert.deepEqual(ladder.view(inst, cfg, c).game.seen, { planks: 6 });
+  for (let i = 0; i < 60; i++) ladder.onLevel(inst, cfg, win(0), c);
+  assert.ok(inst.done);
+  assert.equal(c.paid.length, 9);
+  assert.equal(c.paid.at(-1), 'Grand prize');
+});
+
+test('sizing: Build the Set is finished in a weekday block, not in a day', () => {
+  const s = spread(EVENTS.buildset, 80);
+  console.log(`build the set, 80 wins: ${(s.finished * 100).toFixed(0)}% finish, median ${s.median} wins, fastest ${s.fastest}`);
+  assert.ok(s.finished >= 0.8);
+  assert.ok(s.fastest > 20);
+});

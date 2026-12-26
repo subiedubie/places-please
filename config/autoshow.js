@@ -38,6 +38,7 @@ export const AUTOSHOW = {
     lanes: 'watch',
     pursuit: 'watch',
     balloon: 'watch',
+    buildset: 'watch',
     board: 'watch',
     climb: 'watch',
     battle: 'watch',
@@ -60,7 +61,7 @@ export const AUTOSHOW = {
 
   // Who goes first when more moved than `max` allows.
   order: [
-    'firewalk', 'dig', 'tour', 'lanes', 'pursuit', 'balloon', 'pinata',
+    'firewalk', 'dig', 'tour', 'lanes', 'pursuit', 'balloon', 'pinata', 'buildset',
     'plinko', 'cannon', 'archery', 'pairs', 'tower', 'board', 'climb', 'control',
     'battle', 'tournament', 'pot', 'circuit', 'pass',
   ],

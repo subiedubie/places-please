@@ -646,6 +646,28 @@ export const EVENTS = {
     ],
     grand: { coins: 1000, boost: { powers: ['prism', 'show'], minutes: 30 } },
   },
+  // BUILD THE SET (type 'ladder' with build). Three beavers build a pirate
+  // ship on the stage. Every level WON brings planks; each step is one more
+  // part of the ship (the ribs, the planks, the hull, the deck, the mast, the
+  // sail, the lanterns, the paint: always eight steps, one picture each).
+  buildset: {
+    type: 'ladder',
+    title: 'Build the Set',
+    blurb: 'The beavers need planks! Every level you win brings some. Nail them on and build a pirate ship, part by part.',
+    build: true,
+    perTier: [1, 2, 3, 5], // planks for a win, by difficulty
+    steps: [               // planks for each part, and its prize
+      { need: 4, reward: { coins: 150 } },
+      { need: 5, reward: { boosters: { spot: 1 } } },
+      { need: 6, reward: { coins: 300 } },
+      { need: 7, reward: { boosters: { drill: 1 }, packs: 1 } },
+      { need: 8, reward: { coins: 500 } },
+      { need: 9, reward: { boosters: { show: 1, coinflip: 1 } } },
+      { need: 10, reward: { coins: 700, packs: 1 } },
+      { need: 11, reward: { coins: 1000, boosters: { prism: 1 } } },
+    ],
+    grand: { coins: 2500, packs: 2, boost: { powers: ['prism', 'show'], minutes: 30 } },
+  },
   // THE LONG TOUR (type 'streak', tour form: stages + grids, no lanes).
   //   stages         wins in a row for each town
   //   restartOnLoss  true = a loss goes back to the start of stage 1;

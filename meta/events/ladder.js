@@ -15,6 +15,8 @@
 //                       then lets you smash it open (act({ smash: step })),
 //                       which only shows the prize. The event counts as done
 //                       once every pinata has been smashed.
+//   build: true         BUILD THE SET. Each step is one more part of the pirate
+//                       ship; wins bring planks. (Only the play screen differs.)
 //
 // Saved: inst.data = { step, have,          (have = collected toward this step)
 //                      balloons, pops, falls,   (balloon rise: held now, popped
@@ -91,7 +93,7 @@ export default {
       ctx.pay(cfg.grand, 'Grand prize');
       finishIfAllDone(inst, cfg);
     }
-    const word = cfg.pinata ? (got === 1 ? 'candy' : 'candies') : cfg.collect ? 'collected' : 'up';
+    const word = cfg.build ? (got === 1 ? 'plank' : 'planks') : cfg.pinata ? (got === 1 ? 'candy' : 'candies') : cfg.collect ? 'collected' : 'up';
     return `+${got} ${word}`;
   },
 
@@ -137,7 +139,7 @@ export default {
       })),
       prizes: [{ place: 1, reward: scaleReward(cfg.grand, inst.scale) }],
       game: {
-        kind: cfg.balloons ? 'balloon' : cfg.pinata ? 'pinata' : 'climb',
+        kind: cfg.balloons ? 'balloon' : cfg.pinata ? 'pinata' : cfg.build ? 'buildset' : 'climb',
         button: smash.length ? 'Smash!' : 'Play',
         mode: 'ladder',
         step: d.step,

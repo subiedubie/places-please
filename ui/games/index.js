@@ -23,6 +23,7 @@ import { openEncore } from './encore.js';
 import { openPot } from './pot.js';
 import { openBalloon } from './balloon.js';
 import { openPinata } from './pinata.js';
+import { openBuildSet } from './buildset.js';
 import { openTour } from './tour.js';
 import { addPicture } from '../eventicons.js';
 import { hammer, TAU } from './kit.js';
@@ -51,6 +52,7 @@ export const GAMES = {
   pot: openPot,
   balloon: openBalloon,
   pinata: openPinata,
+  buildset: openBuildSet,
   tour: openTour,
 };
 
