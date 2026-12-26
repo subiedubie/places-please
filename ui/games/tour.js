@@ -1,223 +1,255 @@
 // THE TOUR SCREEN for the streaks without rival lanes: The Long Tour
 // (stages + reveal grids) and The Scottish Play (one plain streak); rules
 // in meta/events/streak.js.
-// A road snakes up the page through the towns of the tour; every win in a
-// row moves the company's wagon one stop on; a loss drives it back (to the
-// first town on the Long Tour). Each town reached for the first time opens
-// a REVEAL GRID: twelve face-down tiles; tap them one by one until three
-// coin bags of one kind show. That kind's prize is yours.
-//   api.act({ flip: tile })  turns one tile
-// When the wagon has a trip to show since the last look, a "Tap to drive!"
-// ring waits on it first; the player's tap (or a moment) sets it rolling.
+// Every stage is a painted place with one road up to its landmark: a village
+// (theater wagon), a railway (steam train) and a coast road (tour bus). Each
+// win in a row drives one stop on; a loss drives back to the start of the
+// road. At the landmark, reached for the first time, a PRIZE GRID opens:
+// twelve closed suitcases; tap them one by one until three coin bags of one
+// kind show. That kind's prize is yours, and the next place comes up.
+//   api.act({ flip: tile })  opens one suitcase
+// When there is a trip to show since the last look, a "Tap to drive!" ring
+// waits first; the player's tap (or a moment) sets it rolling.
+// Pictures: tools/art/pack_longtour.py.
 import { addPicture } from '../eventicons.js';
 import {
-  openGame, panel, bigText, ribbon, chest, burst, sparks, floaters, rays, backdrop, rr,
-  ease, clamp01, lerp, TAU, HOUSE,
+  openGame, panel, bigText, burst, sparks, floaters, rays, rr, ease, clamp01, lerp, TAU, HOUSE,
 } from './kit.js';
-import { youFace, emoji, num, clockText, drawReward, seenNote, footer, scroller } from './showkit.js';
+import { clockText, drawReward, prizeTag, seenNote, footer, scroller } from './showkit.js';
+import { PAINT, loadPics, pieces, signBox, fitText } from './painted.js';
+import { BALLOON_ART as SIGN_ART } from '../../art/balloon.js'; // (the carved sign is on that sheet)
+import { LONGTOUR } from '../../art/longtour.js';
 
-const MAX_W = 520;
-const PER_ROW = 4; // stops in one row of the road
-const ROW_H = 96; // (v60: was 78; the wagon ran into the prize line of the town above)
+const MAX_W = 520; // the card and the prize grid are never wider than this
 
-// ---- Look (tunable): the light house page; the tour crosses pale meadows ----
-// Big surfaces are pale or ivory; strong colours stay on small things (the
-// towns, the wagon, the coin bags, the tile backs). Words on ivory are rose
-// or ink with a thin ivory edge; white words keep a dark rose outline.
+// ---- Look (tunable) ----
 const LOOK = {
-  pageTop: '#f7f9ee', pageBottom: '#e3efd6',   // the meadow behind the road
-  road: '#dcb888', roadDash: 'rgba(255,255,255,.75)',
-  edge: '#fffaf0', numEdge: '#7a2c44',
-  word: HOUSE.ink, quiet: HOUSE.brown, num: HOUSE.roseDark, good: '#1f8a3e',
-  chipDone: ['#3ee07a', '#1a9a4a'], chipNow: ['#ff6a9a', '#c0204c'],
-  chipLater: ['#eadcf2', '#b89ad2'],           // a stage still to come
-  townLit: ['#ff6a9a', '#c0204c'], townDim: ['#eadcf2', '#b89ad2'],
-  roof: '#b04060', door: '#7a3a3a', townRays: 'rgba(230,170,60,.32)',
-  stopPassed: '#ffe070', stopPassedEdge: '#b07a10',
-  stopLater: '#fff8ea', stopLaterEdge: '#c0a070', // a stop still ahead
-  card: HOUSE.ivory,                            // your line, the grid's prize list
-  veil: 'rgba(250,248,240,.82)',                // behind the prize grid
-  dotEmpty: HOUSE.cream, dotEdge: 'rgba(173,127,42,.5)',
-  winEdge: '#2fb24a',
-  tileBack: ['#c9a2f2', '#8c54d8'], tileLine: 'rgba(255,236,170,.8)', // face-down tiles
-  tileFace: ['#fff6e0', '#ecd2ae'], tileMatch: ['#9affc0', '#18a050'],
+  behind: '#5fb8ee',                          // the sky before the picture is here
+  words: PAINT.words, quiet: '#8a5a4a', edge: 'rgba(0,0,0,0)',
+  card: ['#fffdf6', '#fdf1da'],
+  stop: ['#fffdf2', '#f3dcae'], stopRim: '#c08a2e',        // a stop still ahead
+  passed: ['#ffe680', '#f0a818'], passedRim: '#a8690c',    // a stop you have won
+  next: 'rgba(255,240,150,.75)',                           // the glow round the next one
+  veil: 'rgba(255,246,226,.86)',                           // behind the prize grid
+  row: 'rgba(240,215,170,.38)', rowWon: 'rgba(110,220,130,.4)', rowWonEdge: '#2fb24a',
+  dotEmpty: HOUSE.cream, dotEdge: 'rgba(173,127,42,.6)',
+  tile: ['#fffdf6', '#f6dfb4'], tileMatch: ['#d9f7d2', '#8fdc8a'],
+  town: ['#fff3d6', '#efd9a8'], townNow: ['#d8435a', '#8e1426'], townDone: ['#8fe07a', '#2f9e45'],
 };
+const BAGS = ['bag-bronze', 'bag-silver', 'bag-gold'];
+const TIER_COLORS = ['#d07a48', '#a9bdd6', '#ffc81e'];
 
-const TIER_COLORS = [['#f0a060', '#8a4010'], ['#f4f6ff', '#7a84a8'], ['#fff07a', '#c08000']];
+// The places, in the order of the stages. road = the middle of the painted
+// road, bottom to top, as shares of the picture's width and height.
+const R = (w, h, list) => list.map(([x, y]) => [x / w, y / h]);
+const PLACES = [
+  {
+    bg: 'village', ride: 'wagon', to: 'the theater', dust: 'rgba(226,196,140,', road: R(500, 1083, [
+      [262, 920], [190, 860], [152, 800], [155, 750], [185, 710], [232, 675], [295, 640], [334, 600], [340, 560],
+      [318, 520], [262, 490], [210, 462], [202, 435], [230, 408], [275, 388], [282, 365], [245, 343], [195, 325],
+      [192, 308], [222, 290], [280, 272], [296, 250], [280, 228], [254, 212], [250, 194]]),
+  },
+  {
+    bg: 'railway', ride: 'train', to: 'the station', dust: 'rgba(255,255,255,', road: R(500, 1083, [
+      [360, 900], [308, 862], [215, 838], [145, 800], [118, 750], [133, 705], [192, 657], [274, 622], [336, 592],
+      [350, 555], [318, 520], [250, 496], [183, 475], [158, 445], [175, 416], [230, 398], [303, 380], [350, 350],
+      [338, 325], [285, 305], [223, 290], [193, 272], [215, 252], [265, 235], [272, 220], [238, 205], [245, 193]]),
+  },
+  {
+    bg: 'coast', ride: 'bus', to: 'the beach theater', dust: 'rgba(235,235,240,', road: R(500, 1083, [
+      [335, 900], [270, 850], [185, 812], [160, 765], [172, 715], [225, 670], [300, 625], [340, 585], [338, 550],
+      [305, 520], [240, 495], [200, 470], [195, 442], [230, 412], [280, 390], [290, 365], [250, 345], [200, 328],
+      [190, 310], [215, 292], [275, 274], [298, 250], [280, 228], [245, 212], [240, 194]]),
+  },
+];
+const LANDMARK = { top: 0.066, y: 0.135 }; // its top edge and its middle, in every picture
+const ROAD_FROM = 0.68;    // at least this much of the picture shows above the card
+const FAR = { y: 0.18, ride: 0.15, stop: 0.022 };  // sizes at the far end of the road (shares of the width)...
+const NEAR = { y: 0.77, ride: 0.4, stop: 0.046 };  // ...and near the bottom
 
-// A coin bag in a tier's colours.
-function bag(ctx, x, y, s, tier) {
-  const c = TIER_COLORS[Math.min(tier, 2)];
-  ctx.save();
-  const g = ctx.createRadialGradient(x - s * 0.15, y - s * 0.05, s * 0.05, x, y + s * 0.1, s * 0.55);
-  g.addColorStop(0, c[0]);
-  g.addColorStop(1, c[1]);
-  ctx.fillStyle = g;
-  ctx.strokeStyle = 'rgba(40,10,0,.6)';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(x - s * 0.16, y - s * 0.28);
-  ctx.quadraticCurveTo(x - s * 0.5, y, x - s * 0.36, y + s * 0.32);
-  ctx.quadraticCurveTo(x, y + s * 0.46, x + s * 0.36, y + s * 0.32);
-  ctx.quadraticCurveTo(x + s * 0.5, y, x + s * 0.16, y - s * 0.28);
-  ctx.closePath();
-  ctx.fill(); ctx.stroke();
-  // the tied neck
-  ctx.beginPath();
-  ctx.moveTo(x - s * 0.2, y - s * 0.4); ctx.lineTo(x, y - s * 0.3); ctx.lineTo(x + s * 0.2, y - s * 0.4); ctx.lineTo(x + s * 0.12, y - s * 0.26); ctx.lineTo(x - s * 0.12, y - s * 0.26); ctx.closePath();
-  ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#e8183c';
-  ctx.fillRect(x - s * 0.16, y - s * 0.3, s * 0.32, s * 0.06);
-  // a coin mark
-  ctx.fillStyle = 'rgba(255,255,255,.55)';
-  ctx.font = `${Math.round(s * 0.34)}px Signika, system-ui, sans-serif`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('$', x, y + s * 0.1);
-  ctx.restore();
+const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+let sheet = null;
+let sign = null;
+const bgs = {};
+function loadArt(i) {
+  if (!sheet) sheet = loadPics({ sheet: 'longtour' });
+  if (!sign) sign = loadPics({ sheet: 'balloon' });
+  if (!bgs[i]) bgs[i] = loadPics({ bg: `longtour-bg-${PLACES[i].bg}` });
 }
 
-// A little touring theatre: the town at the end of a stage.
-function town(ctx, x, y, s, lit, flag) {
-  ctx.save();
-  if (lit) rays(ctx, x, y, s * 1.1, performance.now() / 1000, LOOK.townRays, 12);
-  ctx.fillStyle = LOOK.roof;
-  ctx.beginPath(); ctx.moveTo(x - s * 0.55, y - s * 0.1); ctx.lineTo(x, y - s * 0.55); ctx.lineTo(x + s * 0.55, y - s * 0.1); ctx.closePath(); ctx.fill();
-  panel(ctx, x - s * 0.48, y - s * 0.12, s * 0.96, s * 0.6, s * 0.06, lit ? LOOK.townLit : LOOK.townDim, true);
-  ctx.fillStyle = LOOK.door;
-  rr(ctx, x - s * 0.14, y + s * 0.12, s * 0.28, s * 0.36, s * 0.12); ctx.fill();
-  if (flag) {
-    ctx.strokeStyle = '#4a2000';
-    ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(x, y - s * 0.55); ctx.lineTo(x, y - s * 0.95); ctx.stroke();
-    ctx.fillStyle = '#3ee07a';
-    ctx.beginPath(); ctx.moveTo(x, y - s * 0.95); ctx.lineTo(x + s * 0.34, y - s * 0.84); ctx.lineTo(x, y - s * 0.72); ctx.closePath(); ctx.fill();
+// The road as many small steps, with how far along each one is. Far away the
+// same distance looks shorter, so the stops come closer together up there.
+function trace(road, y0) {
+  const pts = [];
+  const at = (i) => road[Math.max(0, Math.min(road.length - 1, i))];
+  for (let i = 0; i < road.length - 1; i++) {
+    const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
+    for (let k = 0; k < 10; k++) {
+      const u = k / 10;
+      const f = (j) => 0.5 * (2 * b[j] + (c[j] - a[j]) * u + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * u * u + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * u * u * u);
+      pts.push({ x: f(0), y: f(1), s: 0 });
+    }
   }
-  ctx.restore();
-}
-
-function wagon(ctx, x, y, s, face, t, bounce) {
-  ctx.save();
-  ctx.translate(x, y - Math.abs(Math.sin(t * 16)) * 4 * bounce);
-  emoji(ctx, face, 0, -s * 0.5, s * 0.6);
-  ctx.fillStyle = '#c0502a';
-  ctx.strokeStyle = '#4a1000';
-  ctx.lineWidth = 2;
-  rr(ctx, -s * 0.45, -s * 0.22, s * 0.9, s * 0.36, s * 0.08); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#ffc21a';
-  ctx.fillRect(-s * 0.45, -s * 0.12, s * 0.9, s * 0.06);
-  for (const wx of [-0.27, 0.27]) {
-    ctx.fillStyle = '#3a1a08';
-    ctx.beginPath(); ctx.arc(wx * s, s * 0.16, s * 0.14, 0, TAU); ctx.fill();
-    ctx.strokeStyle = '#ffc21a';
-    ctx.beginPath(); ctx.arc(wx * s, s * 0.16, s * 0.08, t * 6, t * 6 + 4); ctx.stroke();
+  pts.push({ x: at(road.length - 1)[0], y: at(road.length - 1)[1], s: 0 });
+  while (pts.length > 40 && pts[0].y > y0) pts.shift(); // (the part under the card)
+  pts[0].s = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i];
+    const near = lerp(FAR.ride, NEAR.ride, (b.y - FAR.y) / (NEAR.y - FAR.y));
+    b.s = a.s + Math.hypot((b.x - a.x) * 0.4615, b.y - a.y) / Math.max(0.08, near);
   }
-  ctx.restore();
+  return pts;
 }
+function along(pts, part) {
+  const s = clamp01(part) * pts[pts.length - 1].s;
+  let i = 1;
+  while (i < pts.length - 1 && pts[i].s < s) i++;
+  const a = pts[i - 1], b = pts[i];
+  const u = b.s > a.s ? clamp01((s - a.s) / (b.s - a.s)) : 0;
+  return { x: lerp(a.x, b.x, u), y: lerp(a.y, b.y, u), dx: b.x - a.x };
+}
+const sizeAt = (y, what) => Math.max(FAR[what] * 0.8, lerp(FAR[what], NEAR[what], (y - FAR.y) / (NEAR.y - FAR.y)));
 
 addPicture('longtour', {
   ids: ['longtour'],
   colors: ['#c0502a', '#5a1a08'],
   badge: ['#fff0d9', '#e9bd7e'],
-  paint(ctx) {
+  paint(ctx) { // (the painted badge is in art/homebadges.webp; this is the plain one)
     ctx.strokeStyle = '#c8a070';
     ctx.lineWidth = 8;
     ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(14, 84); ctx.quadraticCurveTo(50, 70, 40, 52); ctx.quadraticCurveTo(30, 36, 70, 28); ctx.stroke();
-    town(ctx, 72, 32, 30, true, true);
-    bag(ctx, 30, 70, 30, 2);
+    ctx.fillStyle = '#c0204c';
+    ctx.beginPath(); ctx.moveTo(56, 30); ctx.lineTo(72, 14); ctx.lineTo(88, 30); ctx.closePath(); ctx.fill();
+    ctx.fillRect(59, 30, 26, 16);
   },
 });
 
 export function openTour(api) {
   let v = api.view();
   if (!v || !v.game) return null;
-  const g = openGame({ title: v.title, top: LOOK.pageTop, bottom: LOOK.pageBottom, onClose: () => api.changed() });
+  const g = openGame({ title: v.title, top: LOOK.behind, bottom: LOOK.behind, onClose: () => api.changed() });
+  g.root.classList.add('mg-painted'); // the picture fills the screen (ui/games/games.css)
+  const still = reduced();
   const fx = [];
   const words = [];
+  const puffs = [];
   const sc = scroller();
   const seen = seenNote(api, v);
   const before = seen.get();
   const L = {};
-  // The wagon's place on the road: stops passed since the start of stage 1.
-  const placeOf = (G) => {
-    if (G.cleared >= G.stages.length && G.mode === 'tour' && G.have === 0 && G.stage === G.stages.length - 1) return G.stages.reduce((a, b) => a + b, 0);
-    return G.stages.slice(0, G.stage).reduce((a, b) => a + b, 0) + G.have;
-  };
-  let shown = before && Number.isFinite(before.place) ? before.place : placeOf(v.game);
-  let target = shown;
-  let backTrip = before && v.game.falls !== undefined && v.game.falls > (before.falls || 0);
+  // Places on the whole tour: stops counted from the start of stage 1.
+  const startOf = (i) => v.game.stages.slice(0, i).reduce((a, b) => a + b, 0);
+  const endOf = (i) => startOf(i) + v.game.stages[i];
+  const finished = (G) => G.cleared >= G.stages.length;
+  const placeOf = (G) => (finished(G) && G.have === 0 ? endOf(G.stages.length - 1) : startOf(G.stage) + G.have);
+  const sceneOf = (place) => { let i = 0; while (i < v.game.stages.length - 1 && place >= endOf(i)) i++; return i; };
+
+  let shown = before && Number.isFinite(before.place) ? Math.max(0, Math.min(before.place, endOf(v.game.stages.length - 1))) : placeOf(v.game);
+  let scene = sceneOf(shown);  // the stage whose place is on the screen
+  if (v.game.grid && shown >= endOf(v.game.grid.stage)) { scene = v.game.grid.stage; shown = endOf(scene); }
+  let backTrip = Boolean(before) && v.game.falls !== undefined && v.game.falls > (before.falls || 0);
   let wait = 0.6;
-  let placed = false;
   // The trip waits for the player's tap when there is one to show; until
-  // then the wagon sits where it was seen last time.
-  let started = !(backTrip || shown !== placeOf(v.game));
+  // then the ride stands where it was seen last time.
+  let started = !(backTrip || shown !== placeOf(v.game)) || (Boolean(v.game.grid) && shown === endOf(scene));
   let asked = false;   // the "Tap to drive!" ring has been put up
   let told = false;    // g.showDone has been called
+  let placed = false;  // the picture has been scrolled to the ride
+  let follow = false;  // the picture is following the ride
+  let moving = 0;      // 1 forward, -1 back, 0 standing
+  let side = 1;        // which way the ride faces (-1 = left), eased
+  let hop = 0;         // a tap on the ride
+  let turn = null;     // { to, age, done }: the next place comes up
   // the grid
   const flips = new Map(); // tile -> { age, tier }
-  let won = null; // { tier, tiles, age, reward }
+  let won = null;      // { tier, tiles, age, reward }
   let gridBusy = false;
-  let gridIn = -1; // age of the grid overlay sliding in (it waits for the wagon)
+  let gridIn = -1;     // age of the grid sliding in (it waits for the ride)
+
+  const place = () => PLACES[Math.min(scene, PLACES.length - 1)];
+  const placeNo = () => Math.min(scene, PLACES.length - 1);
+
+  function layout() {
+    const root = g.root.getBoundingClientRect();
+    const head = g.head.getBoundingClientRect();
+    const seq = g.root.querySelector('.mg-seq');
+    L.w = Math.min(g.w, MAX_W);
+    L.x = Math.round((g.w - L.w) / 2);
+    L.cx = g.w / 2;
+    L.signW = Math.min(L.w - 2 * 58, 330);
+    L.signH = (L.signW * SIGN_ART.sign[3]) / SIGN_ART.sign[2];
+    L.signY = head.top - root.top + Math.max(6, (head.height - L.signH) / 2) + L.signH / 2;
+    L.top = Math.max(L.signY + L.signH / 2 + (v.endsAt ? 20 : 4), seq ? seq.getBoundingClientRect().bottom - root.top : 0);
+    L.foot = Math.min(g.h - 12, g.foot.querySelector('.btn') ? g.foot.getBoundingClientRect().top - root.top - 6 : g.h - 22);
+    L.cardH = 74;
+    L.cardY = L.foot - L.cardH - 4;
+    // the picture: it covers the screen, a little lower so the landmark
+    // clears the sign; on short screens it scrolls with the ride
+    const k = Math.max(g.w / 900, g.h / 1950);
+    L.pw = 900 * k;
+    L.ph = 1950 * k;
+    L.px = (g.w - L.pw) / 2;
+    L.py = Math.max(0, L.top - LANDMARK.top * L.ph);
+    sc.max = Math.max(0, L.py + ROAD_FROM * L.ph - L.cardY);
+    sc.clamp();
+    L.y0 = (L.cardY - 16 + sc.max - L.py) / L.ph; // the road starts just above the card
+    L.roads = PLACES.map((p) => trace(p.road, L.y0));
+  }
+  g.onResize = layout;
+  layout();
+  const onScreen = (q) => ({ x: L.px + q.x * L.pw, y: L.py + q.y * L.ph - sc.y, dx: q.dx, k: q.y });
+  const partOf = (p) => clamp01((p - startOf(scene)) / v.game.stages[scene]);
+  const rideAt = () => onScreen(along(L.roads[placeNo()], partOf(shown)));
 
   function refresh() {
     v = api.view();
     if (!v || !v.game) { g.close(); return; }
     const G = v.game;
-    if (G.grid) { g.buttons([]); window.dispatchEvent(new Event('resize')); }
-    else if (G.cleared >= G.stages.length) { g.buttons([]); window.dispatchEvent(new Event('resize')); }
+    if (G.grid || finished(G)) { g.buttons([]); window.dispatchEvent(new Event('resize')); }
     else footer(g, api);
-    if (G.grid) g.note('Turn tiles until three coin bags match.');
-    else if (G.mode === 'plain') g.note(`Win ${G.stages[0]} levels in a row. One slip and the run starts over.`);
-    else g.note(G.restart === 'start' ? 'Win levels in a row. A loss takes the tour back to the first town.' : 'Win levels in a row. A loss starts this town again.');
   }
   refresh();
+  if (!v || !v.game) return g;
+  window.dispatchEvent(new Event('resize')); // (the painted style makes the canvas taller)
+  for (let i = 0; i < Math.min(v.game.stages.length, PLACES.length); i++) if (i === scene || i === v.game.stage) loadArt(i);
+  loadArt(placeNo());
   seen.set({ place: placeOf(v.game), falls: v.game.falls || 0 });
 
-  // ---- road geometry (content coordinates; row 0 at the bottom) ----
-  const total = () => v.game.stages.reduce((a, b) => a + b, 0);
-  function point(k, W, X, contentH) {
-    const row = Math.floor(k / PER_ROW);
-    const i = k % PER_ROW;
-    const col = row % 2 ? PER_ROW - 1 - i : i;
-    const x = X + 50 + (col * (W - 100)) / (PER_ROW - 1);
-    const y = contentH - 132 - row * ROW_H; // (room under the start for the Start sign and the status card)
-    return { x, y };
-  }
-  function pointAt(f, W, X, H) {
-    const k = Math.floor(f);
-    const a = point(k, W, X, H);
-    const b = point(Math.min(k + 1, total()), W, X, H);
-    const u = f - k;
-    return { x: lerp(a.x, b.x, u), y: lerp(a.y, b.y, u) };
-  }
-
-  g.onDrag = { start(x, y) { if (!v.game.grid) sc.start(y); }, move(x, y) { sc.move(y); }, end() { sc.end(); }, cancel() { sc.end(); } };
+  g.onDrag = { start(x, y) { if (gridIn < 0) sc.start(y); }, move(x, y) { sc.move(y); }, end() { sc.end(); }, cancel() { sc.end(); } };
   g.onTap = (x, y) => {
     const G = v.game;
-    if (!G.grid || gridBusy || won || gridIn < 0.35) { burst(fx, x, y, { n: 8, colors: ['#fff', '#ffe070'], speed: 120, size: 3, gravity: 0, life: 0.4 }); return; }
+    if (gridIn < 0) {
+      const r = rideAt();
+      const s = sizeAt(r.k, 'ride') * L.pw;
+      if (Math.abs(x - r.x) < s * 0.6 && y < r.y + 20 && y > r.y - s) hop = 1;
+      else if (L.prize && Math.hypot(x - L.prize.x, y - L.prize.y) < 44) g.toast(G.mode === 'plain' ? `Win ${G.stages[0]} in a row for this prize.` : scene < G.cleared ? 'You have opened this prize grid.' : `Reach ${place().to} to open the suitcases and win a prize.`, 2400);
+      burst(fx, x, y, { n: 8, colors: ['#fff', '#ffe070'], speed: 120, size: 3, gravity: 0, life: 0.4 });
+      return;
+    }
+    if (!G.grid || gridBusy || won || gridIn < 0.35) return;
     const i = tileAt(x, y);
     if (i < 0 || G.grid.tiles[i] !== -1 || flips.has(i)) return;
     const out = api.act({ flip: i });
     if (!out || !out.ok) { refresh(); return; }
     flips.set(i, { age: 0, tier: out.tier });
-    if (out.count === 2) words.push({ text: `Two ${G.tiers[out.tier]}!`, x: g.w / 2, y: L.gridY + L.tile, age: 0.2, size: 30, color: '#ffe070' });
+    if (out.count === 2) words.push({ text: `Two ${G.tiers[out.tier]}!`, x: g.w / 2, y: L.gridY + L.tile, age: 0, size: 32, color: '#fff', stroke: PAINT.dark });
     if (out.won !== null) {
       gridBusy = true;
       setTimeout(() => {
         won = { tier: out.won, tiles: out.tiles, age: 0, reward: out.reward };
-        burst(fx, g.w / 2, g.h * 0.45, { n: 60, colors: [TIER_COLORS[Math.min(out.won, 2)][0], '#fff', '#ffe070'], speed: 420, size: 6, kind: 'star', life: 1.4 });
+        burst(fx, g.w / 2, g.h * 0.45, { n: 60, colors: [TIER_COLORS[Math.min(out.won, 2)], '#fff', '#ffe070'], speed: 420, size: 6, kind: 'star', life: 1.4 });
       }, 450);
       setTimeout(async () => {
-        await g.prize(out.reward, `${G.tiers[out.won]} prize!`, `Three ${G.tiers[out.won]} bags on stage ${out.stage + 1}'s grid.`);
+        if (g.closed) return;
+        await g.prize(out.reward, `${G.tiers[out.won]} prize!`, `Three ${G.tiers[out.won]} bags in the suitcases.`);
         won = null;
         flips.clear();
         gridBusy = false;
+        gridIn = -1;
         api.changed();
         if (out.allDone) { g.close(); return; }
         refresh();
-        // the last grid is won: the screen's moment is over
-        if (!v.game.grid && !told) { told = true; g.showDone(); }
       }, 1900);
     }
   };
@@ -227,211 +259,335 @@ export function openTour(api) {
     const cx = Math.floor((x - L.gridX) / (L.tile + L.gapT));
     const cy = Math.floor((y - L.gridY) / (L.tile + L.gapT));
     if (cx < 0 || cy < 0 || cx >= G.cols || cy >= G.rows) return -1;
-    const lx = x - L.gridX - cx * (L.tile + L.gapT);
-    const ly = y - L.gridY - cy * (L.tile + L.gapT);
-    if (lx > L.tile || ly > L.tile) return -1;
+    if (x - L.gridX - cx * (L.tile + L.gapT) > L.tile || y - L.gridY - cy * (L.tile + L.gapT) > L.tile) return -1;
     return cy * G.cols + cx;
   }
 
-  function drawGrid(ctx, t) {
+  // ---- drawing ----
+  const piece = pieces({ get sheet() { return sheet && sheet.sheet; } }, LONGTOUR);
+  const signPiece = pieces({ get sheet() { return sign && sign.sheet; } }, SIGN_ART);
+  const has = () => sheet && sheet.ok();
+  // One picture that fits in a box s wide and high.
+  function inBox(ctx, name, x, y, s) {
+    const b = LONGTOUR[name];
+    piece(ctx, name, x, y, (s * b[2]) / Math.max(b[2], b[3]));
+  }
+
+  function backdrop(ctx) {
+    ctx.fillStyle = LOOK.behind;
+    ctx.fillRect(0, 0, g.w, g.h);
+    const p = bgs[placeNo()];
+    if (!p || !p.ok()) return;
+    const y = L.py - sc.y;
+    if (y > 0) ctx.drawImage(p.bg, 420, 0, 60, 2, 0, 0, g.w, y + 1); // more sky above
+    ctx.drawImage(p.bg, L.px, y, L.pw, L.ph);
+  }
+
+  // The stops on the road, the far ones first.
+  function stops(ctx, t) {
+    const G = v.game;
+    const need = G.stages[scene];
+    const at = Math.floor(shown - startOf(scene) + 1e-6);
+    for (let k = need - 1; k >= 1; k--) {
+      const q = onScreen(along(L.roads[placeNo()], k / need));
+      const r = Math.max(8, sizeAt(q.k, 'stop') * L.pw);
+      const passed = k <= at;
+      const next = k === at + 1;
+      if (next) {
+        ctx.fillStyle = LOOK.next;
+        const s = 1.35 + (still ? 0 : 0.15 * Math.sin(t * 4));
+        ctx.beginPath(); ctx.ellipse(q.x, q.y, r * 1.25 * s, r * 0.8 * s, 0, 0, TAU); ctx.fill();
+      }
+      const oval = (dy, grow, fill) => { ctx.fillStyle = fill; ctx.beginPath(); ctx.ellipse(q.x, q.y + dy, r * 1.25 * grow, r * 0.8 * grow, 0, 0, TAU); ctx.fill(); };
+      oval(r * 0.3, 1.02, 'rgba(60,30,10,.35)');
+      oval(r * 0.18, 1, passed ? LOOK.passedRim : LOOK.stopRim);
+      const f = ctx.createLinearGradient(0, q.y - r * 0.8, 0, q.y + r * 0.8);
+      const c = passed ? LOOK.passed : LOOK.stop;
+      f.addColorStop(0, c[0]); f.addColorStop(1, c[1]);
+      oval(0, 1, passed ? LOOK.passedRim : LOOK.stopRim);
+      oval(-r * 0.03, 0.86, f);
+      bigText(ctx, passed ? '✓' : String(k), q.x, q.y, r * 1.15, passed ? '#fff' : LOOK.words, passed ? LOOK.passedRim : LOOK.edge);
+    }
+  }
+
+  // What waits at the end of this road: a suitcase (a prize grid) beside the
+  // landmark, or the prize itself.
+  function prize(ctx, t) {
+    const G = v.game;
+    const mid = onScreen({ x: 0.5, y: LANDMARK.y });
+    if (G.mode === 'plain') {
+      L.prize = { x: mid.x, y: mid.y + 6 };
+      if (G.reward) prizeTag(ctx, G.reward, mid.x, L.prize.y, 18, false, 3);
+      return;
+    }
+    const x = Math.min(g.w - 40, L.cx + L.pw * 0.4), y = Math.max(mid.y, L.top + 26); // (it stays in sight on short screens)
+    L.prize = { x, y };
+    if (!has()) return;
+    const opened = scene < G.cleared && !G.grid;
+    const near = !opened && shown >= endOf(scene) - 0.01;
+    rays(ctx, x, y, 52, still ? 0 : t, 'rgba(255,244,180,.5)', 12);
+    ctx.save();
+    ctx.translate(x, y + (still ? 0 : Math.sin(t * 2.2) * 3));
+    if (!still) ctx.rotate(Math.sin(t * (near ? 14 : 1.8)) * (near ? 0.1 : 0.05));
+    inBox(ctx, 'suitcase', 0, 0, 58);
+    bigText(ctx, opened ? '✓' : '?', 0, 8, 30, '#ffe070', '#4a1280');
+    ctx.restore();
+  }
+
+  function ride(ctx, dt, t) {
+    const q = rideAt();
+    const s = sizeAt(q.k, 'ride') * L.pw;
+    hop = Math.max(0, hop - dt * 2);
+    const want = q.dx < 0 ? -1 : 1;
+    side += (want - side) * Math.min(1, dt * 9);
+    const go = moving !== 0;
+    const name = `${place().ride}-${go ? 'go' : 'front'}`;
+    ctx.fillStyle = 'rgba(40,25,10,.28)';
+    ctx.beginPath(); ctx.ellipse(q.x, q.y + s * 0.02, s * 0.44, s * 0.13, 0, 0, TAU); ctx.fill();
+    if (!has()) return q;
+    const b = LONGTOUR[name];
+    const w = (s * b[2]) / 480, h = (s * b[3]) / 480;
+    let up = Math.sin(hop * Math.PI) * s * 0.22;
+    if (!still) up += go ? Math.abs(Math.sin(t * 15)) * s * 0.03 : 0;
+    const breathe = still || go ? 0 : Math.sin(t * 2.6) * 0.012;
+    // (turning round it gets narrow for a moment; it never quite disappears)
+    const sx = go ? Math.sign(side || 1) * Math.max(0.35, Math.abs(side)) : 1;
+    ctx.save();
+    ctx.translate(q.x, q.y + s * 0.1 - up);
+    ctx.scale(sx * (1 - breathe), 1 + breathe);
+    if (go && !still) ctx.rotate(Math.sin(t * 11) * 0.015);
+    piece(ctx, name, 0, -h / 2, w);
+    ctx.restore();
+    // steam from the train's chimney, dust behind the others
+    if (!still && puffs.length < 40) {
+      const train = place().ride === 'train';
+      if (Math.random() < dt * (train ? (go ? 14 : 3) : go ? 12 : 0)) {
+        const [ox, oy] = train ? (go ? [0.32 * sx, -h / s + 0.1] : [0.29, -0.52]) : [-0.3 * sx, 0];
+        puffs.push({ x: q.x + ox * s, y: q.y + oy * s - (train ? up : 0), age: 0, s: s * (train ? 0.07 : 0.06), c: place().dust, up: train ? s * 0.5 : s * 0.12, dx: (Math.random() - 0.5) * s * 0.3 });
+      }
+    }
+    for (let i = puffs.length - 1; i >= 0; i--) {
+      const p = puffs[i];
+      p.age += dt;
+      if (p.age > 0.9) { puffs.splice(i, 1); continue; }
+      const u = p.age / 0.9;
+      ctx.fillStyle = `${p.c}${(0.8 * (1 - u)).toFixed(2)})`;
+      ctx.beginPath(); ctx.arc(p.x + p.dx * u, p.y - p.up * u, p.s * (0.6 + 1.5 * u), 0, TAU); ctx.fill();
+    }
+    return q;
+  }
+
+  // Your line, on the ivory card above the button.
+  function card(ctx) {
+    const G = v.game;
+    const need = G.stages[scene];
+    const have = Math.max(0, Math.min(need, Math.floor(shown - startOf(scene) + 1e-6)));
+    const x = L.x + 14, w = L.w - 28, y = L.cardY;
+    panel(ctx, x, y, w, L.cardH, 20, LOOK.card);
+    const many = G.stages.length > 1;
+    const room = w - 32 - (many ? G.stages.length * 34 + 8 : 0);
+    const left = need - have;
+    const all = finished(G) && scene === G.stages.length - 1 && have >= need;
+    const line1 = all ? (many ? 'Tour complete!' : 'You did it!') : `${have} of ${need} in a row`;
+    const line2 = all ? (G.grid ? 'Open your suitcases!' : 'What a show!')
+      : left === 0 ? `You reached ${place().to}!`
+        : `${left} more win${left === 1 ? '' : 's'} to ${place().to}`;
+    const dy = left > 0 ? 0 : 8;
+    fitText(ctx, line1, x + 18, y + 21 + dy, 24, room, LOOK.words, LOOK.edge, 'left');
+    fitText(ctx, line2, x + 18, y + 43 + dy, 16, room, LOOK.words, LOOK.edge, 'left');
+    if (left > 0) fitText(ctx, G.restart === 'start' ? 'A loss goes back to the start.' : 'A loss starts this road again.', x + 18, y + 61, 14, room, LOOK.quiet, LOOK.edge, 'left');
+    if (!many) return;
+    for (let i = 0; i < G.stages.length; i++) {
+      const cx = x + w - 28 - (G.stages.length - 1 - i) * 34, cy = y + L.cardH / 2;
+      const done = i < scene || (i === scene && have >= need);
+      const cur = i === scene && !done;
+      ctx.fillStyle = '#c08a2e'; ctx.beginPath(); ctx.arc(cx, cy + 1.5, 15.5, 0, TAU); ctx.fill();
+      const f = ctx.createLinearGradient(0, cy - 14, 0, cy + 14);
+      const c = done ? LOOK.townDone : cur ? LOOK.townNow : LOOK.town;
+      f.addColorStop(0, c[0]); f.addColorStop(1, c[1]);
+      ctx.fillStyle = f; ctx.beginPath(); ctx.arc(cx, cy, 13.5, 0, TAU); ctx.fill();
+      bigText(ctx, done ? '✓' : String(i + 1), cx, cy + 1, 17, done || cur ? '#fff' : LOOK.quiet, LOOK.edge);
+    }
+  }
+
+  function drawGrid(ctx, dt, t) {
     const G = v.game;
     const grid = G.grid;
-    ctx.fillStyle = LOOK.veil;
-    ctx.fillRect(0, 0, g.w, g.h);
-    const W = Math.min(g.w, MAX_W);
-    const X = Math.round((g.w - W) / 2);
-    // the tiers, what they pay and how many are showing
     const shownTier = grid.tiles.map((x, i) => (x !== -1 ? x : flips.has(i) && flips.get(i).age > 0.15 ? flips.get(i).tier : -1));
-    const top = 12;
-    panel(ctx, X + 14, top, W - 28, 34 + G.tiers.length * 30, 16, LOOK.card);
-    bigText(ctx, `Stage ${grid.stage + 1} prize grid`, X + W / 2, top + 16, 17, '#fff', LOOK.numEdge);
+    // what each kind pays and how many are showing
+    const X = L.x;
+    const W = L.w;
+    const top = L.top + 4;
+    const rowH = Math.min(38, Math.max(28, g.h * 0.045));
+    const ph = 16 + G.tiers.length * rowH;
+    panel(ctx, X + 14, top, W - 28, ph, 20, LOOK.card);
     G.tiers.forEach((name, ti) => {
-      const y = top + 42 + ti * 30;
+      const y = top + 8 + (ti + 0.5) * rowH;
       const have = shownTier.filter((x) => x === ti).length;
-      bag(ctx, X + 40, y, 24, ti);
-      bigText(ctx, name, X + 60, y, 15, LOOK.word, LOOK.edge, 'left');
+      const hit = won && won.tier === ti;
+      if (hit || ti % 2 === 0) { ctx.fillStyle = hit ? LOOK.rowWon : LOOK.row; rr(ctx, X + 22, y - rowH / 2 + 1, W - 44, rowH - 2, 11); ctx.fill(); }
+      if (hit) { ctx.strokeStyle = LOOK.rowWonEdge; ctx.lineWidth = 2.5; rr(ctx, X + 22, y - rowH / 2 + 1, W - 44, rowH - 2, 11); ctx.stroke(); }
+      inBox(ctx, BAGS[Math.min(ti, 2)], X + 42, y, rowH * 0.86);
       for (let k = 0; k < 3; k++) {
-        ctx.fillStyle = k < have ? TIER_COLORS[Math.min(ti, 2)][0] : LOOK.dotEmpty;
-        ctx.strokeStyle = LOOK.dotEdge;
-        ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.arc(X + 136 + k * 18, y, 6, 0, TAU); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = k < have ? TIER_COLORS[Math.min(ti, 2)] : LOOK.dotEmpty;
+        ctx.strokeStyle = k < have ? PAINT.dark : LOOK.dotEdge;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(X + 70 + k * 18, y, 6.5, 0, TAU); ctx.fill(); ctx.stroke();
       }
-      const glow = won && won.tier === ti;
-      if (glow) { ctx.strokeStyle = LOOK.winEdge; ctx.lineWidth = 3; rr(ctx, X + 22, y - 13, W - 44, 26, 9); ctx.stroke(); }
-      drawReward(ctx, grid.prizes[ti], X + W - 30, y, 15, 'right', 2);
+      drawReward(ctx, grid.prizes[ti], X + W - 32, y, W < 350 ? 17 : 20, 'right', W < 350 ? 2 : 3, true);
+      void name;
     });
-    // the tiles
-    const gy = top + 46 + G.tiers.length * 30 + 12;
+    const ty = top + ph + 26;
+    fitText(ctx, G.waiting > 1 ? `Find three alike! (${G.waiting - 1} more after this)` : 'Find three alike!', g.w / 2, ty, 24, W - 40, LOOK.words);
+    // the suitcases
+    const gy = ty + 20;
     L.gapT = 10;
-    L.tile = Math.floor(Math.min((W - 60 - L.gapT * (grid.cols - 1)) / grid.cols, (g.h - gy - 20 - L.gapT * (grid.rows - 1)) / grid.rows));
+    L.tile = Math.floor(Math.min((W - 44 - L.gapT * (grid.cols - 1)) / grid.cols, (g.h - gy - 18 - L.gapT * (grid.rows - 1)) / grid.rows));
     const gw = L.tile * grid.cols + L.gapT * (grid.cols - 1);
+    const gh = L.tile * grid.rows + L.gapT * (grid.rows - 1);
     L.gridX = Math.round((g.w - gw) / 2);
-    L.gridY = gy;
-    if (won) won.age += 1 / 60;
+    L.gridY = Math.round(gy + Math.max(0, (g.h - gy - 18 - gh) / 2));
+    if (won) won.age += dt;
     for (let i = 0; i < grid.cols * grid.rows; i++) {
-      const x = L.gridX + (i % grid.cols) * (L.tile + L.gapT);
-      const y = L.gridY + Math.floor(i / grid.cols) * (L.tile + L.gapT);
+      const cx = L.gridX + (i % grid.cols) * (L.tile + L.gapT) + L.tile / 2;
+      const cy = L.gridY + Math.floor(i / grid.cols) * (L.tile + L.gapT) + L.tile / 2;
       const f = flips.get(i);
+      const fresh = f && f.age === 0;
       let tier = grid.tiles[i];
       let face = tier !== -1 ? 1 : 0;
-      if (f) { f.age += 1 / 60; face = clamp01(f.age / 0.3); tier = f.tier; }
-      // once the grid is won, the rest turn over too (dimmed)
+      if (f) { f.age += dt; face = clamp01(f.age / 0.3); tier = f.tier; }
+      // once the grid is won, the rest open too (dimmed)
       let dim = false;
       if (won && tier === -1) { tier = won.tiles[i]; face = clamp01((won.age - 0.3 - i * 0.03) / 0.25); dim = true; }
-      const sx = Math.abs(Math.cos(face * Math.PI));
-      const showFace = face > 0.5;
+      const match = won && won.tier === tier && !dim;
+      const pop = match && !still ? 1 + 0.06 * Math.sin(t * 9) : 1;
       ctx.save();
-      ctx.translate(x + L.tile / 2, y + L.tile / 2);
-      ctx.scale(Math.max(0.04, sx), 1);
-      if (dim) ctx.globalAlpha = 0.45;
-      if (showFace) {
-        const match = won && won.tier === tier && !dim;
-        panel(ctx, -L.tile / 2, -L.tile / 2, L.tile, L.tile, 14, match ? LOOK.tileMatch : LOOK.tileFace);
-        bag(ctx, 0, 4, L.tile * 0.7, tier);
+      ctx.translate(cx, cy);
+      ctx.scale(Math.max(0.04, Math.abs(Math.cos(face * Math.PI))) * pop, pop);
+      if (face > 0.5) {
+        if (dim) ctx.globalAlpha = 0.45;
+        panel(ctx, -L.tile / 2 + 4, -L.tile / 2 + 4, L.tile - 8, L.tile - 8, 18, match ? LOOK.tileMatch : LOOK.tile);
+        inBox(ctx, BAGS[Math.min(tier, 2)], 0, 0, L.tile * 0.74);
       } else {
-        const hover = Math.sin(t * 3 + i) * 1.5;
-        panel(ctx, -L.tile / 2, -L.tile / 2 + hover, L.tile, L.tile, 14, LOOK.tileBack);
-        ctx.strokeStyle = LOOK.tileLine;
-        ctx.lineWidth = 2;
-        rr(ctx, -L.tile / 2 + 8, -L.tile / 2 + 8, L.tile - 16, L.tile - 16, 10); ctx.stroke();
-        bigText(ctx, '?', 0, 2, L.tile * 0.42, '#fff', LOOK.numEdge);
+        ctx.fillStyle = 'rgba(60,30,10,.22)';
+        ctx.beginPath(); ctx.ellipse(0, L.tile * 0.47, L.tile * 0.4, L.tile * 0.06, 0, 0, TAU); ctx.fill();
+        // now and then one of them shakes
+        const shake = still ? 0 : Math.max(0, Math.sin(t * 1.3 + i * 2.4) - 0.93) * 14 * Math.sin(t * 40);
+        ctx.rotate(shake * 0.06);
+        inBox(ctx, 'suitcase', 0, 0, L.tile);
+        bigText(ctx, '?', 0, L.tile * 0.1, L.tile * 0.42, '#ffe070', '#4a1280');
       }
       ctx.restore();
-      if (f && f.age < 0.02) burst(fx, x + L.tile / 2, y + L.tile / 2, { n: 10, colors: [TIER_COLORS[Math.min(f.tier, 2)][0], '#fff'], speed: 160, size: 4, kind: 'star', gravity: 0, life: 0.5 });
+      if (fresh) burst(fx, cx, cy, { n: 12, colors: [TIER_COLORS[Math.min(f.tier, 2)], '#fff'], speed: 170, size: 5, kind: 'star', gravity: 0, life: 0.5 });
     }
-    if (G.waiting > 1) bigText(ctx, `${G.waiting - 1} more grid${G.waiting > 2 ? 's' : ''} after this one`, g.w / 2, g.h - 10, 12, LOOK.quiet, LOOK.edge);
+  }
+
+  // The carved sign: the event's name, and the time left under it.
+  function drawSign(ctx) {
+    if (!sign || !sign.ok()) return;
+    const b = signBox(SIGN_ART, L.cx, L.signY, L.signW);
+    signPiece(ctx, 'sign', L.cx, L.signY, L.signW);
+    fitText(ctx, v.title, L.cx, b.y + b.h * 0.52, b.h * 0.6, b.w - 10, PAINT.words);
+    if (v.endsAt) clockText(ctx, v.endsAt, L.cx, L.signY + L.signH / 2 + 10, 14);
+  }
+
+  // Move the ride along; say which way it went.
+  function drive(dt) {
+    const G = v.game;
+    moving = 0;
+    if (!started || turn || gridIn >= 0) return;
+    if (wait > 0) { wait -= dt; return; }
+    const end = endOf(scene), start = startOf(scene);
+    const through = (G.grid && G.grid.stage === scene) || scene < G.stage || finished(G); // this road is won
+    let target = through ? end : placeOf(G);
+    if (!through && backTrip) target = start;
+    const prev = shown;
+    if (shown < target) shown = Math.min(target, shown + dt * 2.4);
+    else if (shown > target) shown = Math.max(target, shown - dt * 7);
+    moving = Math.sign(shown - prev);
+    if (moving > 0 && Math.floor(shown + 1e-6) !== Math.floor(prev + 1e-6)) {
+      const p = rideAt();
+      const last = Math.floor(shown + 1e-6) === end;
+      burst(fx, p.x, p.y, { n: last ? 46 : 9, colors: ['#ffe070', '#fff', '#ff9ac0'], speed: last ? 380 : 150, size: last ? 6 : 4, kind: 'star', life: last ? 1.1 : 0.7 });
+      if (last) { words.push({ text: `${place().to.replace('the ', '')}!`.replace(/^./, (c) => c.toUpperCase()), x: L.cx, y: g.h * 0.42, age: 0, size: 36, color: '#fff', stroke: PAINT.dark, life: 1.5 }); wait = 1; }
+    }
+    if (Math.abs(shown - target) > 0.01 || moving || wait > 0) return;
+    if (through) {
+      if (G.grid) { gridIn = 0; return; }           // open the suitcases
+      if (scene < G.stage) { turnTo(scene + 1); return; } // on to the next place
+    } else if (scene > G.stage) { turnTo(G.stage); return; }
+    else if (backTrip) {
+      backTrip = false;
+      g.toast(G.restart === 'start' ? 'A loss: back to the start of the tour.' : 'A loss: this road starts again.', 2400);
+      wait = 0.5;
+      return;
+    }
+    // the trip is over and no suitcases are waiting: moment over
+    if (!told) { told = true; g.showDone(); }
+  }
+  function turnTo(i) {
+    turn = { to: i, age: 0, done: false };
+    const was = scene; scene = i; loadArt(placeNo()); scene = was;
   }
 
   g.draw = (ctx, dt, t) => {
-    const G = v.game;
-    const W = Math.min(g.w, MAX_W);
-    const X = Math.round((g.w - W) / 2);
-    backdrop(ctx, g.w, g.h, LOOK.pageTop, LOOK.pageBottom);
-    // ---- the wagon's trip since the last look ----
-    if (!started) { /* held until the tap: the wagon stays put */ }
-    else if (wait > 0) wait -= dt;
-    else if (backTrip) {
-      // the loss first: back to where the rules sent it
-      target = G.restart === 'start' ? 0 : G.stages.slice(0, G.stage).reduce((a, b) => a + b, 0);
-      if (shown <= target + 0.01) {
-        backTrip = false;
-        g.toast(G.restart === 'start' ? 'A loss: the tour went back to the first town.' : 'A loss: this town starts again.', 2400);
-        wait = 0.5;
+    if (turn) {
+      turn.age += dt;
+      const p = bgs[Math.min(turn.to, PLACES.length - 1)];
+      if (!turn.done && turn.age > 0.45 && (p.ok() || turn.age > 4)) {
+        turn.done = true;
+        turn.age = 0.45;
+        scene = turn.to;
+        shown = startOf(scene);
+        side = 1;
+        puffs.length = 0;
+        placed = false;
+        wait = 0.7;
       }
-    } else target = placeOf(G);
-    const prev = shown;
-    if (shown < target) shown = Math.min(target, shown + dt * 3.2);
-    else if (shown > target) shown = Math.max(target, shown - dt * 9);
-    // a stop reached: a little puff; a town reached: a bigger one
-    const towns = [];
-    G.stages.reduce((a, b) => { towns.push(a + b); return a + b; }, 0);
-    const n = total();
-    const rows = Math.ceil((n + 1) / PER_ROW);
-    const contentH = rows * ROW_H + 212;
-    const top = 60;
-    const viewH = g.h - top;
-    sc.max = Math.max(0, contentH - viewH);
-    const here = pointAt(Math.min(shown, n), W, X, contentH);
-    if (!placed) { placed = true; sc.to(here.y - viewH * 0.55); }
-    if (!started && !asked) {
-      // the ring goes on the wagon (where it stands after the scroll above);
-      // the frame loop keeps drawing while it waits
-      asked = true;
-      g.waitTap(here.x, here.y - 30 - sc.y + top, 'Tap to drive!').then(() => { started = true; });
+      if (turn.done && turn.age > 0.95) turn = null;
     }
-    if (!sc.held && Math.abs(shown - target) > 0.01) sc.to(sc.y + (here.y - viewH * 0.55 - sc.y) * Math.min(1, dt * 3));
+    drive(dt);
+    // the picture follows the ride on short screens
+    const here = rideAt();
+    const aim = sc.y + here.y - g.h * 0.55;
+    if (!placed) { placed = true; sc.to(aim); }
+    if (moving) follow = true;
+    if (sc.held) follow = false; // (dragged: the player is looking around)
+    if (follow) {
+      const y = sc.y;
+      sc.to(y + (aim - y) * Math.min(1, dt * 3));
+      if (!moving && Math.abs(sc.y - y) < 0.05) follow = false;
+    }
     sc.step(dt);
-    if (Math.floor(shown) !== Math.floor(prev) && shown > prev) {
-      const k = Math.floor(shown);
-      const p = point(k, W, X, contentH);
-      const isTown = towns.includes(k);
-      burst(fx, p.x, p.y - sc.y + top, { n: isTown ? 30 : 6, colors: ['#ffe070', '#fff'], speed: isTown ? 300 : 120, size: isTown ? 5 : 3, kind: 'star', life: 0.7 });
-      if (isTown) words.push({ text: `Town ${towns.indexOf(k) + 1}!`, x: p.x, y: p.y - sc.y + top - 50, age: 0, size: 26 });
+    backdrop(ctx);
+    stops(ctx, t);
+    prize(ctx, t);
+    const q = ride(ctx, dt, t);
+    if (gridIn < 0) card(ctx);
+    if (!started && !asked) {
+      asked = true;
+      const s = sizeAt(q.k, 'ride') * L.pw;
+      g.waitTap(q.x, q.y - s * 0.35, 'Tap to drive!').then(() => { started = true; wait = 0.15; });
     }
-
-    // ---- the header: stage strip ----
-    G.stages.forEach((s, i) => {
-      const x = X + W / 2 + (i - (G.stages.length - 1) / 2) * 104;
-      const cur = i === G.stage && G.cleared < G.stages.length;
-      const done = i < G.cleared;
-      panel(ctx, x - 44, 8, 88, 40, 14, done ? LOOK.chipDone : cur ? LOOK.chipNow : LOOK.chipLater);
-      bigText(ctx, G.mode === 'plain' ? 'The run' : `Stage ${i + 1}`, x, 21, 14);
-      bigText(ctx, done ? '✓ cleared' : `${s} in a row`, x, 38, 11, '#fff', LOOK.numEdge);
-    });
-    if (v.endsAt) clockText(ctx, v.endsAt, X + W - 12, top + 14, 12, 'right');
-
-    // ---- the road ----
-    ctx.save();
-    ctx.beginPath(); ctx.rect(0, top, g.w, viewH); ctx.clip();
-    ctx.translate(0, top - sc.y);
-    ctx.strokeStyle = LOOK.road;
-    ctx.lineWidth = 18;
-    ctx.lineJoin = 'round';
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    for (let k = 0; k <= n; k++) { const p = point(k, W, X, contentH); if (k === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); }
-    ctx.stroke();
-    ctx.strokeStyle = LOOK.roadDash;
-    ctx.lineWidth = 2;
-    ctx.setLineDash([8, 10]);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    // the start gate
-    const p0 = point(0, W, X, contentH);
-    ribbon(ctx, 'Start', Math.max(p0.x, X + 62), p0.y + 30, 70, 22, ['#3a8bff', '#1a4aa0']); // (kept clear of the screen's edge)
-    for (let k = 1; k <= n; k++) {
-      const p = point(k, W, X, contentH);
-      const ti = towns.indexOf(k);
-      if (ti >= 0) {
-        const cleared = ti < G.cleared;
-        town(ctx, p.x, p.y - 8, 52, ti === G.stage && !cleared, cleared);
-        if (G.mode === 'plain') {
-          chest(ctx, p.x + 40, p.y - 6, 32, cleared ? 1 : 0, ['#ffcf3a', '#a05a00']);
-          if (G.reward) drawReward(ctx, G.reward, p.x, p.y + 38, 13, 'center', 2);
-        } else {
-          bag(ctx, p.x + 38, p.y - 4, 28, Math.min(ti, 2));
-          bigText(ctx, cleared ? 'grid won' : 'prize grid', p.x, p.y + 34, 12, cleared ? LOOK.good : LOOK.num, LOOK.edge);
-        }
-      } else {
-        const passed = k <= Math.floor(shown + 1e-6);
-        ctx.fillStyle = passed ? LOOK.stopPassed : LOOK.stopLater;
-        ctx.strokeStyle = passed ? LOOK.stopPassedEdge : LOOK.stopLaterEdge;
-        ctx.lineWidth = 2.5;
-        ctx.beginPath(); ctx.arc(p.x, p.y, 10, 0, TAU); ctx.fill(); ctx.stroke();
-      }
-    }
-    const w = pointAt(Math.min(shown, n), W, X, contentH);
-    wagon(ctx, w.x, w.y - 14, 44, youFace(G.avatar), t, Math.abs(shown - target) > 0.01 ? 1 : 0);
-    ctx.restore();
-
-    // ---- your line ----
-    const need = G.stages[G.stage];
-    let line;
-    if (G.cleared >= G.stages.length) line = G.grid ? 'Tour complete! Reveal your prizes.' : 'Tour complete!';
-    else line = `${G.have}/${need} in a row · ${need - G.have} to ${G.mode === 'plain' ? 'the prize' : `town ${G.stage + 1}`}`;
-    panel(ctx, X + 30, g.h - 44, W - 60, 34, 14, LOOK.card);
-    bigText(ctx, line, X + W / 2, g.h - 26, 15, LOOK.num, LOOK.edge);
-
-    // the grid comes up once the wagon has arrived
-    if (G.grid && gridIn < 0 && wait <= 0 && !backTrip && Math.abs(shown - target) < 0.01) {
-      gridIn = 0;
-      words.push({ text: 'Prize grid!', x: g.w / 2, y: g.h * 0.4, age: 0, size: 34, life: 1.2 });
-    }
-    if (!G.grid) gridIn = -1;
-    // the trip is over and no grid is waiting to be turned: moment over
-    // (with a grid, it waits until the last grid's prize card is closed)
-    if (!told && started && wait <= 0 && !backTrip && Math.abs(shown - target) < 0.01 && !G.grid) { told = true; g.showDone(); }
-    if (G.grid && gridIn >= 0) {
+    if (v.game.grid && gridIn >= 0) {
       gridIn += dt;
-      const k = ease.outBack(clamp01(gridIn / 0.35));
+      ctx.globalAlpha = clamp01(gridIn / 0.25);
+      ctx.fillStyle = LOOK.veil;
+      ctx.fillRect(0, 0, g.w, g.h);
+      const k = still ? 1 : 0.6 + 0.4 * ease.outBack(clamp01(gridIn / 0.35));
       ctx.save();
-      ctx.translate(g.w / 2, g.h / 2);
-      ctx.scale(0.6 + 0.4 * k, 0.6 + 0.4 * k);
-      ctx.translate(-g.w / 2, -g.h / 2);
-      ctx.globalAlpha = clamp01(gridIn / 0.2);
-      drawGrid(ctx, t);
+      ctx.translate(g.w / 2, g.h / 2); ctx.scale(k, k); ctx.translate(-g.w / 2, -g.h / 2);
+      if (has()) drawGrid(ctx, dt, t);
       ctx.restore();
+      ctx.globalAlpha = 1;
     }
+    if (turn) { // a soft cream curtain between two places
+      ctx.fillStyle = PAINT.cream;
+      ctx.globalAlpha = turn.done ? clamp01((0.95 - turn.age) / 0.5) : clamp01(turn.age / 0.4);
+      ctx.fillRect(0, 0, g.w, g.h);
+      ctx.globalAlpha = 1;
+    }
+    drawSign(ctx);
     sparks(ctx, fx, dt);
     floaters(ctx, words, dt);
   };

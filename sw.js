@@ -4,7 +4,7 @@
 // To publish an update:
 //   1. run `node tools/update-sw-list.js` (rewrites the list below)
 //   2. raise the version number in CACHE (v1 -> v2 -> ...)
-const CACHE = 'places-please-v91';
+const CACHE = 'places-please-v92';
 // The theaters behind the levels and the painted card sets are kept as they are first seen, not all at
 // the start, and stay through updates. Raise the number if a picture changes.
 const THEATERS = 'pp-theaters-2';
@@ -58,6 +58,11 @@ const FILES = [
   './art/longrun-mountain.webp',
   './art/longrun-stadium.webp',
   './art/longrun.js',
+  './art/longtour-bg-coast.webp',
+  './art/longtour-bg-railway.webp',
+  './art/longtour-bg-village.webp',
+  './art/longtour.js',
+  './art/longtour.webp',
   './art/pairs-mirror.webp',
   './art/pairs-trunk.webp',
   './art/pairs-wardrobe.webp',
@@ -91,6 +96,14 @@ const FILES = [
   './art/shop.js',
   './art/shop.webp',
   './art/tabs.webp',
+  './art/tournament-bg-castle.webp',
+  './art/tournament-bg-stadium.webp',
+  './art/tournament-bg-theater.webp',
+  './art/tournament-castle.webp',
+  './art/tournament-cup.webp',
+  './art/tournament-stadium.webp',
+  './art/tournament-theater.webp',
+  './art/tournament.js',
   './art/tower-fair.webp',
   './art/tower-tent.webp',
   './art/tower-theater.webp',
