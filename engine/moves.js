@@ -6,7 +6,7 @@
 // When the board has no legal move, reshuffle() rearranges the pieces so
 // the player is never stuck.
 
-import { get, set, piece, isPiece, isPower, isDrop, isEmpty } from './board.js';
+import { get, set, piece, isPiece, isPower, isDrop, isEmpty, isLoose } from './board.js';
 import { findGroups } from './matches.js';
 
 // Tuning numbers for reshuffle (kept here, at the top, so they are easy to find).
@@ -18,8 +18,10 @@ const MIN_REBUILD_COLORS = 4; // the rebuild uses at least this many colors
 // Can this cell be swapped? Pieces, power-ups and things that fall (sandbags,
 // doves, tortoises) can. Holes and obstacles (blocks) never can; an empty square
 // can only be moved into.
+// Things that can be swapped but never make a match themselves.
+const cannotMatch = (cell) => isDrop(cell) || isLoose(cell);
 function swappable(cell) {
-  return isPiece(cell) || isPower(cell) || isDrop(cell);
+  return isPiece(cell) || isPower(cell) || isDrop(cell) || isLoose(cell);
 }
 
 // Would swapping cells a and b make a match that includes a or b?
@@ -55,7 +57,8 @@ function scanMoves(board, firstOnly) {
         let legal;
         if (isPower(ca) || isPower(cb)) legal = true; // power-up swaps always count
         else if (isEmpty(ca) || isEmpty(cb)) legal = (!firstOnly && a.y === b.y) || swapMakesGroup(board, a, b);
-        else if (isDrop(ca) && isDrop(cb)) legal = false;
+        else if (cannotMatch(ca) && cannotMatch(cb)) legal = false;
+        else if ((isLoose(ca) && isEmpty(cb)) || (isLoose(cb) && isEmpty(ca))) legal = false; // an obstacle is not pushed into a gap
         else if (ca.color === cb.color) legal = false; // swapping twins changes nothing
         else legal = swapMakesGroup(board, a, b);
         if (legal) {

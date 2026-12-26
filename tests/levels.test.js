@@ -548,6 +548,7 @@ test('every block a match breaks can be reached, and big blocks have room (level
   const bad = [];
   for (let n = 1; n <= 1200; n++) {
     const L = generate(n); // the real levels, batch 2 and twists included
+    if (L.loose) continue; // (v96) loose pieces fall and can be moved: the rule is for fixed ones
     const holes = new Set(L.holes.map((h) => h.x + ',' + h.y));
     const board = { cols: L.cols, rows: L.rows, isHole: (x, y) => holes.has(x + ',' + y), blocks: L.blocks };
     if (!blocksAreReachable(board, cellsOf, isHard, ob.bigBlockMinFedSides)) bad.push(n);

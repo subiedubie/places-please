@@ -4,7 +4,7 @@
 // To publish an update:
 //   1. run `node tools/update-sw-list.js` (rewrites the list below)
 //   2. raise the version number in CACHE (v1 -> v2 -> ...)
-const CACHE = 'places-please-v96';
+const CACHE = 'places-please-v97';
 // The theaters behind the levels and the painted card sets are kept as they are first seen, not all at
 // the start, and stay through updates. Raise the number if a picture changes.
 const THEATERS = 'pp-theaters-2';
@@ -100,6 +100,8 @@ const FILES = [
   './art/shop-front.webp',
   './art/shop.js',
   './art/shop.webp',
+  './art/states.js',
+  './art/states.webp',
   './art/tabs.webp',
   './art/tournament-bg-castle.webp',
   './art/tournament-bg-stadium.webp',

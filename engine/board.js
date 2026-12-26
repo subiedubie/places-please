@@ -10,7 +10,8 @@
 //                                      hp = hits still needed. color only for a
 //                                      paint can; inside only for a padlock.
 //                                      Never falls, never matches, cannot be
-//                                      swapped or tapped.
+//                                      swapped or tapped (unless loose: true,
+//                                      see isLoose below).
 //   { t: 'part', ax, ay }              one of the other cells of a block bigger
 //                                      than one cell; (ax, ay) is the block's
 //                                      real cell (its top-left). Fixed like a block.
@@ -217,9 +218,17 @@ export function isDrop(cell) {
   return cell !== null && cell.t === 'drop';
 }
 
-// Things that fall: pieces, power-ups and the dropper.
+// (v96) A LOOSE obstacle: a one-cell block that falls like a piece and can be
+// swapped with a gem (when the gem then makes a match). It still never
+// matches and takes hits like any block. A level marks its loose kinds in
+// level.loose (engine/game.js sets cell.loose).
+export function isLoose(cell) {
+  return cell !== null && cell.t === 'block' && cell.loose === true;
+}
+
+// Things that fall: pieces, power-ups, the dropper and loose obstacles.
 export function isMovable(cell) {
-  return cell !== null && (cell.t === 'piece' || cell.t === 'power' || cell.t === 'drop');
+  return cell !== null && (cell.t === 'piece' || cell.t === 'power' || cell.t === 'drop' || isLoose(cell));
 }
 
 // One of the extra cells of a block bigger than one cell.
@@ -229,7 +238,7 @@ export function isPart(cell) {
 
 // Things that never move and stop falling pieces: blocks and their parts.
 export function isFixed(cell) {
-  return isBlock(cell) || isPart(cell);
+  return (isBlock(cell) && !isLoose(cell)) || isPart(cell);
 }
 
 // The block that owns the cell at (x, y): the cell itself for a block, the

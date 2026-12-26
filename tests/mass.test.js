@@ -8,9 +8,10 @@ import { newGame } from '../engine/game.js';
 import { hasLegalMove } from '../engine/moves.js';
 
 const trial = [];
-for (let n = TRIAL.from; n <= TRIAL.to; n++) if (n % 10 !== 0) trial.push(n);
+for (const t of TRIAL.sets) for (let n = t.from; n <= t.to; n++) if (n % 10 !== 0) trial.push(n);
+const FROM = Math.min(...TRIAL.sets.map((t) => t.from)), TO = Math.max(...TRIAL.sets.map((t) => t.to));
 
-test('every trial board is one mass, all of it goals, nothing picky', () => {
+test('every trial board is one mass and all of it goals', () => {
   for (const n of trial) {
     const L = generateLevel(n);
     assert.ok(L.trial, `level ${n} is not a trial board`);
@@ -20,7 +21,9 @@ test('every trial board is one mass, all of it goals, nothing picky', () => {
     for (const b of L.blocks) have[b.kind] = (have[b.kind] || 0) + 1;
     assert.deepEqual(have, need, `level ${n}`);
     assert.ok(L.targets.every((t) => t.color === undefined), `level ${n} asks for a color`);
-    assert.ok(L.blocks.every((b) => ['crate', 'hatbox', 'trunk'].includes(b.kind)));
+    assert.ok(L.blocks.every((b) => ['crate', 'hatbox', 'trunk', 'strongbox', 'cashbox'].includes(b.kind)));
+    assert.ok(L.targets.length <= 3, `level ${n} has more than three goals`);
+    if (L.loose) { assert.equal(L.colors, 4); assert.ok(L.blocks.filter((b) => b.kind === 'cashbox' || b.kind === 'strongbox').length <= 6); }
     // one connected mass
     const at = new Set(L.blocks.map((b) => `${b.x},${b.y}`));
     const seen = new Set([[...at][0]]); const stack = [[...at][0]];
@@ -28,7 +31,7 @@ test('every trial board is one mass, all of it goals, nothing picky', () => {
     assert.equal(seen.size, at.size, `level ${n} is in pieces`);
     // the top two rows are open, no gem cell is cut off, and the board can be played
     assert.ok(L.blocks.every((b) => b.y >= 2));
-    assert.equal(sealedCells(L), 0, `level ${n} has cut-off cells`);
+    if (!L.loose) assert.equal(sealedCells(L), 0, `level ${n} has cut-off cells`);
     assert.ok(hasLegalMove(newGame(L, n).board), `level ${n} starts with no move`);
     assert.ok(L.moves >= TRIAL.least && L.moves <= 40, `level ${n}: ${L.moves} moves`);
     assert.ok(TRIAL.moves[n], `level ${n} has no measured moves`);
@@ -36,7 +39,11 @@ test('every trial board is one mass, all of it goals, nothing picky', () => {
 });
 
 test('Benefit Nights and levels outside the trial are untouched', () => {
-  assert.equal(generateLevel(TRIAL.from - 1).trial, undefined);
-  assert.equal(generateLevel(TRIAL.to + 1).trial, undefined);
-  for (let n = TRIAL.from; n <= TRIAL.to; n += 10) if (n % 10 === 0) assert.ok(generateLevel(n).bonus);
+  assert.equal(generateLevel(FROM - 1).trial, undefined);
+  assert.equal(generateLevel(TO + 1).trial, undefined);
+  for (let n = FROM; n <= TO; n += 10) if (n % 10 === 0) assert.ok(generateLevel(n).bonus);
+});
+
+test('set B is 50 boards', () => {
+  assert.equal(trial.filter((n) => generateLevel(n).loose).length, 50);
 });

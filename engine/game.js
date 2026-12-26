@@ -6,7 +6,7 @@
 
 import {
   createBoard, get, set, piece, cloneBoard, adjacent,
-  isPiece, isEmpty, isPower, isBlock, isDrop, isPart, isPainted, EMPTY, POWER_KINDS, block, drop,
+  isPiece, isEmpty, isPower, isBlock, isDrop, isPart, isLoose, isPainted, EMPTY, POWER_KINDS, block, drop,
   placeBlock, setFloor, floorAt, liftFloor, obstacleDef, anchorOf,
 } from './board.js';
 import { OBSTACLES2, DROPPERS } from '../config/obstacles.js';
@@ -79,6 +79,8 @@ function placeObstacles(board, level, rng) {
     }
     // placeBlock also lays the 'part' cells of a block bigger than one cell.
     placeBlock(board, b.x, b.y, b.kind, extra);
+    // (v96) A level's loose kinds fall and can be swapped (one-cell blocks only).
+    if (level.loose && level.loose.includes(b.kind)) { const c = get(board, b.x, b.y); if (c && c.t === 'block' && !c.w && !c.h) c.loose = true; }
   }
   for (const d of level.drops || []) {
     if (get(board, d.x, d.y) === null) continue;
@@ -393,9 +395,11 @@ export function applyMove(game, action) {
     const ca = get(board, a.x, a.y), cb = get(board, b.x, b.y);
     // Pieces, power-ups and things that fall can be swapped with each other or
     // moved into an empty square (v91): not holes or obstacles.
-    const loose = (c) => isPiece(c) || isPower(c) || isDrop(c);
+    const loose = (c) => isPiece(c) || isPower(c) || isDrop(c) || isLoose(c);
+    const dull = (c) => isDrop(c) || isLoose(c); // can be swapped, never matches
     const filling = isEmpty(ca) !== isEmpty(cb) && (loose(ca) || loose(cb));
-    if (!filling && (!loose(ca) || !loose(cb) || (isDrop(ca) && isDrop(cb)))) return null;
+    if (!filling && (!loose(ca) || !loose(cb) || (dull(ca) && dull(cb)))) return null;
+    if (filling && (isLoose(ca) || isLoose(cb))) return null; // (v96) an obstacle is not pushed into a gap
 
     if (isPower(ca) && isPower(cb)) {
       // Two power-ups together: the bigger combined effect, centred on b.

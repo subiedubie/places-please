@@ -58,6 +58,34 @@ function startRun(board, opts) {
   };
 }
 
+// (v96) The Magic Ball takes every gem of a color off the board, and each
+// gem it takes counts as a match for the obstacles beside it: one hit per
+// obstacle, and only on those an ordinary match can hit right now.
+function clearColor(run, color, cause) {
+  const { board } = run;
+  const cells = colorCells(board, color);
+  clearArea(run, cells, cause);
+  const done = new Set();
+  const hits = [];
+  for (const c of cells) {
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const x = c.x + dx, y = c.y + dy;
+      if (!inBounds(board, x, y)) continue;
+      const cell = get(board, x, y);
+      if (!isBlock(cell) && !isPart(cell)) continue;
+      const at = anchorOf(board, x, y);
+      if (!at) continue;
+      const key = keyOf(at.x, at.y);
+      if (done.has(key) || run.hitNow.has(key)) continue;
+      done.add(key);
+      const got = hitBlockEvents(board, at.x, at.y, 'match', color, run.opts.rng, [{ x, y }]);
+      hits.push(...got);
+      if (got.length > 0 && got[0].special) run.queue.push({ ...got[0].special, special: true });
+    }
+  }
+  if (hits.length > 0) { run.events.push(...hits); pushFrame(run); }
+}
+
 // Add a snapshot of the board to the event list.
 function pushFrame(run) {
   run.events.push({ type: 'frame', board: cloneBoard(run.board) });
@@ -333,12 +361,12 @@ function runPower(run, item) {
     // with if the caller gave one, otherwise the most common color.
     clearArea(run, [{ x, y }], kind);
     const color = item.swapColor ?? helpfulColor(run);
-    if (color !== undefined) clearArea(run, colorCells(board, color), kind);
+    if (color !== undefined) clearColor(run, color, kind);
     // SUPER Magic Ball (earned by a 10-win streak): double effect, so it also
     // clears the most common color that is left.
     if (run.opts.superPrism) {
       const second = helpfulColor(run);
-      if (second !== undefined) clearArea(run, colorCells(board, second), kind);
+      if (second !== undefined) clearColor(run, second, kind);
     }
   }
   // (Several spikes or rockets fly at the same time.)

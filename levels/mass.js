@@ -6,8 +6,12 @@ import { makeRng } from '../engine/rng.js';
 import { fedCells } from './reach.js';
 
 const COLS = 9, ROWS = 10;
-const HITS = { crate: 1, hatbox: 2, trunk: 3 };
-const MAX_HITS = 64; // more than this and the level drags (about 24 moves)
+// How much work each kind is (a hit that must be a power-up counts for more).
+const HITS = { crate: 1, hatbox: 2, trunk: 3, strongbox: 3, cashbox: 3 };
+// More hits than this and the level drags (about 24 moves). Set B takes far
+// more: with four colors and loose pieces every move does much more.
+const MAX_HITS = { A: 64, B: 125 };
+const MIN_HITS = { A: 0, B: 108 }; // fewer than this and set B is over in a few moves
 
 // ---- The shapes: (x, y) -> is this cell part of the mass? Rows 0-1 stay open.
 const mid = (COLS - 1) / 2;
@@ -22,6 +26,10 @@ const SHAPES = {
   floor5: (x, y) => y >= 5,                                                // the lower half
   floor6: (x, y) => y >= 4,
   mound: (x, y) => y >= 3 + Math.round(Math.abs(x - mid) * 0.9),           // a hill in the middle
+  // (set B: loose pieces can rest on gems, so a mass need not stand on the floor)
+  band: (x, y) => y >= 3 && y <= 6,                                        // a belt across the middle, gems above and below
+  thickband: (x, y) => y >= 3 && y <= 7,
+  arch: (x, y) => y >= 3 && y <= 7 && !(Math.abs(x - mid) <= 1 && y >= 6), // a belt with a doorway
 };
 
 // ---- Which kind stands where. depth = steps from the nearest open cell.
@@ -35,7 +43,26 @@ const KINDS = {
   sides: (x) => (Math.abs(x - mid) >= 3 ? 'hatbox' : 'crate'),
 };
 
-// The 30 trial boards, in order: [shape, kinds, mirrored].
+// SET B (v96): the same idea with LOOSE pieces (they fall and can be swapped
+// with a gem), four gem colors, and on some boards a few pieces that need a
+// power-up: strongboxes (a power-up, then any match) and cash boxes (a
+// power-up). Those stand on the open side of the mass, where a power-up made
+// among the gems can reach them. [shape, kinds, which power pieces]
+const PLAN_B = [
+  ['pyramid', 'thinshell', ''], ['band', 'rows', ''], ['well', 'shell', 'strong'], ['hill', 'core', ''], ['towers', 'thinshell', 'cash'],
+  ['thickband', 'shell', ''], ['mound', 'rows', 'strong'], ['steps', 'thinshell', ''], ['arch', 'core', 'cash'], ['bigblock', 'shell', ''],
+  ['floor5', 'thinshell', 'strong'], ['pillar', 'shell', ''], ['band', 'core', 'cash'], ['pyramid', 'rows', 'strong'], ['well', 'thinshell', ''],
+  ['arch', 'shell', ''], ['towers', 'core', 'strong'], ['mound', 'thinshell', 'cash'], ['thickband', 'rows', ''], ['hill', 'shell', 'both'],
+  ['steps', 'core', ''], ['floor6', 'thinshell', 'cash'], ['band', 'shell', 'strong'], ['bigblock', 'rows', ''], ['pyramid', 'core', 'both'],
+  ['well', 'rows', ''], ['arch', 'thinshell', 'strong'], ['pillar', 'core', 'cash'], ['towers', 'shell', ''], ['thickband', 'core', 'both'],
+  ['mound', 'shell', ''], ['floor5', 'core', 'cash'], ['hill', 'rows', 'strong'], ['band', 'thinshell', ''], ['steps', 'shell', 'both'],
+  ['bigblock', 'thinshell', 'cash'], ['pyramid', 'shell', ''], ['arch', 'rows', 'both'], ['well', 'core', 'strong'], ['thickband', 'thinshell', ''],
+  ['towers', 'rows', 'cash'], ['hill', 'thinshell', ''], ['mound', 'core', 'both'], ['floor6', 'shell', 'strong'], ['band', 'sides', ''],
+  ['pillar', 'rows', 'both'], ['steps', 'rows', 'cash'], ['bigblock', 'core', 'strong'], ['arch', 'sides', ''], ['pyramid', 'sides', 'both'],
+];
+export const LOOSE_KINDS = ['crate', 'hatbox', 'trunk', 'strongbox', 'cashbox'];
+
+// The 30 trial boards of set A, in order: [shape, kinds].
 const PLAN = [
   ['pillar', 'one'], ['pyramid', 'shell'], ['well', 'core'], ['hill', 'thinshell'], ['towers', 'rows'],
   ['mound', 'shell'], ['floor5', 'rows'], ['steps', 'thinshell'], ['bigblock', 'shell'], ['pillar', 'shell'],
@@ -45,8 +72,9 @@ const PLAN = [
   ['steps', 'shell'], ['floor6', 'rows'], ['bigblock', 'core'], ['pyramid', 'thinshell'], ['well', 'rows'],
 ];
 
-export function massLevel(n, tier, index) {
-  const [shapeName, kindName] = PLAN[((index % PLAN.length) + PLAN.length) % PLAN.length];
+export function massLevel(n, tier, index, set = 'A') {
+  const plan = set === 'B' ? PLAN_B : PLAN;
+  const [shapeName, kindName, powerName = ''] = plan[((index % plan.length) + plan.length) % plan.length];
   const flip = makeRng(n).fork('mass').int(2) === 1;
   const shape = SHAPES[shapeName];
   const inMass = (x, y) => x >= 0 && x < COLS && y >= 0 && y < ROWS && shape(flip ? COLS - 1 - x : x, y);
@@ -71,21 +99,41 @@ export function massLevel(n, tier, index) {
     const [x, y] = k.split(',').map(Number);
     blocks.push({ x, y, kind: KINDS[kindName](flip ? COLS - 1 - x : x, y, depth.get(k), box) });
   }
+  // The pieces that need a power-up: on the open (upper) side of the mass,
+  // spread across it, so a power-up made among the gems can get to them.
+  if (powerName) {
+    const top = blocks.filter((b) => depth.get(`${b.x},${b.y}`) === 1 && !inMass(b.x, b.y - 1)).sort((p, q) => p.x - q.x || p.y - q.y);
+    const kinds = powerName === 'both' ? ['strongbox', 'cashbox'] : [powerName === 'cash' ? 'cashbox' : 'strongbox'];
+    const want = Math.min(powerName === 'both' ? 6 : 5, top.length);
+    for (let i = 0; i < want; i++) top[Math.floor(((i + 0.5) * top.length) / want)].kind = kinds[i % kinds.length];
+    // No more than three kinds of goal on a board.
+    const have = () => [...new Set(blocks.map((b) => b.kind))];
+    for (const [from, to] of [['trunk', 'hatbox'], ['hatbox', 'crate']]) if (have().length > 3) blocks.forEach((b) => { if (b.kind === from) b.kind = to; });
+  }
   // Too many hits: blockers get easier one at a time, the hardest kind first
   // and the ones nearest the open side first, so the core stays the tough part.
   const hits = () => blocks.reduce((s, b) => s + HITS[b.kind], 0);
   const order = blocks.map((b) => ({ b, d: depth.get(`${b.x},${b.y}`) })).sort((p, q) => p.d - q.d || p.b.y - q.b.y || p.b.x - q.b.x);
   for (const [from, to] of [['trunk', 'hatbox'], ['hatbox', 'crate']]) {
-    for (const { b } of order) { if (hits() <= MAX_HITS) break; if (b.kind === from) b.kind = to; }
+    for (const { b } of order) { if (hits() <= MAX_HITS[set]) break; if (b.kind === from) b.kind = to; }
+  }
+  // Too few: blockers get tougher one at a time, the deepest first.
+  for (const [from, to] of [['crate', 'hatbox'], ['hatbox', 'trunk']]) {
+    for (const { b } of [...order].reverse()) { if (hits() >= MIN_HITS[set]) break; if (b.kind === from) b.kind = to; }
+  }
+  if (set === 'B') { // (still no more than three kinds of goal)
+    const kinds = () => [...new Set(blocks.map((b) => b.kind))];
+    for (const [from, to] of [['crate', 'hatbox'], ['hatbox', 'trunk']]) if (kinds().length > 3) blocks.forEach((b) => { if (b.kind === from) b.kind = to; });
   }
   blocks.sort((a, b) => a.y - b.y || a.x - b.x);
 
   const counts = {};
   for (const b of blocks) counts[b.kind] = (counts[b.kind] || 0) + 1;
-  const targets = ['crate', 'hatbox', 'trunk'].filter((k) => counts[k]).map((k) => ({ block: k, need: counts[k] }));
+  const targets = ['crate', 'hatbox', 'trunk', 'strongbox', 'cashbox'].filter((k) => counts[k]).map((k) => ({ block: k, need: counts[k] }));
   return {
-    n, tier, cols: COLS, rows: ROWS, holes: [], colors: 5, moves: Math.round(8 + hits() * 0.3),
-    targets, blocks, drops: [], floor: [], bonus: false, trial: `${shapeName}/${kindName}`,
+    n, tier, cols: COLS, rows: ROWS, holes: [], colors: set === 'B' ? 4 : 5, moves: Math.round(8 + hits() * 0.3),
+    targets, blocks, drops: [], floor: [], bonus: false, trial: `${set}:${shapeName}/${kindName}${powerName ? '+' + powerName : ''}`,
+    ...(set === 'B' ? { loose: LOOSE_KINDS } : {}),
   };
 }
 

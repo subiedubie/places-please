@@ -592,8 +592,10 @@ function movesFor(tier, blocks, drops, floor, targets, curve) {
 // no twists unless options.twists is true).
 export function generateLevel(n, curve = CURVE, options = {}) {
   // (v95) The trial boards: one solid mass, everything counts (config/trial.js).
-  if (TRIAL.on && curve === CURVE && !options.ready && !options.noSets && !options.noTrial && n >= TRIAL.from && n <= TRIAL.to && n % 10 !== 0) {
-    const L = massLevel(n, tierFor(n, curve), n - TRIAL.from);
+  const trial = TRIAL.on && curve === CURVE && !options.ready && !options.noSets && !options.noTrial && n % 10 !== 0
+    ? TRIAL.sets.find((t) => n >= t.from && n <= t.to) : null;
+  if (trial) {
+    const L = massLevel(n, tierFor(n, curve), n - trial.from, trial.set);
     return !options.untuned && TRIAL.moves[n] ? { ...L, moves: TRIAL.moves[n] } : L;
   }
   // A set piece has the level to itself (not on one that introduces something).

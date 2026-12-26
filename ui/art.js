@@ -2,19 +2,32 @@
 // Until they have loaded, or if one is missing, render.js draws its own
 // simpler shapes instead.
 import { FRAMES } from '../art/atlas.js';
+import { STATE_FRAMES } from '../art/states.js';
 import { GEM_SETS } from '../art/gemsets.js';
 import { POWER_SETS } from '../art/powersets.js';
 
 let sheet = null;
 
+// (v96) The "hit already" pictures in another colour (tools/art/states.py):
+// yellow = one ordinary match left, orange = two. Used when loaded.
+let stateSheet = null;
+
 export function loadArt() {
-  return new Promise((done) => {
+  const states = new Promise((done) => {
+    if (typeof Image === 'undefined') { done(false); return; }
+    const img = new Image();
+    img.onload = () => { stateSheet = img; done(true); };
+    img.onerror = () => done(false);
+    img.src = new URL('../art/states.webp', import.meta.url).href;
+  });
+  const main = new Promise((done) => {
     if (typeof Image === 'undefined') { done(false); return; }
     const img = new Image();
     img.onload = () => { sheet = img; done(true); };
     img.onerror = () => done(false);
     img.src = new URL('../art/atlas.webp', import.meta.url).href;
   });
+  return Promise.all([main, states]).then(([ok]) => ok);
 }
 
 // ---- THE GEM SETS (v61, on trial): five other looks for the gems, switched
@@ -91,9 +104,10 @@ export const hasArt = (name) => Boolean(sheet && FRAMES[name]);
 export function drawArt(ctx, name, cx, cy, w, h, look) {
   if (drawPowerArt(ctx, name, cx, cy, w, h, look)) return true; // the power-ups and boosters
   if (!hasArt(name)) return false;
-  const [x, y, fw, fh] = FRAMES[name];
+  const state = stateSheet && STATE_FRAMES[name];
+  const [x, y, fw, fh] = state || FRAMES[name];
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(sheet, x, y, fw, fh, cx - w / 2, cy - h / 2, w, h);
+  ctx.drawImage(state ? stateSheet : sheet, x, y, fw, fh, cx - w / 2, cy - h / 2, w, h);
   return true;
 }

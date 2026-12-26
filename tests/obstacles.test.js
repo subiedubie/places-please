@@ -165,11 +165,12 @@ test('a chained power-up hits the same block again', () => {
   assert.ok(isEmpty(get(board, 0, 0)));
 });
 
-test('a Magic Ball color clear hits no blocks', () => {
-  const board = boardFrom(['P0c', '0c0', 'c00']);
+test('(v96) a Magic Ball color clear counts as a match for the blocks beside the gems it takes', () => {
+  // (before v96 it hit no blocks; the owner asked for this on 25 Dec. 2026)
+  const board = boardFrom(['P0c', '0c0', 'c0b']);
   const ev = fire(board, { x: 0, y: 0 }, { swapColor: 0 });
-  assert.equal(events(ev, 'block').length, 0);
-  assert.equal(board.cells.filter(isBlock).length, 3);
+  assert.equal(events(ev, 'block').length, 3, 'each crate is hit once');
+  assert.equal(board.cells.filter(isBlock).length, 1, 'the cash box needs a power-up: it stays');
   assert.equal(board.cells.filter(isPiece).length, 0);
 });
 
