@@ -272,7 +272,7 @@ export function createScreens(theme) {
   }
 
   // ---- Before a level: what it asks for, and the boosters to start with ----
-  // (v100) A full-screen scene (ui/start.js). What a Medium or Hard win pays is
+  // (v101) A full-screen scene (ui/start.js). What a Medium or Hard win pays is
   // not listed since v38 (it took space); the Medium/Hard tag stays.
   let start = null; // the scene on screen
   function prelevel(level, save) {

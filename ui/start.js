@@ -1,4 +1,4 @@
-// THE LEVEL START SCREEN (v100): three painted scenes take turns by level. The
+// THE LEVEL START SCREEN (v101): three painted scenes take turns by level. The
 // owl holds up what the level asks for, or it is in the trunk's lid, or on the
 // beavers' banner; the power-ups to start with lie in trays, in the trunk, or
 // on pedestals; the win streak's gifts are on a strip over Play. The animals

@@ -1,7 +1,7 @@
 // DAILY MISSIONS (Call Sheet). Each of its seven days unlocks three missions
 // drawn from the pool in config/events.js. A finished mission is one scroll;
 // scroll totals at five points in the week pay a reward. Missed days stay
-// open until the week ends. (v100) The days are counted from the day it
+// open until the week ends. (v101) The days are counted from the day it
 // starts, which under the rotation can be any day of the week.
 // Saved: inst.data = { days: { '0'..'6': [{ pick, have, done }] }, scrolls, paid }
 //   pick = position of the mission in the config pool; paid = track rewards paid

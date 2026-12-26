@@ -1,4 +1,4 @@
-/* BEFORE A LEVEL (v100): a scene that fills the screen (ui/start.js). The
+/* BEFORE A LEVEL (v101): a scene that fills the screen (ui/start.js). The
    goals are on the board, the power-ups to start with in the trays, the
    trunk or on the pedestals, the streak's gifts on a strip over Play. */
 .pre-screen { --gold: #f0b93a; --edge: #a86f12; --ink: #6d0a24; padding: 0; background: #f3d9c0; overflow: hidden; }

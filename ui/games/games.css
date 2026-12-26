@@ -245,7 +245,7 @@
 .mg-painted .mg-prize-ok::before, .mg-painted .mg-prize-ok::after { content: none; }
 @media (prefers-reduced-motion: reduce) { .mg-painted .mg-prize { animation: none; } }
 
-/* ==== v100: The Season's cards (ui/games/pass.js): the gold row, a step's prizes. */
+/* ==== v101: The Season's cards (ui/games/pass.js): the gold row, a step's prizes. */
 .mg-painted .season-card { width: min(330px, 86vw); box-sizing: border-box; }
 .season-perks { margin: 0; padding: 0; list-style: none; text-align: left; font: 18px/1.3 var(--game); }
 .season-perks li { position: relative; padding: 4px 0 4px 28px; }
