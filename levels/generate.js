@@ -4,6 +4,8 @@ import { fedCells, blocksAreReachable, blockSize, waysToMatchBeside, blockedBelo
 import { addTwists, twistsFor, fillTwisted } from './twists.js';
 import { setFor, buildSet, benefitSet, FACTOR } from './sets.js';
 import { MOVES, BEYOND, LAST_MEASURED, LIGHTER, FOUR, MORE } from '../config/moves.js';
+import { TRIAL } from '../config/trial.js';
+import { massLevel } from './mass.js';
 import { TWISTS } from '../config/twists.js';
 import { makeRng } from '../engine/rng.js';
 import { CURVE } from '../config/curve.js';
@@ -589,6 +591,11 @@ function movesFor(tier, blocks, drops, floor, targets, curve) {
 // options.ready: the batch-2 kinds to use (for tests; a level made that way has
 // no twists unless options.twists is true).
 export function generateLevel(n, curve = CURVE, options = {}) {
+  // (v95) The trial boards: one solid mass, everything counts (config/trial.js).
+  if (TRIAL.on && curve === CURVE && !options.ready && !options.noSets && !options.noTrial && n >= TRIAL.from && n <= TRIAL.to && n % 10 !== 0) {
+    const L = massLevel(n, tierFor(n, curve), n - TRIAL.from);
+    return !options.untuned && TRIAL.moves[n] ? { ...L, moves: TRIAL.moves[n] } : L;
+  }
   // A set piece has the level to itself (not on one that introduces something).
   const taken = (m) => Object.values(introLevels(curve)).includes(m) || Object.values(TWISTS.intro).includes(m);
   // (v86) Benefit Night has a full board too, from level 20 on.

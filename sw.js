@@ -4,7 +4,7 @@
 // To publish an update:
 //   1. run `node tools/update-sw-list.js` (rewrites the list below)
 //   2. raise the version number in CACHE (v1 -> v2 -> ...)
-const CACHE = 'places-please-v94';
+const CACHE = 'places-please-v95';
 // The theaters behind the levels and the painted card sets are kept as they are first seen, not all at
 // the start, and stay through updates. Raise the number if a picture changes.
 const THEATERS = 'pp-theaters-2';
@@ -138,6 +138,7 @@ const FILES = [
   './config/team.js',
   './config/theaters.js',
   './config/theme.js',
+  './config/trial.js',
   './config/twists.js',
   './engine/board.js',
   './engine/boosters.js',
@@ -157,6 +158,7 @@ const FILES = [
   './icons/icon-512.png',
   './index.html',
   './levels/generate.js',
+  './levels/mass.js',
   './levels/reach.js',
   './levels/sets.js',
   './levels/twists.js',
