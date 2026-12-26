@@ -71,7 +71,12 @@ export function gestureToAction(start, end, layout, board) {
 //   onPress(c)   -> optional: called with the cell under the finger (or null
 //                   when the finger lifts) so the screen can highlight it
 // Returns a function that removes the listeners again.
-export function attachInput(canvas, getLayout, getBoard, onAction, isBusy, onPress) {
+//   page         optional: the window. A finger can come down on the board and
+//                lift over another screen (the win screen that has just
+//                opened); the board never hears of that lift, so the page
+//                is listened to as well.
+export function attachInput(canvas, getLayout, getBoard, onAction, isBusy, onPress,
+  page = typeof window !== 'undefined' ? window : null) {
   const fingers = new Set(); // ids of the fingers currently down
   let start = null;          // where the current gesture began, or null
   let dead = false;          // true = ignore this gesture until all fingers lift
@@ -94,6 +99,11 @@ export function attachInput(canvas, getLayout, getBoard, onAction, isBusy, onPre
 
   function down(e) {
     if (e.preventDefault) e.preventDefault();
+    // (v101) A "primary" touch is the first finger on the screen, so no other
+    // finger is down, whatever the list says. Without this, one lift that was
+    // never heard left a finger "down" for good, and every swipe after it was
+    // thrown away as a second finger (26 Dec. 2026: five levels took no swipes).
+    if (e.isPrimary) fingers.clear();
     fingers.add(e.pointerId);
 
     // A second finger cancels whatever the first one was doing.
@@ -147,6 +157,12 @@ export function attachInput(canvas, getLayout, getBoard, onAction, isBusy, onPre
   }
 
   const stop = (e) => e.preventDefault();
+  // A lift or a cancel anywhere on the page takes that finger off the list.
+  const lifted = (e) => { fingers.delete(e.pointerId); if (fingers.size === 0) dead = false; };
+  if (page && page.addEventListener) {
+    page.addEventListener('pointerup', lifted, true);
+    page.addEventListener('pointercancel', lifted, true);
+  }
 
   canvas.addEventListener('pointerdown', down);
   canvas.addEventListener('pointermove', move);
@@ -156,6 +172,10 @@ export function attachInput(canvas, getLayout, getBoard, onAction, isBusy, onPre
   canvas.addEventListener('contextmenu', stop);
 
   return function detach() {
+    if (page && page.removeEventListener) {
+      page.removeEventListener('pointerup', lifted, true);
+      page.removeEventListener('pointercancel', lifted, true);
+    }
     canvas.removeEventListener('pointerdown', down);
     canvas.removeEventListener('pointermove', move);
     canvas.removeEventListener('pointerup', up);

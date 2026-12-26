@@ -118,8 +118,8 @@ function fakeCanvas() {
     removeEventListener: (type) => { delete handlers[type]; },
     getBoundingClientRect: () => ({ left: 0, top: 0 }),
     setPointerCapture: () => {},
-    fire(type, pointerId, p) {
-      if (handlers[type]) handlers[type]({ pointerId, clientX: p.px, clientY: p.py, preventDefault() {} });
+    fire(type, pointerId, p, extra = {}) {
+      if (handlers[type]) handlers[type]({ pointerId, clientX: p.px, clientY: p.py, preventDefault() {}, ...extra });
     },
   };
 }
@@ -213,4 +213,45 @@ test('attachInput: a cancelled touch does nothing and does not jam input', () =>
   canvas.fire('pointerdown', 2, s);
   canvas.fire('pointerup', 2, moved(s, 15, 0));
   assert.equal(actions.length, 1);
+});
+
+// (v101) 26 Dec. 2026: five levels took no swipes at all on the phone, taps on
+// the boosters still worked, nothing was logged. A finger went down on the
+// board as a level ended and came up on the win screen, so the board never saw
+// it lift: it stayed "down" for good and every later swipe was read as a
+// second finger.
+test('attachInput: a finger whose lift the board never saw does not block later swipes', () => {
+  const { canvas, actions, state } = rig();
+  const s = mid(1, 1);
+  state.busy = true;
+  canvas.fire('pointerdown', 1, s); // (the level is ending; its pointerup goes to another screen)
+  state.busy = false;
+  const fire = (type, id, p, extra) => canvas.fire(type, id, p, extra);
+  fire('pointerdown', 2, s, { isPrimary: true }); // a first finger: so no other finger is down
+  fire('pointermove', 2, moved(s, 30, 0), { isPrimary: true });
+  fire('pointerup', 2, moved(s, 30, 0), { isPrimary: true });
+  assert.deepEqual(actions, [{ type: 'swap', a: { x: 1, y: 1 }, b: { x: 2, y: 1 } }]);
+});
+
+test('attachInput: a lift anywhere on the page counts', () => {
+  const handlers = {};
+  const page = { addEventListener: (t, fn) => { handlers[t] = fn; }, removeEventListener: () => {} };
+  const canvas = fakeCanvas();
+  const actions = [];
+  attachInput(canvas, () => layout, () => board, (a) => actions.push(a), () => false, null, page);
+  const s = mid(1, 1);
+  canvas.fire('pointerdown', 1, s);
+  handlers.pointerup({ pointerId: 1 }); // lifted over another screen
+  canvas.fire('pointerdown', 2, s);     // (not marked primary: an old browser)
+  canvas.fire('pointermove', 2, moved(s, 30, 0));
+  assert.equal(actions.length, 1);
+});
+
+test('attachInput: two fingers really down still cancel', () => {
+  const { canvas, actions } = rig();
+  const s = mid(1, 1);
+  canvas.fire('pointerdown', 1, s, { isPrimary: true });
+  canvas.fire('pointerdown', 2, mid(3, 3), { isPrimary: false });
+  canvas.fire('pointermove', 1, moved(s, 30, 0), { isPrimary: true });
+  assert.equal(actions.length, 0);
 });
