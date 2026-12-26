@@ -1,6 +1,8 @@
 # Makes art/states.webp + art/states.js: the "hit already" pictures of the
 # obstacles in another colour, so a hit can be seen at a glance (v96).
 # Rule: YELLOW = one ordinary match left. ORANGE = two left.
+# The hat box is the exception: its hit picture is SKY BLUE (the owner found
+# the gold one ugly and picked this from a sheet of seven, 25 Dec. 2026).
 #   py tools/art/states.py
 import os, re
 from PIL import Image
@@ -14,7 +16,7 @@ atlas = Image.open(os.path.join(art, 'atlas.webp')).convert('RGBA')
 # name: (hue 0-255 on PIL's wheel, least saturation, brightness gain)
 YELLOW, ORANGE = 33, 20
 PLAN = {
-    'hatbox-1': (YELLOW, 150, 1.12),
+    'hatbox-1': (150, -0.85, 1.08),  # sky blue; a negative number = multiply the saturation by it
     'trunk-2': (ORANGE, 190, 1.10),
     'trunk-1': (YELLOW, 170, 1.22),
     'strongbox-1': (YELLOW, 140, 1.25),
@@ -32,7 +34,7 @@ def recolor(im, hue, sat, gain):
             if V < 45 or (S < 28 and V > 215):
                 continue
             px_h[x, y] = hue
-            px_s[x, y] = max(S, sat) if V > 70 else S
+            px_s[x, y] = int(S * -sat) if sat < 0 else (max(S, sat) if V > 70 else S)
             px_v[x, y] = min(255, int(V * gain))
     out = Image.merge('HSV', (h, s, v)).convert('RGB').convert('RGBA')
     out.putalpha(a)
