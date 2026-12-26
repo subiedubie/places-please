@@ -1,0 +1,113 @@
+/* BEFORE A LEVEL (v100): a scene that fills the screen (ui/start.js). The
+   goals are on the board, the power-ups to start with in the trays, the
+   trunk or on the pedestals, the streak's gifts on a strip over Play. */
+.pre-screen { --gold: #f0b93a; --edge: #a86f12; --ink: #6d0a24; padding: 0; background: #f3d9c0; overflow: hidden; }
+.pre-cast { position: absolute; inset: 0; animation: pre-in .3s ease-out; }
+.pre-cast img { display: block; user-select: none; -webkit-user-drag: none; }
+.pre-bg { position: absolute; max-width: none; }
+.pre-part { position: absolute; z-index: 1; transform: translate(-50%, -100%); }
+.pre-part.front { z-index: 3; }
+.pre-part img { height: 100%; max-width: none; transform-origin: 50% 98%; }
+.pre-part.flip { transform: translate(-50%, -100%) scaleX(-1); }
+.pre-part.table img { width: 100%; }
+.pre-part .go { position: absolute; left: 0; bottom: 0; visibility: hidden; }
+.cheering .pre-part .go { visibility: visible; animation: pre-hop .45s cubic-bezier(.3, 0, .5, 1) 3; }
+.cheering .pre-part .wait { visibility: hidden; }
+.pre-part .wait { animation: pre-breathe 1.3s ease-in-out infinite alternate; }
+.pre-part.raccoon .wait, .pre-part.fox .wait, .pre-part.flip .wait { animation-delay: -.6s; }
+.pre-part.penguin img { -webkit-mask: linear-gradient(#000 84%, transparent 97%); mask: linear-gradient(#000 84%, transparent 97%); } /* (it stands behind the pedestals) */
+.pre-part.owl .go { animation: none; } /* (it holds the board) */
+
+/* The sign. */
+.pre-top { position: absolute; z-index: 5; top: calc(env(safe-area-inset-top, 0px) + 14px); left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; }
+.pre-sign {
+  margin: 0; min-width: 190px; padding: 8px 26px 10px; border-radius: 24px; text-align: center; white-space: nowrap; color: #c3122f; font: 700 34px/1.1 var(--game);
+  background: linear-gradient(#fffdf6, #fbe9c6); border: 5px solid var(--gold); box-shadow: inset 0 0 0 2px #fff6dc, 0 0 0 2px var(--edge), 0 5px 0 var(--edge), 0 12px 18px rgba(50, 5, 15, .3);
+  animation: pre-sign .45s cubic-bezier(.2, 1.35, .4, 1) backwards;
+}
+.pre-top .card-tier { position: relative; margin: -7px 0 0; padding: 2px 18px 4px; border-radius: 999px; border: 3px solid #fff1bf; box-shadow: 0 0 0 2px var(--edge), 0 3px 0 var(--edge); color: #fff; font: 700 17px/1.2 var(--game); background: linear-gradient(#ffb63a, #d97706); }
+.card-tier:empty { display: none; }
+.pre-screen[data-tier="1"] .card-tier { background: linear-gradient(#b05cff, #6a1ed0); }
+.pre-screen[data-tier="2"] .card-tier { background: linear-gradient(#ff5a6a, #b80820); }
+.pre-screen .card-x { z-index: 6; top: calc(env(safe-area-inset-top, 0px) + 18px); right: 12px; }
+
+/* What the level asks for. */
+.pre-screen .pre-targets { position: absolute; z-index: 2; display: flex; flex-wrap: nowrap; justify-content: space-evenly; align-items: center; gap: 0; }
+.pre-screen .pre-targets .target { display: flex; flex-direction: column; align-items: center; gap: calc(var(--s) * .05); padding: 0; border: 0; background: none; color: #5a2a10; font: 700 calc(var(--s) * .46)/1 var(--game); font-variant-numeric: tabular-nums; animation: pre-pop .4s cubic-bezier(.2, 1.5, .4, 1) .15s backwards; }
+.pre-screen .pre-targets .target:nth-child(2) { animation-delay: .22s; }
+.pre-screen .pre-targets .target:nth-child(3) { animation-delay: .29s; }
+.pre-screen .pre-targets .target:nth-child(4) { animation-delay: .36s; }
+.pre-screen .pre-targets canvas { width: var(--s) !important; height: var(--s) !important; filter: drop-shadow(0 3px 2px rgba(90, 42, 16, .25)); }
+
+/* The power-ups to start with (filled by ui/boosters.js). */
+.pre-screen .pre-picks { position: absolute; z-index: 4; display: block; padding: 0; border: 0; background: none; }
+.pre-screen .pre-picks[hidden] { display: none; }
+.pre-picks .booster-bar { display: flex; justify-content: stretch; gap: 0; height: 100%; }
+.pre-picks .booster { flex: 1 1 0; width: auto; height: 100%; min-width: 0; border-radius: 12px; background: none center / contain no-repeat; box-shadow: none; }
+.pre-picks .booster.armed { outline: 0; }
+.pre-picks .booster:focus-visible { outline: 3px solid #fff; outline-offset: -2px; }
+.pre-picks .booster canvas { --p: calc(var(--h) * .62); width: var(--p) !important; height: var(--p) !important; filter: drop-shadow(0 4px 3px rgba(40, 5, 10, .4)); transition: transform .15s; }
+.pre-picks .booster.empty canvas { opacity: 1; filter: saturate(.55) brightness(1.12) drop-shadow(0 4px 3px rgba(40, 5, 10, .4)); }
+.pre-picks .booster.armed canvas { transform: scale(1.12); }
+.pre-picks .booster.just canvas { animation: pre-drop .5s cubic-bezier(.3, 1.3, .5, 1); }
+.pre-picks .booster:active canvas { transform: scale(.94); }
+.pre-picks .booster-count {
+  right: auto; left: 50%; bottom: calc(var(--h) * -.03); transform: translateX(-50%); min-width: 28px; padding: 1px 8px 2px; border-radius: 999px; white-space: nowrap;
+  font: 700 16px/1.3 var(--game); color: #fff; background: linear-gradient(#d63a50, #8e1426); border: 2px solid #ffe6a8; box-shadow: 0 2px 3px rgba(40, 5, 10, .35);
+}
+.pre-picks .booster.empty .booster-count { background: linear-gradient(#3fc466, #178a3a); color: #fff; }
+.pre-picks .booster-count.booster-clock { padding: 1px 7px 2px; background: linear-gradient(#4db5ff, #1567c0); }
+.pre-picks .booster.armed::after { content: '✓'; position: absolute; top: 0; left: 50%; margin-left: calc(var(--h) * .24); width: 26px; height: 26px; border-radius: 50%; background: #17b050; color: #fff; font: 700 17px/26px var(--game); border: 2px solid #fff; box-shadow: 0 2px 3px rgba(0, 40, 10, .3); }
+.pre-picks .label { position: absolute; top: var(--label); left: 50%; transform: translate(-50%, -50%); padding: 2px 14px 3px; border-radius: 999px; white-space: nowrap; color: #6d0a24; font: 700 15px/1.3 var(--game); text-transform: none; letter-spacing: 0; background: rgba(255, 246, 224, .92); }
+.pre-picks .note { position: absolute; z-index: 1; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%); width: max-content; max-width: min(88vw, 340px); padding: 8px 16px; border-radius: 16px; text-align: center; color: #fff; font: 700 16px/1.25 var(--game); background: #6d0a24; border: 2px solid #ffe6a8; box-shadow: 0 5px 10px rgba(40, 5, 10, .35); }
+.pre-picks .note:empty { display: none; }
+[data-scene="props"] .pre-picks .booster { background-image: url(../art/start/tray.webp); }
+[data-scene="props"] .pre-picks .booster.armed { background-image: url(../art/start/tray-on.webp); }
+[data-scene="minute"] .pre-picks .booster { background-image: url(../art/start/pedestal.webp); }
+[data-scene="minute"] .pre-picks .booster.armed { background-image: url(../art/start/pedestal-on.webp); }
+[data-scene="props"] .pre-picks .booster canvas { margin-top: calc(var(--h) * -.06); }
+[data-scene="minute"] .pre-picks .booster canvas { margin-top: calc(var(--h) * -.62); }
+[data-scene="minute"] .pre-picks .booster.armed::after { top: calc(var(--h) * -.3); }
+[data-scene="trunk"] .pre-picks .booster { isolation: isolate; }
+[data-scene="trunk"] .pre-picks .booster.armed::before { content: ''; position: absolute; z-index: -1; inset: -20% -12%; background: url(../art/start/slot-on.webp) center / 100% 100% no-repeat; }
+/* A fourth one (a free Understudy): the trunk has three places, so it hangs on the front. */
+[data-scene="trunk"] .pre-picks .booster:nth-child(4) { position: absolute; left: 50%; top: 104%; width: calc(var(--h) * .8); height: calc(var(--h) * .8); margin-left: calc(var(--h) * -.4); border-radius: 50%; background: radial-gradient(#fff6d8, #f0c05a); box-shadow: 0 0 0 3px var(--edge), 0 4px 6px rgba(40, 5, 10, .4); }
+[data-scene="trunk"] .pre-picks .booster:nth-child(4)::before { content: none; }
+[data-scene="trunk"] .pre-picks .booster:nth-child(4) canvas { margin-top: calc(var(--h) * -.14); }
+
+/* The strip with the streak's gifts, and Play. */
+.pre-foot { position: absolute; z-index: 5; left: 50%; bottom: 0; transform: translateX(-50%); width: 100%; max-width: 400px; padding: 0 24px calc(env(safe-area-inset-bottom, 0px) + 24px); display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.pre-gift { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 4px 10px; padding: 5px 14px 6px; border-radius: 22px; background: linear-gradient(#fffaf0, #f7e3b8); border: 4px solid var(--gold); box-shadow: 0 4px 0 var(--edge), 0 9px 14px rgba(50, 5, 15, .3); }
+.pre-gift[hidden] { display: none; }
+.pre-gift-words { text-align: left; white-space: nowrap; }
+.pre-gift .label { color: #6d0a24; font: 700 16px/1.2 var(--game); text-transform: none; letter-spacing: 0; }
+.pre-gift .gift-super { color: #8a2cf0; font: 700 13.5px/1.2 var(--game); }
+.pre-gift .gift-icons { flex-wrap: nowrap; gap: 2px; }
+.pre-gift .gift-icons canvas { width: 34px !important; height: 34px !important; }
+.pre-foot .go-btn { max-width: 320px; min-height: 70px; font-weight: 700; }
+
+@keyframes pre-in { from { opacity: 0; } }
+@keyframes pre-sign { from { transform: translateY(-120px); } }
+@keyframes pre-pop { from { transform: scale(.3); opacity: 0; } }
+@keyframes pre-breathe { from { transform: scale(1, 1); } to { transform: scale(1.008, .985); } }
+@keyframes pre-hop { 0%, 100% { transform: scale(1.04, .95); } 45% { transform: translateY(-6%) scale(.98, 1.03); } }
+@keyframes pre-drop { from { transform: translateY(-90%) scale(1.5) rotate(-20deg); } }
+@media (max-height: 700px) {
+  .pre-top { top: calc(env(safe-area-inset-top, 0px) + 8px); }
+  .pre-sign { padding: 4px 22px 6px; font-size: 27px; border-width: 4px; }
+  .pre-screen .card-x { top: calc(env(safe-area-inset-top, 0px) + 9px); right: 9px; width: 42px; height: 42px; }
+  .pre-foot { gap: 9px; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 14px); }
+  .pre-foot .go-btn { min-height: 58px; }
+  .pre-gift { padding: 1px 14px 2px; border-width: 3px; }
+  .pre-gift .gift-icons canvas { width: 32px !important; height: 32px !important; }
+  .pre-picks .label { font-size: 13px; padding: 1px 10px 2px; }
+  .pre-picks .booster-count { font-size: 14px; }
+}
+@media (max-width: 350px) {
+  .pre-foot { padding-left: 14px; padding-right: 14px; }
+  .pre-gift { padding: 1px 10px 2px; gap: 6px; }
+  .pre-gift .label { font-size: 14px; }
+  .pre-gift .gift-super { font-size: 12px; }
+  .pre-gift .gift-icons canvas { width: 28px !important; height: 28px !important; }
+}
+@media (prefers-reduced-motion: reduce) { .pre-screen *, .pre-screen { animation: none !important; } }

@@ -4,10 +4,10 @@
 // What happens when a button is pressed is decided in ui/main.js.
 
 import { showWin, prepareWin } from './finish.js';
+import { showStart, prepareStart } from './start.js';
 import { drawTargetIcon, drawPowerIcon } from './render.js';
 import { drawArt, currentGems } from './art.js';
 import { updateWatch } from './watch.js'; // the live side-game counter
-import { ECONOMY } from '../config/economy.js';
 import { nameFor } from '../config/help.js';
 import { OBSTACLES, DROPPER } from '../config/obstacles.js';
 
@@ -71,7 +71,8 @@ export function createScreens(theme) {
     $('home-tier').textContent = tierName(tier);
     $('screen-home').dataset.tier = tier ? String(tier) : '';
     $('home-level').textContent = 'Level ' + num(save.level);
-    prepareWin(save.level); // the win screen's pictures, ahead of time
+    prepareStart(save.level); // the start and the win screens' pictures, ahead of time
+    prepareWin(save.level);
     stopCoinTick(); // a count-up still running would write over the new number
     $('home-coins').textContent = num(save.coins);
     // (The win streak has no box of its own: it shows as the gift card below.)
@@ -271,8 +272,10 @@ export function createScreens(theme) {
   }
 
   // ---- Before a level: what it asks for, and the boosters to start with ----
-  // extra: what winning it pays on top (a Medium or Hard level), or null.
-  function prelevel(level, save, extra, renderReward) {
+  // (v100) A full-screen scene (ui/start.js). What a Medium or Hard win pays is
+  // not listed since v38 (it took space); the Medium/Hard tag stays.
+  let start = null; // the scene on screen
+  function prelevel(level, save) {
     $('pre-title').textContent = 'Level ' + num(save.level);
     $('pre-tier').textContent = level && level.bonus && theme.bonusName ? theme.bonusName : tierName(level && level.tier);
     const box = $('pre-targets');
@@ -280,28 +283,29 @@ export function createScreens(theme) {
     for (const t of (level && level.targets) || []) {
       const chip = document.createElement('div');
       chip.className = 'target';
-      chip.setAttribute('aria-label', targetName(t));
+      chip.setAttribute('aria-label', `${num(t.need)} ${targetName(t)}`);
       const n = document.createElement('span');
       n.textContent = num(t.need);
-      chip.append(iconCanvas(44, (ctx) => drawTargetIcon(ctx, t, 44, theme)), n);
+      chip.append(iconCanvas(80, (ctx) => drawTargetIcon(ctx, t, 80, theme)), n);
       box.appendChild(chip);
-    }
-    // What a Medium/Hard win pays is NOT listed on this card since v38 (his
-    // call: it took space from the card). The Medium/Hard tag stays. Set
-    // SHOW_WIN_PRIZE to true to bring the line back.
-    const SHOW_WIN_PRIZE = false;
-    const win = $('pre-win');
-    win.textContent = '';
-    win.hidden = !(extra && SHOW_WIN_PRIZE);
-    if (extra && SHOW_WIN_PRIZE) {
-      const label = document.createElement('div');
-      label.className = 'pre-win-label';
-      label.textContent = `Win for ${level.tier + 1}x event points and`;
-      win.append(label, renderReward({ coins: ECONOMY.winCoins[level.tier], ...extra }, 28));
     }
     $('prelevel').dataset.tier = level && !level.bonus ? String(level.tier) : '';
     $('prelevel').hidden = false;
+    if (start) start.close();
+    start = showStart(save.level);
     $('pre-play').focus({ preventScroll: true });
+  }
+  // A power-up was picked (the animals are pleased); its row was filled again.
+  const prelevelPicked = () => { if (start) start.cheer(); };
+  // Play was pressed: a short cheer, then the level.
+  async function prelevelGo() {
+    if (start) await start.go();
+    closePrelevel();
+  }
+  function closePrelevel() {
+    $('prelevel').hidden = true;
+    if (start) start.close();
+    start = null;
   }
 
   // ---- After a level: the curtain call (v71; the win scenes v98) ----
@@ -376,5 +380,5 @@ export function createScreens(theme) {
     });
   }
 
-  return { show, home, hud, results, coinLines, tickCoins, roundBanner, hideRoundBanner, settings, confirm, prelevel, finish, $ };
+  return { show, home, hud, results, coinLines, tickCoins, roundBanner, hideRoundBanner, settings, confirm, prelevel, prelevelPicked, prelevelGo, closePrelevel, finish, $ };
 }

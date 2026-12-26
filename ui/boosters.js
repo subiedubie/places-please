@@ -140,7 +140,8 @@ function iconCanvas(kind, size, theme, superOn = false) {
 //   play       (action) => plays { type: 'booster', kind, at } like a move
 //   confirm    (text, yes, no) => Promise<boolean>, the yes/no question
 //   onHomeChange  () => redraw Home (after a purchase changes the coins)
-export function createBoosterUi({ session, theme, canvas, getLayout, isBusy, play, confirm, onHomeChange }) {
+//   onPick     () => a power-up to start with was just picked
+export function createBoosterUi({ session, theme, canvas, getLayout, isBusy, play, confirm, onHomeChange, onPick }) {
   let armed = null; // the booster waiting for a cell to be tapped, or null
 
   const nameOf = (kind) => (theme.boosters && theme.boosters[kind] ? theme.boosters[kind].name : kind);
@@ -151,13 +152,13 @@ export function createBoosterUi({ session, theme, canvas, getLayout, isBusy, pla
   // Is this the Magic Ball while the win streak makes it Super? (Then every
   // Magic Ball in the next level is a Super one: show that one.)
   const isSuper = (kind) => (PRE_BOOSTER_POWER[kind] || kind) === 'prism' && Boolean(session.nextGift().superPrism);
-  function button(kind) {
+  function button(kind, size = 44) {
     const have = countOf(session.save, kind);
     const b = document.createElement('button');
     b.className = 'booster' + (have === 0 ? ' empty' : '');
     const name = (isSuper(kind) ? 'Super ' : '') + nameOf(kind);
     b.setAttribute('aria-label', have > 0 ? `${name}, ${have} left` : `Buy ${name} for ${priceOf(kind)} coins`);
-    b.appendChild(iconCanvas(kind, 44, theme, isSuper(kind))); // v54: bigger, on round gold buttons
+    b.appendChild(iconCanvas(kind, size, theme, isSuper(kind))); // v54: bigger, on round gold buttons
     const tag = document.createElement('span');
     tag.className = 'booster-count';
     tag.textContent = have > 0 ? String(have) : '+' + num(priceOf(kind));
@@ -259,10 +260,11 @@ export function createBoosterUi({ session, theme, canvas, getLayout, isBusy, pla
     });
   }
 
-  // ---- Home: the pre-level boosters, and the bonus-level label ----
+  // ---- The level start screen's power-ups, and Home's bonus-level label ----
   // resuming: true if a level is already in progress (its boosters were
   // chosen when it started, so the row is hidden).
-  function refreshHome(resuming) {
+  // just: the one that was picked by this tap, if any (it drops into place).
+  function refreshHome(resuming, just = '') {
     // A bonus level shows its own name where the tier name goes.
     const next = resuming && session.save.current ? session.save.current.level : session.peekLevel();
     if (next && next.bonus && theme.bonusName && $('home-tier')) $('home-tier').textContent = theme.bonusName;
@@ -274,7 +276,7 @@ export function createBoosterUi({ session, theme, canvas, getLayout, isBusy, pla
     if (resuming) return;
     const label = document.createElement('div');
     label.className = 'label';
-    label.textContent = 'Start with (tap to choose)';
+    label.textContent = 'Tap what to start with';
     const icons = document.createElement('div');
     icons.className = 'booster-bar';
     const note = document.createElement('div');
@@ -297,8 +299,9 @@ export function createBoosterUi({ session, theme, canvas, getLayout, isBusy, pla
         icons.appendChild(clockTile(kind, freeUntil));
         continue;
       }
-      const b = button(kind);
+      const b = button(kind, 84);
       b.classList.toggle('armed', session.preBoosters.includes(kind));
+      b.classList.toggle('just', kind === just);
       b.setAttribute('aria-pressed', String(session.preBoosters.includes(kind)));
       b.onclick = async () => {
         if (countOf(session.save, kind) === 0) {
@@ -314,7 +317,8 @@ export function createBoosterUi({ session, theme, canvas, getLayout, isBusy, pla
         // Switch it on or off for the next level.
         const on = session.preBoosters.includes(kind);
         session.setPreBoosters(on ? session.preBoosters.filter((k) => k !== kind) : session.preBoosters.concat(kind));
-        refreshHome(false);
+        refreshHome(false, on ? '' : kind);
+        if (!on && onPick) onPick();
       };
       icons.appendChild(b);
     }
@@ -340,7 +344,7 @@ export function createBoosterUi({ session, theme, canvas, getLayout, isBusy, pla
     b.type = 'button';
     b.className = 'booster armed timed';
     b.setAttribute('aria-pressed', 'true');
-    b.appendChild(iconCanvas(kind, 34, theme, isSuper(kind)));
+    b.appendChild(iconCanvas(kind, 84, theme, isSuper(kind)));
     const tag = document.createElement('span');
     tag.className = 'booster-count booster-clock';
     tag.textContent = timeText(endsAt - Date.now());

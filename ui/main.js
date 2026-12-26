@@ -93,6 +93,7 @@ const boosters = createBoosterUi({
   play: (action) => handleAction(action),
   confirm: (text, yes, no) => ui.confirm(text, yes, no),
   onHomeChange: () => goHome(),
+  onPick: () => ui.prelevelPicked(),
 });
 
 // The Box Office: opened from the coins card on Home.
@@ -617,11 +618,17 @@ $('home-play').onclick = () => {
   // No lives left: the lives sheet (wait, ask the company, or refill).
   if (session.lives && !session.lives.canPlay(Date.now())) { eventUi.openLives(); return; }
   const next = session.peekLevel();
-  ui.prelevel(next, session.save, next.bonus ? null : session.market.tierReward(next.tier), eventUi.renderReward);
+  ui.prelevel(next, session.save);
 };
-$('pre-play').onclick = () => { $('prelevel').hidden = true; startLevel(); };
-$('pre-x').onclick = () => { $('prelevel').hidden = true; };
-$('prelevel').onclick = (e) => { if (e.target.id === 'prelevel') $('prelevel').hidden = true; };
+let starting = false; // (Play was pressed: a second tap does nothing)
+$('pre-play').onclick = async () => {
+  if (starting) return;
+  starting = true;
+  await ui.prelevelGo();
+  starting = false;
+  startLevel();
+};
+$('pre-x').onclick = () => { if (!starting) ui.closePrelevel(); };
 $('home-settings').onclick = () => goSettings('');
 $('results-next').onclick = () => {
   if (!session.save.current && session.lives && !session.lives.canPlay(Date.now())) { goHome(); eventUi.openLives(); return; }
