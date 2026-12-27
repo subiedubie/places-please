@@ -4,7 +4,7 @@
 // To publish an update:
 //   1. run `node tools/update-sw-list.js` (rewrites the list below)
 //   2. raise the version number in CACHE (v1 -> v2 -> ...)
-const CACHE = 'places-please-v103';
+const CACHE = 'places-please-v104';
 // The theaters behind the levels and the painted card sets are kept as they are first seen, not all at
 // the start, and stay through updates. Raise the number if a picture changes.
 const THEATERS = 'pp-theaters-2';
@@ -65,6 +65,9 @@ const FILES = [
   './art/home-stage.webp',
   './art/homebadges.js',
   './art/homebadges.webp',
+  './art/light-bg.webp',
+  './art/light.js',
+  './art/light.webp',
   './art/longrun-bg-garden.webp',
   './art/longrun-bg-mountain.webp',
   './art/longrun-bg-stadium.webp',
@@ -274,6 +277,7 @@ const FILES = [
   './meta/events/flight.js',
   './meta/events/index.js',
   './meta/events/ladder.js',
+  './meta/events/light.js',
   './meta/events/missions.js',
   './meta/events/pairs.js',
   './meta/events/parade.js',
@@ -330,6 +334,7 @@ const FILES = [
   './ui/games/index.js',
   './ui/games/kit.js',
   './ui/games/lanes.js',
+  './ui/games/light.js',
   './ui/games/packs.js',
   './ui/games/painted.js',
   './ui/games/pairs.js',

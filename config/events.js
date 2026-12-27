@@ -484,6 +484,50 @@ export const EVENTS = {
     grand: { coins: 4000, gold: 1, packs: 1, boost: { powers: ['prism', 'show'], minutes: 30 } },
   },
 
+  // ---- FOLLOW THE LIGHT (type 'light') --------------------------------
+  // The badger's lamp shines across the stage floor; the player turns mirrors
+  // until its light reaches every performer. A show cannot be lost; fewer
+  // turns earn more stars. (How a floor is made: meta/events/light.js.)
+  //   showsPerWin    shows for a win, by difficulty; startShows to begin with
+  //   spare          turns over the fewest that still earn two stars
+  //   floors         one for each step: mirrors on the light's way, performers,
+  //                  mirrors that are not needed, things in the way, and how
+  //                  many turns it should take
+  //   steps          stars for each prize
+  followlight: {
+    type: 'light',
+    title: 'Follow the Light',
+    blurb: 'Win levels for shows. Turn the mirrors so the lamp reaches every star of the show. Fewer turns, more stars.',
+    showsPerWin: [1, 1, 2, 3],
+    startShows: 3,
+    spare: 3,
+    floors: [
+      { mirrors: 2, performers: 1, decoys: 1, blocks: 2, turns: 2 },
+      { mirrors: 3, performers: 1, decoys: 1, blocks: 2, turns: 2 },
+      { mirrors: 3, performers: 2, decoys: 1, blocks: 2, turns: 3 },
+      { mirrors: 4, performers: 2, decoys: 2, blocks: 2, turns: 3 },
+      { mirrors: 5, performers: 2, decoys: 2, blocks: 3, turns: 3 },
+      { mirrors: 5, performers: 2, decoys: 3, blocks: 3, turns: 4 },
+      { mirrors: 5, performers: 3, decoys: 3, blocks: 2, turns: 4 },
+      { mirrors: 6, performers: 3, decoys: 3, blocks: 2, turns: 4 },
+      { mirrors: 6, performers: 3, decoys: 4, blocks: 2, turns: 5 },
+      { mirrors: 7, performers: 3, decoys: 4, blocks: 2, turns: 5 },
+    ],
+    steps: [
+      { need: 5, reward: { coins: 150 } },
+      { need: 6, reward: { boosters: { spot: 1 } } },
+      { need: 7, reward: { coins: 300 } },
+      { need: 8, reward: { boosters: { drill: 1 }, packs: 1 } },
+      { need: 9, reward: { coins: 500 } },
+      { need: 10, reward: { boosters: { show: 1, coinflip: 1 } } },
+      { need: 11, reward: { boost: { powers: ['spot-h'], minutes: 15 }, packs: 1 } },
+      { need: 12, reward: { coins: 800 } },
+      { need: 13, reward: { coins: 500, boosters: { prism: 1 } } },
+      { need: 14, reward: { coins: 1500, packs: 2 } },
+    ],
+    grand: { coins: 4000, gold: 1, packs: 1, boost: { powers: ['prism', 'show'], minutes: 30 } },
+  },
+
   // ---- THE PIRATE MATINEE (type 'voyage') -----------------------------
   // A pirate show on a painted stage sea. Levels won pay cannon shots; one
   // shot fires a burst of cannonballs that ricochet off the walls, the top

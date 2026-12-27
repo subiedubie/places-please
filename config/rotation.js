@@ -31,7 +31,7 @@ export const ROTATION = {
   //   shots  (cannon game only) that many cannonball shots, for this run only
   //   show   its screen opens by itself after the next level, won or lost
   // (If it is already running it keeps its place and rounds, and gets these.)
-  next: { tag: 'v101', key: 'buildset', show: true },
+  next: { tag: 'v104', key: 'followlight', show: true },
 
   // How long an active competition runs if it is not finished first, in
   // hours. `hours` below can give one its own length.
@@ -54,7 +54,7 @@ export const ROTATION = {
     'battle', 'callbacks', 'encore', 'ghostlight',
     'tournament', 'quickchange-star', 'callsheet', 'longtour',
     'company', 'critics-streak', 'quickchange-grenade', 'circuit',
-    'parade', 'buildset', 'piglet',
+    'parade', 'buildset', 'piglet', 'followlight',
   ],
 
   // The three collectors. period: 'month' (1st to the last day), 'week'

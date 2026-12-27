@@ -38,6 +38,7 @@ import archery from './archery.js';
 import pairs from './pairs.js';
 import tower from './tower.js';
 import flight from './flight.js';
+import light from './light.js';
 import voyage from './voyage.js';
 import parade from './parade.js';
 import control from './control.js';
@@ -46,7 +47,7 @@ import tournament from './tournament.js';
 import circuit from './circuit.js';
 import battle from './battle.js';
 
-const MECHANICS = { race, ladder, season, company, chest, missions, streak, dash, sprint, quota, bracket, dig, firewalk, archery, pairs, tower, flight, voyage, parade, control, pursuit, tournament, circuit, battle };
+const MECHANICS = { race, ladder, season, company, chest, missions, streak, dash, sprint, quota, bracket, dig, firewalk, archery, pairs, tower, flight, light, voyage, parade, control, pursuit, tournament, circuit, battle };
 
 // More mechanics can be added from outside (each mini-game file registers
 // its own), so this file does not have to list every one.

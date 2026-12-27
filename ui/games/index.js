@@ -7,6 +7,7 @@ import { openArchery } from './archery.js';
 import { openPairs } from './pairs.js';
 import { openTower } from './tower.js';
 import { openPiglet } from './piglet.js';
+import { openLight } from './light.js';
 import { openCannon } from './cannon.js';
 import { openPlinko } from './plinko.js';
 import { openPass } from './pass.js';
@@ -37,6 +38,7 @@ export const GAMES = {
   pairs: openPairs,
   tower: openTower,
   flight: openPiglet,
+  light: openLight,
   cannon: openCannon,
   plinko: openPlinko,
   pass: openPass,
