@@ -9,7 +9,7 @@
 // Kept in the save as:
 //   save.album = { month: '2026-11', seed, opened, owned: { 'set-card': count },
 //                  setsPaid: [set numbers], grandPaid, dry (packs in a row with no new card), points (card points),
-//                  edition (which collection: 0, 1, 2 ... they come round), endsAt,
+//                  edition (how many collections before it), which (its place in COLLECTIONS), endsAt,
 //                  last: { title, next, reward, shown } | null (the collection just finished, to celebrate),
 //                  ask: { s, c, at, arrivesAt, from, ok, done } | null }
 import { ALBUM, COLLECTIONS } from '../config/album.js';
@@ -21,14 +21,19 @@ import { hash, rng } from './events/util.js';
 // team: meta/team.js (castmates' names and their requests), optional.
 // count: (name, n) adds to the events' running totals, optional.
 export function createAlbum(getSave, rewards, config = ALBUM, team = null, count = null) {
-  const collection = (a) => COLLECTIONS[(a.edition || 0) % COLLECTIONS.length];
+  // Which collection it is. (`which` is kept in the save, so that a collection
+  // added later does not change the one a player is in; saves from before v103
+  // have none, and there were three collections then.)
+  const which = (a) => (Number.isInteger(a.which) ? a.which : (a.edition || 0) % 3) % COLLECTIONS.length;
+  const collection = (a) => COLLECTIONS[which(a)];
   // The plays of the open collection. (A test may pass its own config.)
   const setsOf = (a) => (config === ALBUM ? collection(a).sets : config.sets);
   // A play's number among all collections: its look and its icon frame.
-  const playNo = (a, s) => ((a.edition || 0) % COLLECTIONS.length) * ALBUM.sets.length + s;
+  const playNo = (a, s) => which(a) * ALBUM.sets.length + s;
 
   // Open collection number `edition`.
   function openNew(save, now, edition, last = null) {
+    const next = edition ? (which(save.album) + 1) % COLLECTIONS.length : 0;
     const month = monthAt(now);
     const short = month.end - now < (config.minDays || 0) * DAY;
     save.album = {
@@ -40,6 +45,7 @@ export function createAlbum(getSave, rewards, config = ALBUM, team = null, count
       grandPaid: false,
       ask: null,
       edition,
+      which: next,
       // (only one opened early, after a finished one, may run over)
       endsAt: last && short ? monthAt(month.end).end : month.end,
       last,

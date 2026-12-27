@@ -19,6 +19,10 @@ F = 1000, 1400             # the size of the frame pictures
 PLAIN = (36, 46, 964, 1354, 46)
 GOLD = (92, 150, 908, 1190, 10)
 QUALITY = 86
+# Paintings whose subject sits too low, behind the ribbon: moved up by this
+# part of their height (what is then missing below is mirrored; the ribbon
+# covers nearly all of it).
+UP = {'fables-0': 0.17, 'fables-4': 0.13, 'wonderland-3': 0.06}
 
 src, repo, names = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3:]
 out = repo / 'art' / 'cards'
@@ -30,6 +34,14 @@ def cover(im, w, h, top=0.35):
     im = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
     x, y = (im.width - w) // 2, round((im.height - h) * top)
     return im.crop((x, y, x + w, y + h))
+
+def moved_up(im, part):
+    n = round(im.height * part)
+    if not n: return im
+    c = Image.new('RGB', im.size)
+    c.paste(im.crop((0, n, im.width, im.height)), (0, 0))
+    c.paste(im.crop((0, im.height - n, im.width, im.height)).transpose(Image.FLIP_TOP_BOTTOM), (0, im.height - n))
+    return c
 
 def card(painting, frame, box):
     l, t, r, b, corner = box
@@ -68,7 +80,7 @@ plain, gold = load('card-frame.png'), load('card-frame-gold.png')
 for name in names:
     sheet = Image.new('RGBA', (CW * 3, CH * 3), (0, 0, 0, 0))
     for k in range(9):
-        p = Image.open(src / f'set-{name}-{k}.png')
+        p = moved_up(Image.open(src / f'set-{name}-{k}.png').convert('RGB'), UP.get(f'{name}-{k}', 0))
         sheet.paste(card(p, gold if k == 8 else plain, GOLD if k == 8 else PLAIN), (k % 3 * CW, k // 3 * CH))
     f = out / f'{name}.webp'
     sheet.save(f, quality=QUALITY, method=6)

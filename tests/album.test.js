@@ -245,7 +245,7 @@ test('a save on the second collection shows its cards in the painted sets', () =
   const album = createAlbum(() => save, createRewards(() => save));
   const now = new Date(2026, 11, 22).getTime();
   album.view(now);
-  Object.assign(save.album, { edition: 1, owned: { '2-0': 2, '4-8': 1 } });
+  Object.assign(save.album, { edition: 1, which: 1, owned: { '2-0': 2, '4-8': 1 } });
   const v = album.view(now);
   assert.equal(v.title, 'The Summer Tour');
   assert.equal(v.owned, 2);
@@ -254,6 +254,20 @@ test('a save on the second collection shows its cards in the painted sets', () =
   assert.ok(COLLECTIONS.every((x) => x.sets.every((y) => existsSync(new URL(`../art/cards/${y.art}.webp`, import.meta.url)))));
   assert.equal(v.sets[2].name, 'The Beekeeper Waltz');
   assert.equal(v.sets[2].cards[0].name, 'Pollen Picker');
+});
+
+// (v103) A fourth collection came after three: nobody's book may change.
+test('a collection added later does not change the one a player is in, and it is not skipped', () => {
+  const save = defaultSave();
+  const album = createAlbum(() => save, createRewards(() => save));
+  const now = new Date(2026, 11, 22).getTime();
+  album.view(now);
+  delete save.album.which; // (a save from before)
+  Object.assign(save.album, { edition: 4, owned: { '2-0': 1 } });
+  assert.equal(album.view(now).title, 'The Summer Tour');
+  const seen = [];
+  for (let i = 0; i < 4; i++) { save.album.grandPaid = true; seen.push(album.view(now).title); }
+  assert.deepEqual(seen, ['The Winter Season', 'The Spring Season', 'Opening Night', 'The Summer Tour']);
 });
 
 // (v63) Collections follow one another.
